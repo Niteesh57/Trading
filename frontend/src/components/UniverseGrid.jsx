@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search,
   Eye,
@@ -8,14 +8,25 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
+  Compass,
   Sparkles
 } from 'lucide-react';
 import { Chip, Button, Tooltip } from '@mui/material';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BentoGrid } from './ui_layouts/BentoGrid';
+import { GlassDropdown } from './ui_layouts/GlassDropdown';
+import { ButtonCreativeTop } from './ui_layouts/ButtonCreativeTop';
 import StockSquareCard from './StockSquareCard';
+import { matchesSector, GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
 
-const PAGE_SIZE = 24;
+// 7 columns * 4 rows = 28 stocks per batch per user requirement
+const BATCH_SIZE = 28;
+
+const SORT_OPTIONS = [
+  { value: 'market_cap', label: 'Rank by Market Cap' },
+  { value: 'symbol', label: 'Symbol (A-Z)' },
+  { value: 'change', label: 'Top Movers (% Change)' },
+];
 
 export default function UniverseGrid({
   title = 'S&P 500 Index',
@@ -30,32 +41,39 @@ export default function UniverseGrid({
   const [searchQuery, setSearchQuery] = useState('');
   const [showPrices, setShowPrices] = useState(false);
   const [sortBy, setSortBy] = useState('market_cap');
-  const [currentPage, setCurrentPage] = useState(1);
+  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
 
-  // Extract unique sectors from current stocks list
-  const availableSectors = useMemo(() => {
-    const set = new Set();
-    stocks.forEach((s) => {
-      if (s.sector && s.sector !== 'N/A') {
-        set.add(s.sector);
-      }
-    });
-    return ['All', ...Array.from(set).sort()];
+  const sectorScrollRef = useRef(null);
+  const loadMoreSentinelRef = useRef(null);
+
+  // Compute live sector counts from all current stocks in this universe
+  const sectorCounts = useMemo(() => {
+    return computeSectorCounts(stocks || []);
   }, [stocks]);
 
-  // Reset to page 1 whenever stocks or filters change
+  // Extract unique sectors that exist in current stocks list
+  const availableSectors = useMemo(() => {
+    const list = [{ name: 'All', count: stocks.length }];
+    GICS_SECTORS.forEach((sec) => {
+      const count = sectorCounts[sec.name] || 0;
+      if (count > 0) {
+        list.push({ name: sec.name, count });
+      }
+    });
+    return list;
+  }, [stocks, sectorCounts]);
+
+  // Reset visibleCount to 28 whenever stocks, search query, sector, or sort changes
   useEffect(() => {
-    setCurrentPage(1);
+    setVisibleCount(BATCH_SIZE);
   }, [stocks, searchQuery, selectedSector, sortBy]);
 
   // Filter and sort stocks
   const filteredAndSortedStocks = useMemo(() => {
     let result = stocks.filter((stock) => {
-      // 1. Sector filter
+      // 1. Sector filter with robust GICS matching
       if (selectedSector && selectedSector !== 'All') {
-        const stockSector = (stock.sector || '').toLowerCase();
-        const targetSector = selectedSector.toLowerCase();
-        if (!stockSector.includes(targetSector) && !targetSector.includes(stockSector)) {
+        if (!matchesSector(stock.sector, selectedSector)) {
           return false;
         }
       }
@@ -88,19 +106,38 @@ export default function UniverseGrid({
     return result;
   }, [stocks, searchQuery, selectedSector, sortBy]);
 
-  // Pagination calculation
-  const totalStocks = filteredAndSortedStocks.length;
-  const totalPages = Math.max(1, Math.ceil(totalStocks / PAGE_SIZE));
-  const startIndex = (currentPage - 1) * PAGE_SIZE;
-  const endIndex = Math.min(startIndex + PAGE_SIZE, totalStocks);
-  const paginatedStocks = filteredAndSortedStocks.slice(startIndex, endIndex);
+  // Sliced stocks for infinite scroll
+  const displayedStocks = useMemo(() => {
+    return filteredAndSortedStocks.slice(0, visibleCount);
+  }, [filteredAndSortedStocks, visibleCount]);
 
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= totalPages) {
-      setCurrentPage(newPage);
-      // Smooth scroll back to top of container
-      const container = document.querySelector('.universe-grid-container');
-      if (container) container.scrollTo({ top: 0, behavior: 'smooth' });
+  // Infinite Scroll IntersectionObserver
+  useEffect(() => {
+    if (!loadMoreSentinelRef.current) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries[0].isIntersecting) {
+          setVisibleCount((prev) => {
+            if (prev < filteredAndSortedStocks.length) {
+              return Math.min(prev + BATCH_SIZE, filteredAndSortedStocks.length);
+            }
+            return prev;
+          });
+        }
+      },
+      { rootMargin: '350px' }
+    );
+
+    observer.observe(loadMoreSentinelRef.current);
+    return () => observer.disconnect();
+  }, [filteredAndSortedStocks.length]);
+
+  // Horizontal scroll buttons for Sector Bar
+  const handleScrollSectors = (direction) => {
+    if (sectorScrollRef.current) {
+      const offset = direction === 'left' ? -240 : 240;
+      sectorScrollRef.current.scrollBy({ left: offset, behavior: 'smooth' });
     }
   };
 
@@ -115,7 +152,7 @@ export default function UniverseGrid({
               Universe Explorer
             </span>
             <Chip
-              label={`${totalStocks} Stocks Available`}
+              label={`${filteredAndSortedStocks.length} Constituents`}
               size="small"
               sx={{
                 height: 22,
@@ -133,12 +170,12 @@ export default function UniverseGrid({
 
         {/* Quick Controls Toolbar */}
         <div className="universe-controls-toolbar">
-          {/* Search Box */}
+          {/* Search Box with Liquid Glass finish */}
           <div className="universe-search-box-glass">
             <Search size={15} color="#94a3b8" />
             <input
               type="text"
-              placeholder={`Filter in ${title} (e.g. Apple, NVDA)...`}
+              placeholder={`Filter in ${title}...`}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="universe-search-input"
@@ -153,75 +190,79 @@ export default function UniverseGrid({
             )}
           </div>
 
-          {/* Toggle Prices vs Icon-Only */}
-          <Tooltip title={showPrices ? "Hide Prices (Icon focus mode)" : "Show Live Prices"} arrow>
-            <Button
-              variant={showPrices ? "contained" : "outlined"}
-              size="small"
-              onClick={() => setShowPrices(!showPrices)}
-              startIcon={showPrices ? <Eye size={15} /> : <EyeOff size={15} />}
-              sx={{
-                textTransform: 'none',
-                fontSize: '0.78rem',
-                fontWeight: 600,
-                borderRadius: '8px',
-                borderColor: '#cbd5e1',
-                color: showPrices ? '#ffffff' : '#475569',
-                backgroundColor: showPrices ? '#2563eb' : 'rgba(255, 255, 255, 0.8)',
-                backdropFilter: 'blur(8px)',
-                '&:hover': {
-                  backgroundColor: showPrices ? '#1d4ed8' : '#f8fafc',
-                  borderColor: '#94a3b8',
-                },
-              }}
-            >
-              {showPrices ? 'Prices Shown' : 'Icons Only'}
-            </Button>
-          </Tooltip>
+          {/* Toggle Prices vs Icon-Only using UI-Layouts ButtonCreativeTop */}
+          <ButtonCreativeTop
+            text={showPrices ? 'Prices Shown' : 'Icons Only'}
+            hoverText={showPrices ? 'Hide Prices' : 'Show Live Prices'}
+            icon={showPrices ? Eye : EyeOff}
+            variant={showPrices ? 'blue' : 'dark'}
+            active={showPrices}
+            size="sm"
+            onClick={() => setShowPrices(!showPrices)}
+          />
 
-          {/* Sort Selector */}
-          <div className="universe-sort-group-glass">
-            <ArrowUpDown size={14} color="#64748b" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="universe-sort-select"
-            >
-              <option value="market_cap">Rank by Market Cap</option>
-              <option value="symbol">Symbol (A-Z)</option>
-              <option value="change">Top Movers (% Change)</option>
-            </select>
-          </div>
+          {/* Custom Styled Liquid Glass Dropdown Menu */}
+          <GlassDropdown
+            options={SORT_OPTIONS}
+            value={sortBy}
+            onChange={setSortBy}
+            icon={ArrowUpDown}
+          />
         </div>
       </div>
 
-      {/* 2. GICS Sector Filter Bar (Clean horizontal scroll, no clipping) */}
+      {/* 2. GICS Sector Filter Bar - Full Open with Liquid Glass Finish & Left/Right Arrows */}
       {availableSectors.length > 1 && (
-        <div className="universe-sector-chips-scroll">
-          {availableSectors.map((sec) => {
-            const isSelected = (selectedSector || 'All') === sec;
-            return (
-              <button
-                key={sec}
-                className={`glass-sector-chip ${isSelected ? 'active' : ''}`}
-                onClick={() => {
-                  if (onSelectSector) onSelectSector(sec);
-                }}
-              >
-                {sec}
-              </button>
-            );
-          })}
+        <div className="universe-sector-bar-wrapper">
+          <button
+            type="button"
+            className="sector-scroll-arrow-btn left"
+            onClick={() => handleScrollSectors('left')}
+            title="Scroll sectors left"
+          >
+            <ChevronLeft size={16} />
+          </button>
+
+          <div className="universe-sector-chips-scroll" ref={sectorScrollRef}>
+            {availableSectors.map((sec) => {
+              const isSelected = (selectedSector || 'All') === sec.name;
+              return (
+                <button
+                  key={sec.name}
+                  className={`glass-sector-chip ${isSelected ? 'active' : ''}`}
+                  onClick={() => {
+                    if (onSelectSector) onSelectSector(sec.name);
+                  }}
+                >
+                  <span className="glass-sector-name">{sec.name}</span>
+                  <span className="glass-sector-count">
+                    ({sec.count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            className="sector-scroll-arrow-btn right"
+            onClick={() => handleScrollSectors('right')}
+            title="Scroll sectors right"
+          >
+            <ChevronRight size={16} />
+          </button>
         </div>
       )}
 
-      {/* 3. Bento Grid of Stocks with Framer Motion Transition */}
+      {/* 3. Bento Grid of Stocks with Framer Motion (7 Columns * 4 Rows Initial Batch) */}
       {loading ? (
-        <div className="universe-loading-state-glass">
-          <div className="loading-spinner" />
-          <p>Loading universe data with live quotes...</p>
+        /* Glassy Shimmer Loading Animation */
+        <div className="glass-skeleton-grid">
+          {Array.from({ length: 28 }).map((_, idx) => (
+            <div key={idx} className="glass-skeleton-card" />
+          ))}
         </div>
-      ) : paginatedStocks.length === 0 ? (
+      ) : filteredAndSortedStocks.length === 0 ? (
         <div className="universe-empty-state-glass">
           <Layers size={40} color="var(--text-subtle)" />
           <h3>No stocks match your filter</h3>
@@ -241,78 +282,30 @@ export default function UniverseGrid({
           </Button>
         </div>
       ) : (
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={`${currentPage}-${selectedSector}-${sortBy}`}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.18 }}
-          >
-            <BentoGrid className="bento-stocks-grid">
-              {paginatedStocks.map((stock) => (
-                <StockSquareCard
-                  key={stock.symbol}
-                  stock={stock}
-                  isSelected={stock.symbol === activeSymbol}
-                  showPrice={showPrices}
-                  onClick={onSelectStock}
-                />
-              ))}
-            </BentoGrid>
-          </motion.div>
-        </AnimatePresence>
-      )}
+        <>
+          <BentoGrid className="bento-stocks-grid">
+            {displayedStocks.map((stock) => (
+              <StockSquareCard
+                key={stock.symbol}
+                stock={stock}
+                isSelected={stock.symbol === activeSymbol}
+                showPrice={showPrices}
+                onClick={onSelectStock}
+              />
+            ))}
+          </BentoGrid>
 
-      {/* 4. UI-Layouts Glassy Pagination Bar */}
-      {totalPages > 1 && (
-        <div className="glass-pagination-bar">
-          <div className="pagination-info-text">
-            Showing <strong>{startIndex + 1}</strong>–<strong>{endIndex}</strong> of <strong>{totalStocks}</strong> stocks
-          </div>
+          {/* Sentinel element for Infinite Scroll */}
+          <div ref={loadMoreSentinelRef} className="universe-infinite-sentinel" />
 
-          <div className="pagination-controls">
-            <button
-              className="glass-page-nav-btn"
-              onClick={() => handlePageChange(currentPage - 1)}
-              disabled={currentPage === 1}
-              title="Previous Page"
-            >
-              <ChevronLeft size={16} />
-              <span>Prev</span>
-            </button>
-
-            {/* Smart page number pills */}
-            <div className="glass-page-numbers">
-              {Array.from({ length: totalPages }, (_, i) => i + 1)
-                .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 2)
-                .map((pageNumber, idx, arr) => {
-                  const showEllipsis = idx > 0 && pageNumber - arr[idx - 1] > 1;
-                  return (
-                    <React.Fragment key={pageNumber}>
-                      {showEllipsis && <span className="glass-page-ellipsis">…</span>}
-                      <button
-                        className={`glass-page-num-btn ${currentPage === pageNumber ? 'active' : ''}`}
-                        onClick={() => handlePageChange(pageNumber)}
-                      >
-                        {pageNumber}
-                      </button>
-                    </React.Fragment>
-                  );
-                })}
+          {/* Infinite Scroll Progress Indicator */}
+          {visibleCount < filteredAndSortedStocks.length && (
+            <div className="universe-infinite-loader-glass">
+              <div className="loading-spinner-small" />
+              <span>Showing {visibleCount} of {filteredAndSortedStocks.length} stocks • Scroll down to auto-load more</span>
             </div>
-
-            <button
-              className="glass-page-nav-btn"
-              onClick={() => handlePageChange(currentPage + 1)}
-              disabled={currentPage === totalPages}
-              title="Next Page"
-            >
-              <span>Next</span>
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
+          )}
+        </>
       )}
     </div>
   );

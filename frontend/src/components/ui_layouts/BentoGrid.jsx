@@ -3,22 +3,18 @@ import { motion } from 'framer-motion';
 
 /**
  * BentoGrid & BentoGridItem components from UI-Layouts (https://www.ui-layouts.com/)
- * Responsive, modern grid for bento cards with Framer Motion animations.
+ * 7-column grid layout with smooth Framer Motion animations.
  */
 export function BentoGrid({
   children,
   className = '',
+  style = {},
   ...props
 }) {
   return (
     <div
-      className={`ui-layouts-bento-grid ${className}`}
-      style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(185px, 1fr))',
-        gap: '1rem',
-        width: '100%',
-      }}
+      className={`bento-stocks-grid ui-layouts-bento-grid ${className}`}
+      style={style}
       {...props}
     >
       {children}

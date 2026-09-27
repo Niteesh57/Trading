@@ -251,56 +251,49 @@ export default function OverviewTab({ overview, historyData }) {
           About {overview.name}
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem', marginBottom: '1rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-subtle)' }}>
+        {/* Company Meta Badges */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
           {overview.sector && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <Tag size={15} color="var(--text-muted)" />
-              <span style={{ color: 'var(--text-muted)' }}>Sector:</span>
-              <strong style={{ color: 'var(--text-main)' }}>{overview.sector}</strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
+              <Tag size={13} color="var(--primary)" />
+              <span>Sector: <strong>{overview.sector}</strong></span>
             </div>
           )}
 
           {overview.industry && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <Building2 size={15} color="var(--text-muted)" />
-              <span style={{ color: 'var(--text-muted)' }}>Industry:</span>
-              <strong style={{ color: 'var(--text-main)' }}>{overview.industry}</strong>
-            </div>
-          )}
-
-          {overview.city && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <MapPin size={15} color="var(--text-muted)" />
-              <span style={{ color: 'var(--text-muted)' }}>HQ:</span>
-              <strong style={{ color: 'var(--text-main)' }}>{overview.city}, {overview.country}</strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
+              <Tag size={13} color="var(--primary)" />
+              <span>Industry: <strong>{overview.industry}</strong></span>
             </div>
           )}
 
           {overview.fullTimeEmployees && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <Users size={15} color="var(--text-muted)" />
-              <span style={{ color: 'var(--text-muted)' }}>Employees:</span>
-              <strong style={{ color: 'var(--text-main)' }}>{overview.fullTimeEmployees.toLocaleString()}</strong>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
+              <Users size={13} color="var(--primary)" />
+              <span>Employees: <strong>{formatVolume(overview.fullTimeEmployees)}</strong></span>
+            </div>
+          )}
+
+          {overview.city && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
+              <MapPin size={13} color="var(--primary)" />
+              <span>HQ: <strong>{overview.city}, {overview.state || overview.country}</strong></span>
             </div>
           )}
 
           {overview.website && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}>
-              <Globe size={15} color="var(--text-muted)" />
-              <a
-                href={overview.website}
-                target="_blank"
-                rel="noreferrer"
-                style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}
-              >
-                {overview.website.replace(/^https?:\/\//, '')}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
+              <Globe size={13} color="var(--primary)" />
+              <a href={overview.website} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
+                Official Website ↗
               </a>
             </div>
           )}
         </div>
 
-        <p style={{ fontSize: '0.875rem', lineHeight: '1.65', color: 'var(--text-secondary)' }}>
-          {overview.summary}
+        {/* Business Description */}
+        <p style={{ fontSize: '0.85rem', lineHeight: 1.6, color: 'var(--text-secondary)', margin: 0 }}>
+          {overview.description || 'No corporate description available for this ticker symbol.'}
         </p>
       </div>
     </div>

@@ -17,6 +17,8 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatPercent, formatVolume } from '../../utils/formatters';
 import OptionGeminiButton from '../Agent/OptionGeminiButton';
+import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
+import { GlassDropdown } from '../ui_layouts/GlassDropdown';
 
 const STRATEGIES = [
   { id: 'long_call', name: 'Long Call', sentiment: 'Bullish', desc: 'Buy Call option to profit from upward price expansion with capped risk.' },
@@ -48,6 +50,14 @@ export default function OptionsGraphs({
   const [selectedStrategy, setSelectedStrategy] = useState('long_call');
   const [contractQty, setContractQty] = useState(1);
   const [customPriceTarget, setCustomPriceTarget] = useState(currentPrice || 100);
+
+  const strategyOptions = useMemo(() => {
+    return STRATEGIES.map((st) => ({
+      value: st.id,
+      label: st.name,
+      badge: st.sentiment,
+    }));
+  }, []);
 
   // Combine and sort unique strikes
   const strikesData = useMemo(() => {
@@ -477,53 +487,65 @@ export default function OptionsGraphs({
             </div>
           </div>
 
-          {/* Institutional Market Structure Cards */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+          {/* Institutional Market Structure Cards with iOS Glass Finish */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
             {/* Spot Price */}
-            <div className="options-wall-card" style={{ background: '#eff6ff', borderColor: '#bfdbfe' }}>
-              <span style={{ fontSize: '0.7rem', color: 'var(--primary)', fontWeight: 600 }}>Spot Price</span>
-              <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', fontWeight: 700, color: 'var(--primary)' }}>
-                {formatCurrency(currentPrice)}
-              </span>
+            <div className="glass-wall-stat-card blue">
+              <IosGlassIcon icon={Crosshair} variant="blue" size={32} />
+              <div>
+                <span className="glass-wall-label">Spot Price</span>
+                <div className="glass-wall-val" style={{ color: 'var(--primary)' }}>
+                  {formatCurrency(currentPrice)}
+                </div>
+              </div>
             </div>
 
             {/* Call Wall (Major Resistance) */}
             {marketStructure.callWall && (
-              <div className="options-wall-card" style={{ background: '#ecfdf5', borderColor: '#a7f3d0' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: '#047857', fontWeight: 600 }}>Call Wall (Resist)</span>
-                  <span style={{ fontSize: '0.65rem', color: '#059669', fontWeight: 700 }}>
-                    +{(((marketStructure.callWall - currentPrice) / currentPrice) * 100).toFixed(1)}%
-                  </span>
+              <div className="glass-wall-stat-card green">
+                <IosGlassIcon icon={TrendingUp} variant="green" size={32} />
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span className="glass-wall-label" style={{ color: '#047857' }}>Call Wall</span>
+                    <span className="glass-wall-tag green">
+                      +{(((marketStructure.callWall - currentPrice) / currentPrice) * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="glass-wall-val" style={{ color: '#047857' }}>
+                    ${marketStructure.callWall.toFixed(1)} <span style={{ fontSize: '0.72rem', opacity: 0.85 }}>({formatVolume(marketStructure.maxCallOI)})</span>
+                  </div>
                 </div>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', fontWeight: 700, color: '#047857' }}>
-                  ${marketStructure.callWall.toFixed(1)} ({formatVolume(marketStructure.maxCallOI)})
-                </span>
               </div>
             )}
 
             {/* Put Floor (Major Support) */}
             {marketStructure.putFloor && (
-              <div className="options-wall-card" style={{ background: '#fef2f2', borderColor: '#fecaca' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '4px' }}>
-                  <span style={{ fontSize: '0.7rem', color: '#b91c1c', fontWeight: 600 }}>Put Floor (Support)</span>
-                  <span style={{ fontSize: '0.65rem', color: '#dc2626', fontWeight: 700 }}>
-                    {(((marketStructure.putFloor - currentPrice) / currentPrice) * 100).toFixed(1)}%
-                  </span>
+              <div className="glass-wall-stat-card red">
+                <IosGlassIcon icon={TrendingDown} variant="red" size={32} />
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span className="glass-wall-label" style={{ color: '#b91c1c' }}>Put Floor</span>
+                    <span className="glass-wall-tag red">
+                      {(((marketStructure.putFloor - currentPrice) / currentPrice) * 100).toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="glass-wall-val" style={{ color: '#b91c1c' }}>
+                    ${marketStructure.putFloor.toFixed(1)} <span style={{ fontSize: '0.72rem', opacity: 0.85 }}>({formatVolume(marketStructure.maxPutOI)})</span>
+                  </div>
                 </div>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', fontWeight: 700, color: '#b91c1c' }}>
-                  ${marketStructure.putFloor.toFixed(1)} ({formatVolume(marketStructure.maxPutOI)})
-                </span>
               </div>
             )}
 
             {/* Max Pain */}
             {maxPain && (
-              <div className="options-wall-card" style={{ background: '#fffbeb', borderColor: '#fde68a' }}>
-                <span style={{ fontSize: '0.7rem', color: '#92400e', fontWeight: 600 }}>Max Pain Strike</span>
-                <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.82rem', fontWeight: 700, color: '#b45309' }}>
-                  ${maxPain.toFixed(1)}
-                </span>
+              <div className="glass-wall-stat-card amber">
+                <IosGlassIcon icon={Target} variant="amber" size={32} />
+                <div>
+                  <span className="glass-wall-label" style={{ color: '#92400e' }}>Max Pain Strike</span>
+                  <div className="glass-wall-val" style={{ color: '#b45309' }}>
+                    ${maxPain.toFixed(1)}
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -1551,20 +1573,14 @@ export default function OptionsGraphs({
               </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)' }}>Strategy:</span>
-              <select
-                className="watchlist-select"
-                style={{ width: 'auto', minWidth: '190px', fontWeight: 700, color: 'var(--primary)' }}
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-secondary)' }}>Strategy:</span>
+              <GlassDropdown
+                options={strategyOptions}
                 value={selectedStrategy}
-                onChange={(e) => setSelectedStrategy(e.target.value)}
-              >
-                {STRATEGIES.map((st) => (
-                  <option key={st.id} value={st.id}>
-                    {st.name} ({st.sentiment})
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedStrategy}
+                minWidth="230px"
+              />
             </div>
           </div>
 

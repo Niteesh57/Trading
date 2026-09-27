@@ -1,5 +1,6 @@
 import React from 'react';
 import { Chip } from '@mui/material';
+import { Coins, Activity, TrendingUp, Zap, BarChart2 } from 'lucide-react';
 import { AvatarLogo } from './untitledui/AvatarLogo';
 import { MetricCard, TrendBadge } from './untitledui/MetricCard';
 import { formatCurrency, formatPercent, formatLargeNumber, formatVolume } from '../utils/formatters';
@@ -7,9 +8,9 @@ import { formatCurrency, formatPercent, formatLargeNumber, formatVolume } from '
 export default function StockHero({ overview, loading }) {
   if (!overview && loading) {
     return (
-      <div className="stock-hero-skeleton">
+      <div className="stock-hero-skeleton glass-panel-elevated" style={{ padding: '2rem' }}>
         <div className="skeleton-line" style={{ width: '40%', height: '24px' }} />
-        <div className="skeleton-line" style={{ width: '20%', height: '16px' }} />
+        <div className="skeleton-line" style={{ width: '20%', height: '16px', marginTop: '12px' }} />
       </div>
     );
   }
@@ -31,7 +32,10 @@ export default function StockHero({ overview, loading }) {
   const symbol = overview.symbol || '';
 
   return (
-    <div className="modern-stock-hero">
+    <div className="modern-stock-hero glass-panel-elevated">
+      {/* Specular Highlight for Liquid Glass finish */}
+      <div className="liquid-glass-specular" />
+
       {/* Top Banner: Logo, Symbol, Badges, and Price */}
       <div className="hero-top-row">
         {/* Left: Company Identity using Untitled UI AvatarLogo and MUI Chips */}
@@ -41,7 +45,7 @@ export default function StockHero({ overview, loading }) {
             alt={overview.name}
             symbol={symbol}
             size={56}
-            borderRadius={12}
+            borderRadius={14}
           />
 
           <div className="hero-name-meta">
@@ -71,14 +75,14 @@ export default function StockHero({ overview, loading }) {
                 <Chip
                   label={overview.sector}
                   size="small"
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, backgroundColor: '#f1f5f9', color: '#475569' }}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, backgroundColor: 'rgba(241, 245, 249, 0.8)', color: '#475569' }}
                 />
               )}
               {overview.industry && overview.industry !== 'N/A' && (
                 <Chip
                   label={overview.industry}
                   size="small"
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, backgroundColor: '#f8fafc', color: '#64748b' }}
+                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, backgroundColor: 'rgba(248, 250, 252, 0.8)', color: '#64748b' }}
                 />
               )}
             </div>
@@ -126,31 +130,41 @@ export default function StockHero({ overview, loading }) {
         </div>
       </div>
 
-      {/* Bottom Row: Key Metric Stat Cards (Untitled UI MetricCard Component) */}
+      {/* Bottom Row: Key Metric Stat Cards with Apple iOS-style squircle icons */}
       <div className="hero-metrics-grid">
         <MetricCard
           label="Market Capitalization"
           value={overview.marketCap ? formatLargeNumber(overview.marketCap) : '—'}
+          icon={Coins}
+          iconVariant="blue"
         />
 
         <MetricCard
           label="P/E Ratio (TTM)"
           value={overview.peRatio ? overview.peRatio.toFixed(2) : '—'}
+          icon={Activity}
+          iconVariant="purple"
         />
 
         <MetricCard
           label="Forward P/E"
           value={overview.forwardPE ? overview.forwardPE.toFixed(2) : '—'}
+          icon={TrendingUp}
+          iconVariant="green"
         />
 
         <MetricCard
           label="Beta (Volatility)"
           value={overview.beta ? overview.beta.toFixed(2) : '—'}
+          icon={Zap}
+          iconVariant="amber"
         />
 
         <MetricCard
           label="Average Volume (3M)"
           value={overview.avgVolume ? formatVolume(overview.avgVolume) : '—'}
+          icon={BarChart2}
+          iconVariant="cyan"
         />
       </div>
     </div>

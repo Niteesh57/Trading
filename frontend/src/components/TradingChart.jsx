@@ -12,6 +12,7 @@ import { Activity, Sliders, Eye, TrendingUp, X, Plus } from 'lucide-react';
 import { formatCurrency, formatVolume } from '../utils/formatters';
 import { INDICATORS_REGISTRY } from '../data/indicatorsRegistry';
 import { getIndicatorChartSeries } from '../utils/indicatorsEngine';
+import { ButtonCreativeTop } from './ui_layouts/ButtonCreativeTop';
 
 const TIMEFRAMES = [
   { label: '1D', period: '1d', interval: '5m' },
@@ -588,6 +589,7 @@ export default function TradingChart({
 
   return (
     <div className="chart-card">
+      <div className="liquid-glass-specular" />
       {/* Chart Top Toolbar */}
       <div className="chart-toolbar">
         {/* Timeframe Buttons */}
@@ -621,17 +623,15 @@ export default function TradingChart({
 
         {/* Indicators Action Button & Active Chips (Image 2) */}
         <div className="indicators-toolbar">
-          {/* Main "Indicators (fx)" button */}
-          <button
+          {/* Main "Indicators (fx)" button using UI-Layouts ButtonCreativeTop */}
+          <ButtonCreativeTop
+            text={`Indicators (${activeChips.length})`}
+            hoverText="Explore 56 Indicators"
+            icon={Sliders}
+            variant="blue"
+            size="sm"
             onClick={onOpenIndicatorModal || onOpenIndicatorsColumn}
-            className="indicator-toggle-chip"
-            style={{ backgroundColor: 'var(--primary-light)', borderColor: 'var(--primary-border)', color: 'var(--primary)', fontWeight: 700 }}
-            title="Open 56 Technical Indicators popup modal"
-          >
-            <Sliders size={13} color="var(--primary)" />
-            <span>Indicators ({activeChips.length})</span>
-            <Plus size={11} />
-          </button>
+          />
 
           {/* Active Indicator Pills from registry */}
           {activeChips.map((chip) => (

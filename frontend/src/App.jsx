@@ -5,6 +5,7 @@ import WatchlistSidebar from './components/WatchlistSidebar';
 import TradingChart from './components/TradingChart';
 import UniverseGrid from './components/UniverseGrid';
 import IndicatorModalCenter from './components/IndicatorModalCenter';
+import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 
 import OverviewTab from './components/Tabs/OverviewTab';
 import OptionsTab from './components/Tabs/OptionsTab';
@@ -89,13 +90,13 @@ export default function App() {
       setLoadingUniverse(true);
       try {
         if (navSection === 'tiers') {
-          const res = await getStocksByTier(selectedTier, 300);
+          const res = await getStocksByTier(selectedTier, 700);
           if (!isCancelled) {
             setUniverseStocks(res.stocks || []);
           }
         } else {
           // Default to indices
-          const res = await getIndexConstituents(selectedIndex || 'SP500', 300);
+          const res = await getIndexConstituents(selectedIndex || 'SP500', 700);
           if (!isCancelled) {
             setUniverseStocks(res.constituents || []);
           }
@@ -371,6 +372,7 @@ export default function App() {
           stockSignals={historyData?.signals || {}}
           onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
           activeIndicatorsCount={activeIndicatorsCount}
+          universeStocks={universeStocks}
         />
 
         {/* Content Workspace */}
@@ -408,13 +410,13 @@ export default function App() {
                 onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
               />
 
-              {/* Multi-Tab Navigation Strip (Untitled UI Segmented Controls) */}
-              <div className="tabs-navigation-strip">
+              {/* Multi-Tab Navigation Strip (iOS Glass Segmented Dock) */}
+              <div className="tabs-navigation-strip glass-tabs-dock">
                 <button
                   className={`tab-nav-btn ${activeTab === 'overview' ? 'active' : ''}`}
                   onClick={() => setActiveTab('overview')}
                 >
-                  <Activity size={16} />
+                  <IosGlassIcon icon={Activity} variant="blue" size={26} />
                   <span>Overview & Technicals</span>
                 </button>
 
@@ -422,7 +424,7 @@ export default function App() {
                   className={`tab-nav-btn ${activeTab === 'options' ? 'active' : ''}`}
                   onClick={() => setActiveTab('options')}
                 >
-                  <Layers size={16} />
+                  <IosGlassIcon icon={Layers} variant="purple" size={26} />
                   <span>Options Chain & AI</span>
                 </button>
 
@@ -430,7 +432,7 @@ export default function App() {
                   className={`tab-nav-btn ${activeTab === 'financials' ? 'active' : ''}`}
                   onClick={() => setActiveTab('financials')}
                 >
-                  <FileText size={16} />
+                  <IosGlassIcon icon={FileText} variant="green" size={26} />
                   <span>Financial Statements</span>
                 </button>
 
@@ -438,7 +440,7 @@ export default function App() {
                   className={`tab-nav-btn ${activeTab === 'analysts' ? 'active' : ''}`}
                   onClick={() => setActiveTab('analysts')}
                 >
-                  <Target size={16} />
+                  <IosGlassIcon icon={Target} variant="amber" size={26} />
                   <span>Analysts & Targets</span>
                 </button>
 
@@ -446,7 +448,7 @@ export default function App() {
                   className={`tab-nav-btn ${activeTab === 'news' ? 'active' : ''}`}
                   onClick={() => setActiveTab('news')}
                 >
-                  <Newspaper size={16} />
+                  <IosGlassIcon icon={Newspaper} variant="cyan" size={26} />
                   <span>News & Media</span>
                 </button>
 
@@ -454,7 +456,7 @@ export default function App() {
                   className={`tab-nav-btn ${activeTab === 'holders' ? 'active' : ''}`}
                   onClick={() => setActiveTab('holders')}
                 >
-                  <ShieldCheck size={16} />
+                  <IosGlassIcon icon={ShieldCheck} variant="indigo" size={26} />
                   <span>Holders & Insiders</span>
                 </button>
               </div>
