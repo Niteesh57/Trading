@@ -1,0 +1,584 @@
+import time
+import math
+import logging
+from typing import Dict, List, Any, Optional
+import yfinance as yf
+import pandas as pd
+import numpy as np
+
+from .technical_analysis import compute_technical_indicators, clean_val
+from ..db.database import get_stock_profile
+from ..config import (
+    CACHE_TTL_HISTORY,
+    CACHE_TTL_OVERVIEW,
+    CACHE_TTL_OPTIONS,
+    CACHE_TTL_FINANCIALS,
+    CACHE_TTL_NEWS,
+)
+
+logger = logging.getLogger(__name__)
+
+# In-memory TTL Cache
+_CACHE: Dict[str, Dict[str, Any]] = {}
+
+def get_from_cache(key: str) -> Optional[Any]:
+    if key in _CACHE:
+        entry = _CACHE[key]
+        if time.time() < entry["expires_at"]:
+            return entry["data"]
+        else:
+            del _CACHE[key]
+    return None
+
+def set_in_cache(key: str, data: Any, ttl_seconds: int):
+    _CACHE[key] = {
+        "data": data,
+        "expires_at": time.time() + ttl_seconds
+    }
+
+def sanitize_for_json(obj: Any) -> Any:
+    """Recursively convert DataFrame, Timestamps, NaNs, infinities and numpy types to JSON-safe primitives."""
+    if obj is None:
+        return None
+    if isinstance(obj, (pd.Timestamp, pd.Period)):
+        return obj.isoformat()
+    if isinstance(obj, (int, bool, str)):
+        return obj
+    if isinstance(obj, float):
+        if math.isnan(obj) or math.isinf(obj):
+            return None
+        return round(obj, 4)
+    if isinstance(obj, (np.integer, np.int64, np.int32)):
+        return int(obj)
+    if isinstance(obj, (np.floating, np.float64, np.float32)):
+        val = float(obj)
+        if math.isnan(val) or math.isinf(val):
+            return None
+        return round(val, 4)
+    if isinstance(obj, np.bool_):
+        return bool(obj)
+    if isinstance(obj, dict):
+        return {str(k): sanitize_for_json(v) for k, v in obj.items()}
+    if isinstance(obj, (list, tuple, set)):
+        return [sanitize_for_json(x) for x in obj]
+    if isinstance(obj, pd.DataFrame):
+        return df_to_json_records(obj)
+    if isinstance(obj, pd.Series):
+        return sanitize_for_json(obj.to_dict())
+    return str(obj)
+
+def df_to_json_records(df: pd.DataFrame) -> List[Dict[str, Any]]:
+    """Safely convert DataFrame to list of clean dictionaries."""
+    if df is None or df.empty:
+        return []
+    records = []
+    # If index has name or is datetime, keep it as column
+    df_copy = df.copy()
+    if isinstance(df_copy.index, pd.DatetimeIndex):
+        df_copy.index = df_copy.index.strftime('%Y-%m-%d')
+    df_copy = df_copy.reset_index()
+    for row in df_copy.to_dict(orient="records"):
+        clean_row = {}
+        for k, v in row.items():
+            clean_row[str(k)] = sanitize_for_json(v)
+        records.append(clean_row)
+    return records
+
+def get_ticker_history(
+    symbol: str,
+    period: str = "6mo",
+    interval: str = "1d"
+) -> Dict[str, Any]:
+    """
+    Fetch historical candlestick OHLCV and compute technical indicators.
+    Default period: 6mo.
+    """
+    sym = symbol.strip().upper()
+    cache_key = f"hist_{sym}_{period}_{interval}"
+    cached = get_from_cache(cache_key)
+    if cached:
+        return cached
+
+    # Valid periods
+    valid_periods = {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"}
+    if period.lower() not in valid_periods:
+        period = "6mo"
+
+    # Valid intervals
+    valid_intervals = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"}
+    if interval.lower() not in valid_intervals:
+        interval = "1d"
+
+    # Intraday limits check in yfinance
+    if interval in ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"] and period in ["1y", "2y", "5y", "max"]:
+        period = "1mo"  # yfinance intraday max is generally 60 days
+
+    try:
+        t = yf.Ticker(sym)
+        df = t.history(period=period, interval=interval)
+        if df.empty:
+            # Fallback try 1y
+            df = t.history(period="1y", interval="1d")
+
+        data = compute_technical_indicators(df, interval=interval)
+        result = {
+            "symbol": sym,
+            "period": period,
+            "interval": interval,
+            "count": len(data["candles"]),
+            "candles": data["candles"],
+            "volumes": data["volumes"],
+            "rsi": data["rsi"],
+            "sma20": data["sma20"],
+            "sma50": data["sma50"],
+            "sma200": data["sma200"],
+            "ema20": data["ema20"],
+            "bollinger": data["bollinger"],
+            "macd": data["macd"],
+            "signals": data["signals"]
+        }
+        set_in_cache(cache_key, result, CACHE_TTL_HISTORY)
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching history for {sym}: {e}", exc_info=True)
+        return {
+            "symbol": sym,
+            "period": period,
+            "interval": interval,
+            "count": 0,
+            "candles": [],
+            "volumes": [],
+            "rsi": [],
+            "sma20": [],
+            "sma50": [],
+            "sma200": [],
+            "ema20": [],
+            "bollinger": [],
+            "macd": [],
+            "signals": {"summary": "NO DATA", "score": 50, "rsi_status": "N/A", "ma_status": "N/A", "macd_status": "N/A", "current_price": None},
+            "error": str(e)
+        }
+
+def get_ticker_overview(symbol: str) -> Dict[str, Any]:
+    """Fetch key statistics, company profile, and valuation metrics."""
+    sym = symbol.strip().upper()
+    cache_key = f"overview_{sym}"
+    cached = get_from_cache(cache_key)
+    if cached:
+        return cached
+
+    # Fetch local profile from DB first
+    db_profile = get_stock_profile(sym) or {}
+
+    try:
+        t = yf.Ticker(sym)
+        info = t.info or {}
+        fast = t.fast_info
+
+        # Extract fast info safely
+        last_price = getattr(fast, 'last_price', None) or info.get('currentPrice') or info.get('regularMarketPrice') or db_profile.get('current_price')
+        prev_close = getattr(fast, 'previous_close', None) or info.get('regularMarketPreviousClose') or info.get('previousClose')
+        open_price = getattr(fast, 'open', None) or info.get('open')
+        day_high = getattr(fast, 'day_high', None) or info.get('dayHigh')
+        day_low = getattr(fast, 'day_low', None) or info.get('dayLow')
+        year_high = getattr(fast, 'year_high', None) or info.get('fiftyTwoWeekHigh')
+        year_low = getattr(fast, 'year_low', None) or info.get('fiftyTwoWeekLow')
+        mcap = getattr(fast, 'market_cap', None) or info.get('marketCap') or db_profile.get('market_capitalization')
+
+        # Price changes
+        price_change = None
+        price_change_pct = None
+        if last_price and prev_close and prev_close > 0:
+            price_change = last_price - prev_close
+            price_change_pct = (price_change / prev_close) * 100
+
+        overview = {
+            "symbol": sym,
+            "name": info.get("longName") or info.get("shortName") or db_profile.get("name") or sym,
+            "currency": getattr(fast, 'currency', None) or info.get("currency") or "USD",
+            "exchange": getattr(fast, 'exchange', None) or info.get("exchange") or db_profile.get("exchange_mic") or "US",
+            "sector": info.get("sector") or db_profile.get("sector") or "N/A",
+            "industry": info.get("industry") or db_profile.get("industry") or "N/A",
+            "website": info.get("website") or db_profile.get("weburl"),
+            "logo_url": db_profile.get("logo_url"),
+            "summary": info.get("longBusinessSummary") or "No business summary available.",
+            "fullTimeEmployees": info.get("fullTimeEmployees"),
+            "city": info.get("city") or db_profile.get("headquarters"),
+            "country": info.get("country") or db_profile.get("country") or "United States",
+
+            # Pricing & Trading
+            "currentPrice": clean_val(last_price),
+            "previousClose": clean_val(prev_close),
+            "open": clean_val(open_price),
+            "dayLow": clean_val(day_low),
+            "dayHigh": clean_val(day_high),
+            "priceChange": clean_val(price_change),
+            "priceChangePct": clean_val(price_change_pct),
+            "fiftyTwoWeekLow": clean_val(year_low),
+            "fiftyTwoWeekHigh": clean_val(year_high),
+            "fiftyDayAverage": clean_val(getattr(fast, 'fifty_day_average', None) or info.get("fiftyDayAverage")),
+            "twoHundredDayAverage": clean_val(getattr(fast, 'two_hundred_day_average', None) or info.get("twoHundredDayAverage")),
+            "volume": clean_val(getattr(fast, 'last_volume', None) or info.get("regularMarketVolume") or info.get("volume")),
+            "averageVolume": clean_val(getattr(fast, 'three_month_average_volume', None) or info.get("averageVolume")),
+
+            # Valuation & Multiples
+            "marketCap": clean_val(mcap),
+            "marketCapTier": db_profile.get("market_cap_tier"),
+            "enterpriseValue": clean_val(info.get("enterpriseValue")),
+            "trailingPE": clean_val(info.get("trailingPE")),
+            "forwardPE": clean_val(info.get("forwardPE")),
+            "pegRatio": clean_val(info.get("pegRatio")),
+            "priceToSalesTrailing12Months": clean_val(info.get("priceToSalesTrailing12Months")),
+            "priceToBook": clean_val(info.get("priceToBook")),
+            "enterpriseToRevenue": clean_val(info.get("enterpriseToRevenue")),
+            "enterpriseToEbitda": clean_val(info.get("enterpriseToEbitda")),
+
+            # Financial Health & Dividends
+            "trailingEps": clean_val(info.get("trailingEps")),
+            "forwardEps": clean_val(info.get("forwardEps")),
+            "profitMargins": clean_val(info.get("profitMargins")),
+            "operatingMargins": clean_val(info.get("operatingMargins")),
+            "returnOnAssets": clean_val(info.get("returnOnAssets")),
+            "returnOnEquity": clean_val(info.get("returnOnEquity")),
+            "revenue": clean_val(info.get("totalRevenue")),
+            "netIncomeToCommon": clean_val(info.get("netIncomeToCommon")),
+            "dividendRate": clean_val(info.get("dividendRate")),
+            "dividendYield": clean_val(info.get("dividendYield")),
+            "payoutRatio": clean_val(info.get("payoutRatio")),
+            "beta": clean_val(info.get("beta")),
+            "shortRatio": clean_val(info.get("shortRatio")),
+            "sharesOutstanding": clean_val(getattr(fast, 'shares', None) or info.get("sharesOutstanding") or db_profile.get("shares_outstanding")),
+            "floatShares": clean_val(info.get("floatShares") or db_profile.get("floating_shares")),
+            "targetMeanPrice": clean_val(info.get("targetMeanPrice")),
+            "recommendationKey": info.get("recommendationKey", "N/A").upper(),
+            "numberOfAnalystOpinions": info.get("numberOfAnalystOpinions"),
+        }
+        set_in_cache(cache_key, overview, CACHE_TTL_OVERVIEW)
+        return overview
+    except Exception as e:
+        logger.error(f"Error fetching overview for {sym}: {e}", exc_info=True)
+        # Fallback to local DB profile
+        return {
+            "symbol": sym,
+            "name": db_profile.get("name") or sym,
+            "exchange": db_profile.get("exchange_mic") or "US",
+            "sector": db_profile.get("sector") or "N/A",
+            "industry": db_profile.get("industry") or "N/A",
+            "currentPrice": db_profile.get("current_price"),
+            "priceChange": db_profile.get("price_change"),
+            "priceChangePct": db_profile.get("price_change_pct"),
+            "marketCap": db_profile.get("market_capitalization"),
+            "marketCapTier": db_profile.get("market_cap_tier"),
+            "summary": "Data temporarily offline. Showing stored database snapshot.",
+            "error": str(e)
+        }
+
+def get_ticker_options(symbol: str, expiration: Optional[str] = None) -> Dict[str, Any]:
+    """Fetch option expirations list and option chain (Calls and Puts) for chosen expiration date."""
+    sym = symbol.strip().upper()
+    cache_key = f"options_{sym}_{expiration or 'default'}"
+    cached = get_from_cache(cache_key)
+    if cached:
+        return cached
+
+    try:
+        t = yf.Ticker(sym)
+        expirations = list(t.options) if t.options else []
+        if not expirations:
+            return {
+                "symbol": sym,
+                "has_options": False,
+                "expirations": [],
+                "selected_expiration": None,
+                "calls": [],
+                "puts": [],
+                "summary": {
+                    "total_call_volume": 0,
+                    "total_put_volume": 0,
+                    "put_call_ratio": None,
+                    "total_call_oi": 0,
+                    "total_put_oi": 0
+                }
+            }
+
+        selected_exp = expiration if expiration in expirations else expirations[0]
+        chain = t.option_chain(selected_exp)
+
+        # Process Calls
+        calls_df = chain.calls
+        calls_list = []
+        if calls_df is not None and not calls_df.empty:
+            calls_list = sanitize_for_json(calls_df.to_dict(orient="records"))
+
+        # Process Puts
+        puts_df = chain.puts
+        puts_list = []
+        if puts_df is not None and not puts_df.empty:
+            puts_list = sanitize_for_json(puts_df.to_dict(orient="records"))
+
+        # Compute summary metrics
+        total_call_vol = sum(c.get("volume") or 0 for c in calls_list if isinstance(c.get("volume"), (int, float)))
+        total_put_vol = sum(p.get("volume") or 0 for p in puts_list if isinstance(p.get("volume"), (int, float)))
+        total_call_oi = sum(c.get("openInterest") or 0 for c in calls_list if isinstance(c.get("openInterest"), (int, float)))
+        total_put_oi = sum(p.get("openInterest") or 0 for p in puts_list if isinstance(p.get("openInterest"), (int, float)))
+        
+        pc_ratio = round(total_put_vol / total_call_vol, 3) if total_call_vol > 0 else None
+
+        result = {
+            "symbol": sym,
+            "has_options": True,
+            "expirations": expirations,
+            "selected_expiration": selected_exp,
+            "calls": calls_list,
+            "puts": puts_list,
+            "summary": {
+                "total_call_volume": total_call_vol,
+                "total_put_volume": total_put_vol,
+                "put_call_volume_ratio": pc_ratio,
+                "total_call_open_interest": total_call_oi,
+                "total_put_open_interest": total_put_oi,
+                "call_contracts_count": len(calls_list),
+                "put_contracts_count": len(puts_list)
+            }
+        }
+        set_in_cache(cache_key, result, CACHE_TTL_OPTIONS)
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching options for {sym}: {e}", exc_info=True)
+        return {
+            "symbol": sym,
+            "has_options": False,
+            "expirations": [],
+            "selected_expiration": None,
+            "calls": [],
+            "puts": [],
+            "summary": None,
+            "error": str(e)
+        }
+
+def format_statement(df: Optional[pd.DataFrame]) -> Dict[str, Any]:
+    """Format DataFrame financial statement into periods and metric rows."""
+    if df is None or df.empty:
+        return {"periods": [], "metrics": []}
+
+    periods = [c.strftime('%Y-%m-%d') if hasattr(c, 'strftime') else str(c) for c in df.columns]
+    metrics = []
+
+    for idx, row in df.iterrows():
+        metric_name = str(idx)
+        values = {}
+        for c in df.columns:
+            period_str = c.strftime('%Y-%m-%d') if hasattr(c, 'strftime') else str(c)
+            val = row[c]
+            values[period_str] = clean_val(val)
+        metrics.append({
+            "name": metric_name,
+            "values": values
+        })
+
+    return {
+        "periods": periods,
+        "metrics": metrics
+    }
+
+def get_ticker_financials(symbol: str) -> Dict[str, Any]:
+    """Fetch Income Statement, Balance Sheet, Cash Flow (Annual & Quarterly)."""
+    sym = symbol.strip().upper()
+    cache_key = f"fin_{sym}"
+    cached = get_from_cache(cache_key)
+    if cached:
+        return cached
+
+    try:
+        t = yf.Ticker(sym)
+
+        result = {
+            "symbol": sym,
+            "income_statement": {
+                "annual": format_statement(getattr(t, 'income_stmt', None)),
+                "quarterly": format_statement(getattr(t, 'quarterly_income_stmt', None)),
+            },
+            "balance_sheet": {
+                "annual": format_statement(getattr(t, 'balance_sheet', None)),
+                "quarterly": format_statement(getattr(t, 'quarterly_balance_sheet', None)),
+            },
+            "cash_flow": {
+                "annual": format_statement(getattr(t, 'cash_flow', None)),
+                "quarterly": format_statement(getattr(t, 'quarterly_cash_flow', None)),
+            },
+            "earnings_history": sanitize_for_json(df_to_json_records(getattr(t, 'earnings_history', None))),
+            "earnings_dates": sanitize_for_json(df_to_json_records(getattr(t, 'earnings_dates', None))),
+        }
+        set_in_cache(cache_key, result, CACHE_TTL_FINANCIALS)
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching financials for {sym}: {e}", exc_info=True)
+        return {
+            "symbol": sym,
+            "income_statement": {"annual": {"periods": [], "metrics": []}, "quarterly": {"periods": [], "metrics": []}},
+            "balance_sheet": {"annual": {"periods": [], "metrics": []}, "quarterly": {"periods": [], "metrics": []}},
+            "cash_flow": {"annual": {"periods": [], "metrics": []}, "quarterly": {"periods": [], "metrics": []}},
+            "earnings_history": [],
+            "earnings_dates": [],
+            "error": str(e)
+        }
+
+def get_ticker_analysts(symbol: str) -> Dict[str, Any]:
+    """Fetch Analyst price targets, recommendations, and upgrade/downgrade history."""
+    sym = symbol.strip().upper()
+    cache_key = f"analyst_{sym}"
+    cached = get_from_cache(cache_key)
+    if cached:
+        return cached
+
+    try:
+        t = yf.Ticker(sym)
+
+        # Price targets
+        targets = getattr(t, 'analyst_price_targets', {}) or {}
+
+        # Recommendations breakdown
+        recs_df = getattr(t, 'recommendations', None)
+        recommendations = df_to_json_records(recs_df) if recs_df is not None and not recs_df.empty else []
+
+        # Upgrades & downgrades
+        upgrades_df = getattr(t, 'upgrades_downgrades', None)
+        upgrades = []
+        if upgrades_df is not None and not upgrades_df.empty:
+            upgrades = df_to_json_records(upgrades_df.head(20))
+
+        result = {
+            "symbol": sym,
+            "price_targets": sanitize_for_json(targets),
+            "recommendations": recommendations,
+            "upgrades_downgrades": upgrades
+        }
+        set_in_cache(cache_key, result, CACHE_TTL_OVERVIEW)
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching analyst data for {sym}: {e}", exc_info=True)
+        return {
+            "symbol": sym,
+            "price_targets": {},
+            "recommendations": [],
+            "upgrades_downgrades": [],
+            "error": str(e)
+        }
+
+def get_ticker_news(symbol: str) -> Dict[str, Any]:
+    """Fetch Yahoo Finance news articles."""
+    sym = symbol.strip().upper()
+    cache_key = f"news_{sym}"
+    cached = get_from_cache(cache_key)
+    if cached:
+        return cached
+
+    try:
+        t = yf.Ticker(sym)
+        raw_news = getattr(t, 'news', []) or []
+        articles = []
+
+        for item in raw_news:
+            # Handle new yfinance nested content structure
+            content = item.get("content", item)
+            
+            title = content.get("title")
+            if not title:
+                continue
+
+            summary = content.get("summary") or content.get("description") or ""
+            pub_date = content.get("pubDate") or content.get("displayTime") or item.get("providerPublishTime")
+            
+            # Provider
+            provider_obj = content.get("provider")
+            if isinstance(provider_obj, dict):
+                provider_name = provider_obj.get("displayName") or "Yahoo Finance"
+            else:
+                provider_name = item.get("publisher") or "Yahoo Finance"
+
+            # URL
+            canonical = content.get("canonicalUrl")
+            click_through = content.get("clickThroughUrl")
+            url = None
+            if isinstance(canonical, dict):
+                url = canonical.get("url")
+            elif isinstance(canonical, str):
+                url = canonical
+            if not url and isinstance(click_through, dict):
+                url = click_through.get("url")
+            elif not url and isinstance(click_through, str):
+                url = click_through
+            if not url:
+                url = item.get("link") or "#"
+
+            # Thumbnail
+            thumb_obj = content.get("thumbnail")
+            thumb_url = None
+            if isinstance(thumb_obj, dict):
+                thumb_url = thumb_obj.get("originalUrl")
+                if not thumb_url and "resolutions" in thumb_obj and thumb_obj["resolutions"]:
+                    thumb_url = thumb_obj["resolutions"][0].get("url")
+
+            articles.append({
+                "id": str(item.get("id") or content.get("id") or hash(title)),
+                "title": title,
+                "summary": summary,
+                "provider": provider_name,
+                "published_at": str(pub_date),
+                "url": url,
+                "thumbnail": thumb_url
+            })
+
+        result = {
+            "symbol": sym,
+            "count": len(articles),
+            "news": articles
+        }
+        set_in_cache(cache_key, result, CACHE_TTL_NEWS)
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching news for {sym}: {e}", exc_info=True)
+        return {
+            "symbol": sym,
+            "count": 0,
+            "news": [],
+            "error": str(e)
+        }
+
+def get_ticker_holders(symbol: str) -> Dict[str, Any]:
+    """Fetch Major Holders, Institutional Holders, and Insider Transactions."""
+    sym = symbol.strip().upper()
+    cache_key = f"holders_{sym}"
+    cached = get_from_cache(cache_key)
+    if cached:
+        return cached
+
+    try:
+        t = yf.Ticker(sym)
+
+        inst_df = getattr(t, 'institutional_holders', None)
+        institutional = df_to_json_records(inst_df.head(15)) if inst_df is not None and not inst_df.empty else []
+
+        insider_df = getattr(t, 'insider_transactions', None)
+        insider = df_to_json_records(insider_df.head(20)) if insider_df is not None and not insider_df.empty else []
+
+        major_df = getattr(t, 'major_holders', None)
+        major = df_to_json_records(major_df) if major_df is not None and not major_df.empty else []
+
+        result = {
+            "symbol": sym,
+            "institutional_holders": institutional,
+            "insider_transactions": insider,
+            "major_holders": major
+        }
+        set_in_cache(cache_key, result, CACHE_TTL_FINANCIALS)
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching holders for {sym}: {e}", exc_info=True)
+        return {
+            "symbol": sym,
+            "institutional_holders": [],
+            "insider_transactions": [],
+            "major_holders": [],
+            "error": str(e)
+        }

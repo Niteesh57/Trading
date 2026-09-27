@@ -1,0 +1,742 @@
+import React, { useEffect, useRef, useState, useMemo } from 'react';
+import {
+  createChart,
+  CandlestickSeries,
+  LineSeries,
+  HistogramSeries,
+  ColorType,
+  CrosshairMode,
+  LineStyle
+} from 'lightweight-charts';
+import { Activity, Sliders, Eye, TrendingUp, X, Plus } from 'lucide-react';
+import { formatCurrency, formatVolume } from '../utils/formatters';
+import { INDICATORS_REGISTRY } from '../data/indicatorsRegistry';
+import { getIndicatorChartSeries } from '../utils/indicatorsEngine';
+
+const TIMEFRAMES = [
+  { label: '1D', period: '1d', interval: '5m' },
+  { label: '5D', period: '5d', interval: '15m' },
+  { label: '1M', period: '1mo', interval: '1d' },
+  { label: '3M', period: '3mo', interval: '1d' },
+  { label: '6M', period: '6mo', interval: '1d' }, // Default
+  { label: '1Y', period: '1y', interval: '1d' },
+  { label: '2Y', period: '2y', interval: '1wk' },
+  { label: '5Y', period: '5y', interval: '1wk' },
+  { label: 'MAX', period: 'max', interval: '1mo' },
+];
+
+/**
+ * Dynamic Sub-Chart Component for any standard Oscillator (Chaikin Osc, ATR, ADR, AO, CCI, etc.)
+ */
+function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
+  const containerRef = useRef(null);
+  const chartRef = useRef(null);
+  const [latestReading, setLatestReading] = useState(null);
+
+  useEffect(() => {
+    if (!containerRef.current || !candles || candles.length === 0) return;
+
+    if (chartRef.current) {
+      chartRef.current.remove();
+      chartRef.current = null;
+    }
+
+    const container = containerRef.current;
+    const width = container.clientWidth || 800;
+    const height = 125;
+
+    const chart = createChart(container, {
+      width,
+      height,
+      layout: {
+        background: { type: ColorType.Solid, color: '#ffffff' },
+        textColor: '#64748b',
+        fontSize: 11,
+        fontFamily: "'JetBrains Mono', monospace",
+      },
+      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      rightPriceScale: { borderColor: '#e2e8f0', scaleMargins: { top: 0.12, bottom: 0.12 } },
+      timeScale: { borderColor: '#e2e8f0', visible: true },
+    });
+    chartRef.current = chart;
+
+    const seriesInfo = getIndicatorChartSeries(indicator.id, candles);
+    if (seriesInfo && seriesInfo.plots) {
+      seriesInfo.plots.forEach((plot) => {
+        if (plot.isHistogram) {
+          const histSeries = typeof chart.addSeries === 'function'
+            ? chart.addSeries(HistogramSeries, { title: plot.title || indicator.shortName })
+            : chart.addHistogramSeries({ title: plot.title || indicator.shortName });
+          const histData = plot.data.map((d) => ({
+            time: d.time,
+            value: d.value,
+            color: d.value >= 0 ? 'rgba(16, 185, 129, 0.7)' : 'rgba(239, 68, 68, 0.7)',
+          }));
+          histSeries.setData(histData);
+          if (histData.length > 0) setLatestReading(histData[histData.length - 1].value);
+        } else {
+          const lineStyle = plot.lineStyle === 'dashed'
+            ? LineStyle.Dashed
+            : plot.lineStyle === 'dotted'
+            ? LineStyle.Dotted
+            : LineStyle.Solid;
+          const lineSeries = typeof chart.addSeries === 'function'
+            ? chart.addSeries(LineSeries, {
+                color: plot.color || indicator.color || '#2563eb',
+                lineWidth: 1.5,
+                lineStyle,
+                title: plot.title || indicator.shortName,
+              })
+            : chart.addLineSeries({
+                color: plot.color || indicator.color || '#2563eb',
+                lineWidth: 1.5,
+                lineStyle,
+                title: plot.title || indicator.shortName,
+              });
+          lineSeries.setData(plot.data);
+          if (plot.data.length > 0) setLatestReading(plot.data[plot.data.length - 1].value);
+        }
+      });
+    }
+
+    chart.timeScale().fitContent();
+
+    if (mainChart) {
+      const unsubscribe = mainChart.timeScale().subscribeVisibleTimeRangeChange((range) => {
+        if (range && chartRef.current) {
+          chartRef.current.timeScale().setVisibleRange(range);
+        }
+      });
+    }
+
+    const handleResize = () => {
+      if (chartRef.current && container) {
+        chartRef.current.applyOptions({ width: container.clientWidth });
+      }
+    };
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (chartRef.current) {
+        chartRef.current.remove();
+        chartRef.current = null;
+      }
+    };
+  }, [indicator.id, candles, mainChart]);
+
+  return (
+    <div style={{ borderTop: '1px solid var(--border-light)', backgroundColor: '#ffffff', position: 'relative' }}>
+      <div
+        style={{
+          position: 'absolute',
+          top: '6px',
+          left: '14px',
+          right: '14px',
+          zIndex: 10,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          pointerEvents: 'none',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <span
+            style={{
+              fontSize: '0.72rem',
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 700,
+              color: indicator.color || 'var(--primary)',
+              background: 'rgba(255, 255, 255, 0.95)',
+              padding: '1px 6px',
+              borderRadius: '4px',
+              border: '1px solid #e2e8f0',
+            }}
+          >
+            {indicator.name} ({indicator.shortName})
+          </span>
+          {latestReading !== null && (
+            <span
+              style={{
+                fontSize: '0.72rem',
+                fontFamily: 'var(--font-mono)',
+                fontWeight: 700,
+                color: 'var(--text-main)',
+                background: 'rgba(255, 255, 255, 0.95)',
+                padding: '1px 5px',
+                borderRadius: '3px',
+              }}
+            >
+              {typeof latestReading === 'number' ? latestReading.toFixed(2) : latestReading}
+            </span>
+          )}
+        </div>
+        {onRemove && (
+          <button
+            onClick={onRemove}
+            style={{
+              pointerEvents: 'auto',
+              border: '1px solid #e2e8f0',
+              background: '#ffffff',
+              borderRadius: '4px',
+              padding: '1px 6px',
+              cursor: 'pointer',
+              color: 'var(--text-muted)',
+              fontSize: '0.72rem',
+              display: 'flex',
+              alignItems: 'center',
+              lineHeight: 1.2,
+            }}
+            title={`Close ${indicator.name}`}
+          >
+            ✕
+          </button>
+        )}
+      </div>
+      <div ref={containerRef} style={{ width: '100%', height: '125px' }} />
+    </div>
+  );
+}
+
+export default function TradingChart({
+  symbol,
+  historyData,
+  currentPeriod,
+  onPeriodChange,
+  loading,
+  activeIndicators = {},
+  onToggleIndicator,
+  onOpenIndicatorsColumn,
+  onOpenIndicatorModal,
+}) {
+  const chartContainerRef = useRef(null);
+  const rsiContainerRef = useRef(null);
+  const macdContainerRef = useRef(null);
+
+  const mainChartRef = useRef(null);
+  const [mainChartInstance, setMainChartInstance] = useState(null);
+  const rsiChartRef = useRef(null);
+  const macdChartRef = useRef(null);
+
+  // Chart type: 'candles' or 'line'
+  const [chartType, setChartType] = useState('candles');
+
+  // Legend data on hover
+  const [legendData, setLegendData] = useState(null);
+
+  // Helper to add series safely across versions
+  const addSeries = (chart, SeriesType, options) => {
+    if (typeof chart.addSeries === 'function') {
+      return chart.addSeries(SeriesType, options);
+    } else if (SeriesType === CandlestickSeries && typeof chart.addCandlestickSeries === 'function') {
+      return chart.addCandlestickSeries(options);
+    } else if (SeriesType === LineSeries && typeof chart.addLineSeries === 'function') {
+      return chart.addLineSeries(options);
+    } else if (SeriesType === HistogramSeries && typeof chart.addHistogramSeries === 'function') {
+      return chart.addHistogramSeries(options);
+    }
+    return null;
+  };
+
+  // Build and update main chart
+  useEffect(() => {
+    if (!chartContainerRef.current) return;
+
+    if (mainChartRef.current) {
+      mainChartRef.current.remove();
+      mainChartRef.current = null;
+      setMainChartInstance(null);
+    }
+
+    const container = chartContainerRef.current;
+    const width = container.clientWidth > 0 ? container.clientWidth : 800;
+    const height = 450;
+
+    const chart = createChart(container, {
+      width,
+      height,
+      layout: {
+        background: { type: ColorType.Solid, color: '#ffffff' },
+        textColor: '#64748b',
+        fontSize: 12,
+        fontFamily: "'JetBrains Mono', 'Inter', monospace",
+      },
+      grid: {
+        vertLines: { color: '#f1f5f9' },
+        horzLines: { color: '#f1f5f9' },
+      },
+      crosshair: {
+        mode: CrosshairMode.Normal,
+        vertLine: {
+          color: '#94a3b8',
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: '#2563eb',
+        },
+        horzLine: {
+          color: '#94a3b8',
+          width: 1,
+          style: LineStyle.Dashed,
+          labelBackgroundColor: '#2563eb',
+        },
+      },
+      rightPriceScale: {
+        borderColor: '#e2e8f0',
+        scaleMargins: {
+          top: 0.08,
+          bottom: activeIndicators['Net%1Volume'] || activeIndicators['volume'] ? 0.22 : 0.08,
+        },
+      },
+      timeScale: {
+        borderColor: '#e2e8f0',
+        timeVisible: true,
+        secondsVisible: false,
+      },
+    });
+
+    mainChartRef.current = chart;
+    setMainChartInstance(chart);
+
+    if (!historyData || !historyData.candles || historyData.candles.length === 0) {
+      return;
+    }
+
+    // 1. Price Series
+    let mainSeries = null;
+    if (chartType === 'candles') {
+      mainSeries = addSeries(chart, CandlestickSeries, {
+        upColor: '#10b981',
+        downColor: '#ef4444',
+        borderUpColor: '#10b981',
+        borderDownColor: '#ef4444',
+        wickUpColor: '#10b981',
+        wickDownColor: '#ef4444',
+      });
+      mainSeries.setData(historyData.candles);
+    } else {
+      mainSeries = addSeries(chart, LineSeries, {
+        color: '#2563eb',
+        lineWidth: 2,
+        priceLineVisible: true,
+      });
+      const lineData = historyData.candles.map((c) => ({ time: c.time, value: c.close }));
+      mainSeries.setData(lineData);
+    }
+
+    // 2. Volume Series
+    if ((activeIndicators['volume'] || activeIndicators['Net%1Volume']) && historyData.volumes && historyData.volumes.length > 0) {
+      const volumeSeries = addSeries(chart, HistogramSeries, {
+        priceFormat: { type: 'volume' },
+        priceScaleId: '',
+      });
+      volumeSeries.priceScale().applyOptions({
+        scaleMargins: { top: 0.8, bottom: 0 },
+      });
+      volumeSeries.setData(historyData.volumes);
+    }
+
+    // 3. Built-in Overlays: SMA 20, 50, 200
+    if (activeIndicators['sma20'] && historyData.sma20 && historyData.sma20.length > 0) {
+      const s20Series = addSeries(chart, LineSeries, { color: '#2563eb', lineWidth: 1.5, title: 'SMA 20' });
+      s20Series.setData(historyData.sma20);
+    }
+    if (activeIndicators['sma50'] && historyData.sma50 && historyData.sma50.length > 0) {
+      const s50Series = addSeries(chart, LineSeries, { color: '#f59e0b', lineWidth: 1.5, title: 'SMA 50' });
+      s50Series.setData(historyData.sma50);
+    }
+    if (activeIndicators['sma200'] && historyData.sma200 && historyData.sma200.length > 0) {
+      const s200Series = addSeries(chart, LineSeries, { color: '#8b5cf6', lineWidth: 1.5, title: 'SMA 200' });
+      s200Series.setData(historyData.sma200);
+    }
+
+    // 4. Dynamic Overlays from 56 Registry (Chandelier Exit, Bollinger Bands, EMA, WMA, DEMA, Hull MA, Donchian, Keltner, ENV, Ichimoku, etc.)
+    INDICATORS_REGISTRY.forEach((ind) => {
+      if (ind.type === 'overlay' && activeIndicators[ind.id]) {
+        const seriesInfo = getIndicatorChartSeries(ind.id, historyData.candles);
+        if (seriesInfo && seriesInfo.plots) {
+          seriesInfo.plots.forEach((plot) => {
+            const lineStyle = plot.lineStyle === 'dashed'
+              ? LineStyle.Dashed
+              : plot.lineStyle === 'dotted'
+              ? LineStyle.Dotted
+              : LineStyle.Solid;
+            const lineSeries = addSeries(chart, LineSeries, {
+              color: plot.color || ind.color || '#2563eb',
+              lineWidth: plot.lineWidth || 1.5,
+              lineStyle: lineStyle,
+              title: plot.title || ind.shortName,
+            });
+            if (lineSeries && plot.data && plot.data.length > 0) {
+              lineSeries.setData(plot.data);
+            }
+          });
+        }
+      }
+    });
+
+    chart.timeScale().fitContent();
+
+    chart.subscribeCrosshairMove((param) => {
+      if (!param.time || !param.seriesData || param.seriesData.size === 0) {
+        if (historyData.candles.length > 0) {
+          const latest = historyData.candles[historyData.candles.length - 1];
+          const latestVol = historyData.volumes && historyData.volumes.length > 0
+            ? historyData.volumes[historyData.volumes.length - 1].value
+            : null;
+          setLegendData({
+            time: latest.time,
+            open: latest.open,
+            high: latest.high,
+            low: latest.low,
+            close: latest.close,
+            volume: latestVol,
+          });
+        }
+        return;
+      }
+
+      const pData = param.seriesData.get(mainSeries);
+      if (pData) {
+        setLegendData({
+          time: param.time,
+          open: pData.open ?? pData.value,
+          high: pData.high ?? pData.value,
+          low: pData.low ?? pData.value,
+          close: pData.close ?? pData.value,
+          volume: null,
+        });
+      }
+    });
+
+    const handleResize = () => {
+      if (mainChartRef.current && container && container.clientWidth > 0) {
+        mainChartRef.current.applyOptions({ width: container.clientWidth });
+      }
+    };
+
+    let resizeObserver = null;
+    if (typeof ResizeObserver !== 'undefined' && container) {
+      resizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentRect.width > 0 && mainChartRef.current) {
+            mainChartRef.current.applyOptions({ width: entry.contentRect.width });
+          }
+        }
+      });
+      resizeObserver.observe(container);
+    }
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      if (resizeObserver) resizeObserver.disconnect();
+      if (mainChartRef.current) {
+        mainChartRef.current.remove();
+        mainChartRef.current = null;
+        setMainChartInstance(null);
+      }
+    };
+  }, [historyData, chartType, activeIndicators]);
+
+  // Sub-Chart: RSI (14)
+  const isRSIActive = !!(activeIndicators['rsi'] || activeIndicators['Connors_RSI']);
+  useEffect(() => {
+    if (!isRSIActive || !rsiContainerRef.current) {
+      if (rsiChartRef.current) {
+        rsiChartRef.current.remove();
+        rsiChartRef.current = null;
+      }
+      return;
+    }
+
+    if (rsiChartRef.current) {
+      rsiChartRef.current.remove();
+      rsiChartRef.current = null;
+    }
+
+    const container = rsiContainerRef.current;
+    const width = container.clientWidth || 800;
+    const height = 130;
+
+    const rsiChart = createChart(container, {
+      width,
+      height,
+      layout: {
+        background: { type: ColorType.Solid, color: '#ffffff' },
+        textColor: '#64748b',
+        fontSize: 11,
+        fontFamily: "'JetBrains Mono', monospace",
+      },
+      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      rightPriceScale: { borderColor: '#e2e8f0', scaleMargins: { top: 0.1, bottom: 0.1 } },
+      timeScale: { borderColor: '#e2e8f0', visible: false },
+    });
+
+    rsiChartRef.current = rsiChart;
+
+    if (historyData && historyData.rsi && historyData.rsi.length > 0) {
+      const rsiSeries = addSeries(rsiChart, LineSeries, {
+        color: '#8b5cf6',
+        lineWidth: 1.5,
+        title: 'RSI (14)',
+      });
+      rsiSeries.setData(historyData.rsi);
+
+      rsiSeries.createPriceLine({ price: 70, color: '#ef4444', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'OB 70' });
+      rsiSeries.createPriceLine({ price: 30, color: '#10b981', lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'OS 30' });
+      rsiSeries.createPriceLine({ price: 50, color: '#cbd5e1', lineWidth: 1, lineStyle: LineStyle.Dotted, axisLabelVisible: false });
+
+      rsiChart.timeScale().fitContent();
+
+      if (mainChartRef.current) {
+        mainChartRef.current.timeScale().subscribeVisibleTimeRangeChange((range) => {
+          if (range && rsiChartRef.current) {
+            rsiChartRef.current.timeScale().setVisibleRange(range);
+          }
+        });
+      }
+    }
+
+    return () => {
+      if (rsiChartRef.current) {
+        rsiChartRef.current.remove();
+        rsiChartRef.current = null;
+      }
+    };
+  }, [isRSIActive, historyData]);
+
+  // Sub-Chart: MACD
+  const isMACDActive = !!activeIndicators['MACD'];
+  useEffect(() => {
+    if (!isMACDActive || !macdContainerRef.current) {
+      if (macdChartRef.current) {
+        macdChartRef.current.remove();
+        macdChartRef.current = null;
+      }
+      return;
+    }
+
+    if (macdChartRef.current) {
+      macdChartRef.current.remove();
+      macdChartRef.current = null;
+    }
+
+    const container = macdContainerRef.current;
+    const width = container.clientWidth || 800;
+    const height = 130;
+
+    const macdChart = createChart(container, {
+      width,
+      height,
+      layout: {
+        background: { type: ColorType.Solid, color: '#ffffff' },
+        textColor: '#64748b',
+        fontSize: 11,
+        fontFamily: "'JetBrains Mono', monospace",
+      },
+      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
+      rightPriceScale: { borderColor: '#e2e8f0', scaleMargins: { top: 0.1, bottom: 0.1 } },
+      timeScale: { borderColor: '#e2e8f0', visible: true },
+    });
+
+    macdChartRef.current = macdChart;
+
+    if (historyData && historyData.macd && historyData.macd.length > 0) {
+      const histSeries = addSeries(macdChart, HistogramSeries, { title: 'Hist' });
+      histSeries.setData(historyData.macd.map((m) => ({
+        time: m.time,
+        value: m.histogram,
+        color: (m.histogram || 0) >= 0 ? 'rgba(16, 185, 129, 0.65)' : 'rgba(239, 68, 68, 0.65)',
+      })));
+
+      const macdLineSeries = addSeries(macdChart, LineSeries, { color: '#2563eb', lineWidth: 1.5, title: 'MACD' });
+      macdLineSeries.setData(historyData.macd.map((m) => ({ time: m.time, value: m.macd })));
+
+      const signalLineSeries = addSeries(macdChart, LineSeries, { color: '#f59e0b', lineWidth: 1.5, title: 'Signal' });
+      signalLineSeries.setData(historyData.macd.map((m) => ({ time: m.time, value: m.signal })));
+
+      macdChart.timeScale().fitContent();
+
+      if (mainChartRef.current) {
+        mainChartRef.current.timeScale().subscribeVisibleTimeRangeChange((range) => {
+          if (range && macdChartRef.current) {
+            macdChartRef.current.timeScale().setVisibleRange(range);
+          }
+        });
+      }
+    }
+
+    return () => {
+      if (macdChartRef.current) {
+        macdChartRef.current.remove();
+        macdChartRef.current = null;
+      }
+    };
+  }, [isMACDActive, historyData]);
+
+  // List of all active secondary oscillators from 56 registry (excluding RSI & MACD which have dedicated panes)
+  const otherActiveOscillators = useMemo(() => {
+    return INDICATORS_REGISTRY.filter(
+      (ind) => ind.type === 'oscillator' && ind.id !== 'rsi' && ind.id !== 'MACD' && !!activeIndicators[ind.id]
+    );
+  }, [activeIndicators]);
+
+  // List of active indicator objects for toolbar chips
+  const activeChips = useMemo(() => {
+    return INDICATORS_REGISTRY.filter((ind) => !!activeIndicators[ind.id]);
+  }, [activeIndicators]);
+
+  return (
+    <div className="chart-card">
+      {/* Chart Top Toolbar */}
+      <div className="chart-toolbar">
+        {/* Timeframe Buttons */}
+        <div className="timeframe-button-group">
+          {TIMEFRAMES.map((tf) => (
+            <button
+              key={tf.label}
+              className={`timeframe-btn ${currentPeriod === tf.period ? 'active' : ''}`}
+              onClick={() => onPeriodChange(tf.period, tf.interval)}
+            >
+              {tf.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Chart Style (Candles / Line) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <button
+            className={`timeframe-btn ${chartType === 'candles' ? 'active' : ''}`}
+            onClick={() => setChartType('candles')}
+          >
+            Candles
+          </button>
+          <button
+            className={`timeframe-btn ${chartType === 'line' ? 'active' : ''}`}
+            onClick={() => setChartType('line')}
+          >
+            Line
+          </button>
+        </div>
+
+        {/* Indicators Action Button & Active Chips (Image 2) */}
+        <div className="indicators-toolbar">
+          {/* Main "Indicators (fx)" button */}
+          <button
+            onClick={onOpenIndicatorModal || onOpenIndicatorsColumn}
+            className="indicator-toggle-chip"
+            style={{ backgroundColor: 'var(--primary-light)', borderColor: 'var(--primary-border)', color: 'var(--primary)', fontWeight: 700 }}
+            title="Open 56 Technical Indicators popup modal"
+          >
+            <Sliders size={13} color="var(--primary)" />
+            <span>Indicators ({activeChips.length})</span>
+            <Plus size={11} />
+          </button>
+
+          {/* Active Indicator Pills from registry */}
+          {activeChips.map((chip) => (
+            <div
+              key={chip.id}
+              className="indicator-toggle-chip active"
+              onClick={() => onToggleIndicator(chip.id)}
+              title={`Toggle ${chip.name} (${chip.tvCode})`}
+            >
+              <span className="indicator-color-dot" style={{ backgroundColor: chip.color || '#2563eb' }} />
+              <span>{chip.shortName}</span>
+              <X size={11} style={{ opacity: 0.6 }} />
+            </div>
+          ))}
+
+          {/* Volume toggle */}
+          <div
+            className={`indicator-toggle-chip ${activeIndicators['volume'] ? 'active' : ''}`}
+            onClick={() => onToggleIndicator('volume')}
+          >
+            <span className="indicator-color-dot" style={{ backgroundColor: '#10b981' }} />
+            <span>Volume</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Main Chart Canvas Area */}
+      <div className="chart-viewport">
+        {/* Dynamic Crosshair / OHLCV Legend */}
+        {legendData && (
+          <div className="chart-legend-overlay">
+            <div className="chart-legend-item">
+              Date: <span>{legendData.time}</span>
+            </div>
+            <div className="chart-legend-item">
+              O: <span>{formatCurrency(legendData.open)}</span>
+            </div>
+            <div className="chart-legend-item">
+              H: <span>{formatCurrency(legendData.high)}</span>
+            </div>
+            <div className="chart-legend-item">
+              L: <span>{formatCurrency(legendData.low)}</span>
+            </div>
+            <div className="chart-legend-item">
+              C: <span style={{ color: (legendData.close >= legendData.open) ? '#047857' : '#b91c1c' }}>
+                {formatCurrency(legendData.close)}
+              </span>
+            </div>
+            {legendData.volume && (
+              <div className="chart-legend-item">
+                Vol: <span>{formatVolume(legendData.volume)}</span>
+              </div>
+            )}
+            {historyData?.signals?.rsi_value && isRSIActive && (
+              <div className="chart-legend-item">
+                RSI: <span style={{ color: '#8b5cf6' }}>{historyData.signals.rsi_value.toFixed(1)}</span>
+              </div>
+            )}
+            {historyData?.signals?.atr && activeIndicators['Average_True_Range'] && (
+              <div className="chart-legend-item">
+                ATR: <span style={{ color: '#ec4899' }}>{formatCurrency(historyData.signals.atr)}</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        {loading && (
+          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 20, background: 'rgba(255,255,255,0.85)', padding: '0.8rem 1.5rem', borderRadius: '8px', border: '1px solid #e2e8f0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+            Updating historical data...
+          </div>
+        )}
+
+        <div ref={chartContainerRef} style={{ width: '100%', height: '450px' }} />
+      </div>
+
+      {/* Sub-Chart 1: RSI (14) */}
+      {isRSIActive && (
+        <div style={{ borderTop: '1px solid var(--border-light)', backgroundColor: '#ffffff', position: 'relative' }}>
+          <div style={{ position: 'absolute', top: '6px', left: '14px', zIndex: 10, fontSize: '0.72rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#8b5cf6' }}>
+            RSI (14) {historyData?.signals?.rsi_value ? `• ${historyData.signals.rsi_value.toFixed(1)} (${historyData.signals.rsi_status})` : ''}
+          </div>
+          <div ref={rsiContainerRef} style={{ width: '100%', height: '130px' }} />
+        </div>
+      )}
+
+      {/* Sub-Chart 2: MACD */}
+      {isMACDActive && (
+        <div style={{ borderTop: '1px solid var(--border-light)', backgroundColor: '#ffffff', position: 'relative' }}>
+          <div style={{ position: 'absolute', top: '6px', left: '14px', zIndex: 10, fontSize: '0.72rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-secondary)' }}>
+            MACD (12, 26, 9) {historyData?.signals?.macd_status ? `• ${historyData.signals.macd_status}` : ''}
+          </div>
+          <div ref={macdContainerRef} style={{ width: '100%', height: '130px' }} />
+        </div>
+      )}
+
+      {/* Sub-Chart 3: Dynamic Secondary Oscillators (Chaikin Osc, ATR, ADR, AO, CCI, CMO, CHOP, BBTrend, etc.) */}
+      {otherActiveOscillators.map((osc) => (
+        <OscillatorSubPane
+          key={osc.id}
+          indicator={osc}
+          candles={historyData?.candles || []}
+          mainChart={mainChartInstance}
+          onRemove={() => onToggleIndicator(osc.id)}
+        />
+      ))}
+    </div>
+  );
+}

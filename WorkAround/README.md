@@ -1,0 +1,148 @@
+# US Stock Universe & Benchmark Indices Pipeline
+
+A production-grade Python and SQLite engine designed to ingest the entire universe of US equities (~31,000+ symbols), scrape and track major benchmark indices (S&P 500, Nasdaq-100, Dow Jones 30, S&P MidCap 400, S&P SmallCap 600), classify stocks by market cap ranges, enrich company profiles with CDN logos and live quotes via Finnhub API, and automatically detect and audit index rebalancing adjustments (additions and removals).
+
+---
+
+## Key Features
+
+1. **Complete US Stock Universe Ingestion**:
+   - Ingests **31,120+ symbols** spanning **NASDAQ (XNAS)**, **NYSE (XNYS)**, **NYSE American (XASE)**, **NYSE Arca (ARCX)**, **Cboe BATS**, **IEX**, and **OTC Markets (OOTC)**.
+   - Preserves FIGI, Share Class FIGI, asset types (Common Stock, ADR, REIT, ETP, Unit), and exchange MIC codes.
+
+2. **Benchmark Indices with Relational Modeling**:
+   - **S&P 500** (`^GSPC`): 503 large-cap US market leaders
+   - **Nasdaq-100** (`^NDX`): 101 premier non-financial tech and growth companies
+   - **Dow Jones Industrial Average** (`^DJI`): 30 prominent blue-chip corporations
+   - **S&P MidCap 400** (`^MID`): 400 mid-range companies ($2B - $10B)
+   - **S&P SmallCap 600** (`^SP600`): 603 small-range companies ($300M - $2B)
+   - Each index includes official descriptions, providers, and high-resolution SVG/PNG benchmark icons.
+
+3. **Market Capitalization Tier Classification**:
+   - Stocks are automatically categorized into industry-standard market cap tiers based on real-time valuation:
+     - **Mega-Cap** (`MEGA`): $\ge \$200\text{ Billion}$
+     - **Large-Cap** (`LARGE`): $\$10\text{B} - \$200\text{B}$
+     - **Mid-Cap** (`MID`): $\$2\text{B} - \$10\text{B}$
+     - **Small-Cap** (`SMALL`): $\$300\text{M} - \$2\text{B}$
+     - **Micro-Cap** (`MICRO`): $\$50\text{M} - \$300\text{M}$
+     - **Nano-Cap** (`NANO`): $< \$50\text{M}$
+
+4. **Finnhub Profile & Logo Enrichment**:
+   - Pulls high-resolution company logos (direct CDN image URLs), sector, industry, shares outstanding, float, website URL, phone number, IPO date, and real-time quotes.
+   - Throttled rate-limiting and exponential backoff to respect free tier limits (60 calls/min).
+
+5. **Automated Rebalancing & Audit Trail**:
+   - When the scraper runs, it reconciles the latest scraped constituents against the current database state.
+   - **Removals**: Marks `is_active = 0`, records `date_removed`, and inserts an audit entry into `index_changes_log` with action `REMOVED`.
+   - **Additions**: Sets `is_active = 1`, records `date_added`, and logs an audit entry with action `ADDED` (or `REACTIVATED`).
+
+6. **Production-Grade SQLite Architecture**:
+   - **Write-Ahead Logging (WAL)** enabled (`PRAGMA journal_mode = WAL;`) for maximum concurrent read/write throughput.
+   - **Referential Integrity**: `PRAGMA foreign_keys = ON;`
+   - **Indexes**: Composite and single-column indexes on symbols, exchanges, market cap, tiers, and index active flags.
+   - **Pre-built Views**: Fast, zero-friction reporting views (`v_sp500`, `v_nasdaq100`, `v_dow30`, `v_midcap_stocks`, `v_smallcap_stocks`, `v_market_cap_summary`, `v_indices_overview`).
+
+---
+
+## Database Schema
+
+```
+exchanges (mic PK, name, country, currency, timezone)
+    │
+    ▼
+stocks (symbol PK, name, asset_type, exchange_mic FK, is_active)
+    │                                                     │
+    ├───► company_profiles (symbol PK FK, logo_url,       │
+    │     market_capitalization, market_cap_tier FK, ...) │
+    │                                                     ▼
+    │                           index_constituents (index_id FK, symbol FK,
+    ▼                                               is_active, date_added, date_removed)
+market_cap_tiers                                          ▲
+(tier_code PK, min_cap, max_cap)                          │
+                                                indices (index_id PK, symbol, name, icon_url)
+                                                          │
+                                                index_changes_log (change_id PK, index_id FK,
+                                                                   symbol, action, effective_date)
+```
+
+---
+
+## File Structure
+
+- [config.py](file:///c:/Users/venka/Trading/config.py): API keys, database paths, rate limits, tier definitions, index metadata.
+- [database.py](file:///c:/Users/venka/Trading/database.py): Database initialization, WAL mode configuration, upsert queries, and reconciliation logic.
+- [scrapers.py](file:///c:/Users/venka/Trading/scrapers.py): Index scrapers for S&P 500, Nasdaq 100, Dow 30, S&P 400, and S&P 600 with ticker normalization.
+- [finnhub_client.py](file:///c:/Users/venka/Trading/finnhub_client.py): Rate-limited Finnhub wrapper for universe, company profiles, logos, and quotes.
+- [pipeline.py](file:///c:/Users/venka/Trading/pipeline.py): Orchestrator for running universe ingestion, constituent rebalancing, and profile enrichment.
+- [cli.py](file:///c:/Users/venka/Trading/cli.py): Interactive command-line interface with status dashboards, stock inspector, and SQL query runner.
+- [test.py](file:///c:/Users/venka/Trading/test.py): Quick demonstration script fetching a profile, saving to SQLite, and querying relationships.
+
+---
+
+## Usage Examples
+
+### 1. Continuous Background Profile Enrichment Loop ([test.py](file:///c:/Users/venka/Trading/test.py))
+Run continuous stock-by-stock enrichment with 1-second latency between calls to capture company details, CDN logos, market caps, tiers, and live quotes.
+
+**Scraping Order**:
+1. **Mega-Cap** (DJIA 30 & top Mega tech)
+2. **Large-Cap** (S&P 500 & Nasdaq-100)
+3. **Mid-Cap** (S&P MidCap 400)
+4. **Small-Cap** (S&P SmallCap 600)
+5. **Micro-Cap** (NASDAQ / NYSE / AMEX common stocks)
+6. **Nano-Cap** (OTC Markets & sub-penny equities)
+
+> **Rule**: All 6 tiers (Mega, Large, Mid, Small, Micro, Nano) are saved to the database. If a ticker does NOT have a company profile on Finnhub (e.g. blank shell, expired warrant), it is skipped and not added to the DB.
+
+```bash
+# Run continuous enrichment across all stocks in tier order (1-second delay, resumable)
+python test.py
+
+# Optional: specify custom delay or limit
+python test.py --delay 1.0 --limit 1000
+
+# Filter by specific tier stage
+python test.py --tier micro
+python test.py --tier nano
+
+# Query a single ticker
+python test.py --symbol NVDA
+```
+
+### 2. View Database Dashboard & Statistics
+```bash
+python cli.py --status
+```
+
+### 3. Inspect a Single Stock (Profile, Logo, Tiers & Index Memberships)
+```bash
+python cli.py --inspect AAPL
+python cli.py --inspect NVDA
+python cli.py --inspect AAON
+```
+
+### 4. Sync Index Constituents & Audit Rebalancing Changes
+```bash
+python cli.py --indices
+```
+
+### 5. Enrich Specific Stocks or Index Constituents with Logos & Market Caps
+```bash
+# Enrich specific tickers
+python cli.py --enrich --symbols "AAPL,MSFT,AMZN,NVDA,GOOGL"
+
+# Enrich top 50 active index constituents
+python cli.py --enrich --indices-only --limit 50
+```
+
+### 6. Run Custom SQL Queries
+```bash
+# View top 5 S&P 500 companies by market cap
+python cli.py --query "SELECT symbol, company_name, market_cap_tier, ROUND(market_capitalization/1e9, 2) AS cap_billions, logo_url FROM v_sp500 LIMIT 5"
+
+# View Market Cap Tier Distribution
+python cli.py --query "SELECT * FROM v_market_cap_summary"
+
+# View Benchmark Indices Overview
+python cli.py --query "SELECT index_id, symbol, name, market_cap_focus, active_constituents, icon_url FROM v_indices_overview"
+```
