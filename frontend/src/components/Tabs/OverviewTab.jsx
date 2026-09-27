@@ -293,7 +293,7 @@ export default function OverviewTab({ overview, historyData }) {
 
         {/* Business Description */}
         <p style={{ fontSize: '0.85rem', lineHeight: 1.6, color: 'var(--text-secondary)', margin: 0 }}>
-          {overview.description || 'No corporate description available for this ticker symbol.'}
+          {overview.description || overview.summary || overview.longBusinessSummary || 'No corporate description available for this ticker symbol.'}
         </p>
       </div>
     </div>

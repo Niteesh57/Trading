@@ -82,3 +82,34 @@ export async function getTickerHolders(symbol) {
   if (!res.ok) throw new Error(`Failed to fetch holders for ${symbol}`);
   return await res.json();
 }
+
+export async function getInvestors({ type = null, category = null, query = '', limit = 24, offset = 0 } = {}) {
+  const params = new URLSearchParams();
+  if (type && type !== 'ALL') params.set('type', type);
+  if (category && category !== 'All') params.set('category', category);
+  if (query && query.trim()) params.set('q', query.trim());
+  if (limit) params.set('limit', limit);
+  if (offset !== undefined && offset !== null) params.set('offset', offset);
+
+  const res = await fetch(`${API_BASE}/investors?${params.toString()}`);
+  if (!res.ok) throw new Error('Failed to fetch investor profiles');
+  return await res.json();
+}
+
+export async function getInvestorProfile(investorId) {
+  const res = await fetch(`${API_BASE}/investors/${encodeURIComponent(investorId)}`);
+  if (!res.ok) throw new Error(`Failed to fetch profile for investor ${investorId}`);
+  return await res.json();
+}
+
+export async function getInvestorHoldings(investorId) {
+  const res = await fetch(`${API_BASE}/investors/${encodeURIComponent(investorId)}/holdings`);
+  if (!res.ok) throw new Error(`Failed to fetch holdings for investor ${investorId}`);
+  return await res.json();
+}
+
+export async function getInvestorActivity(investorId, limit = 50) {
+  const res = await fetch(`${API_BASE}/investors/${encodeURIComponent(investorId)}/activity?limit=${limit}`);
+  if (!res.ok) throw new Error(`Failed to fetch activity for investor ${investorId}`);
+  return await res.json();
+}

@@ -12,7 +12,7 @@ from typing import Dict, List, Optional, Any
 from tqdm import tqdm
 
 from WorkAround.config import DATABASE_PATH, INDEX_DEFINITIONS
-import WorkAround.database
+from . import database
 from WorkAround.scrapers import IndexScraper
 from WorkAround.finnhub_client import FinnhubService
 

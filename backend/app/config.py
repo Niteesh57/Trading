@@ -7,9 +7,9 @@ DEFAULT_DB_PATH = BASE_DIR / "WorkAround" / "trading.db"
 
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(DEFAULT_DB_PATH)))
 
-# Server Config
-HOST = os.getenv("HOST", "127.0.0.1")
-PORT = int(os.getenv("PORT", "8000"))
+# Server Config (Cloud Run injects PORT, default 8080)
+HOST = os.getenv("HOST", "0.0.0.0")
+PORT = int(os.getenv("PORT", "8080"))
 
 # CORS
 CORS_ORIGINS = [

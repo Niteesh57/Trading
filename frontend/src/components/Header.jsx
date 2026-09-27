@@ -11,7 +11,8 @@ import {
   LineChart,
   ArrowLeft,
   ChevronRight,
-  Sparkles
+  Sparkles,
+  Users
 } from 'lucide-react';
 import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
@@ -24,9 +25,11 @@ export default function Header({
   onSelectIndex,
   isSidebarOpen,
   onToggleSidebar,
-  currentView = 'universe', // 'universe' or 'ticker'
+  currentView = 'universe', // 'universe', 'ticker', 'investors'
   onChangeView,
   indexTitle = 'S&P 500',
+  selectedInvestorId = null,
+  onSelectInvestor,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -128,6 +131,26 @@ export default function Header({
             <ChevronRight size={14} className="breadcrumb-divider" />
             <div className="breadcrumb-current-stock">
               <span className="stock-pill">{activeSymbol}</span>
+            </div>
+          </div>
+        )}
+
+        {/* Breadcrumb Navigation when inside Investor Profile */}
+        {currentView === 'investors' && selectedInvestorId && (
+          <div className="header-breadcrumbs">
+            <button
+              className="breadcrumb-back-btn"
+              onClick={() => onSelectInvestor && onSelectInvestor(null)}
+              title="Return to Profiles Directory"
+            >
+              <ArrowLeft size={14} />
+              <span>Profiles Hub</span>
+            </button>
+            <ChevronRight size={14} className="breadcrumb-divider" />
+            <div className="breadcrumb-current-stock">
+              <span className="stock-pill" style={{ textTransform: 'capitalize' }}>
+                {selectedInvestorId.replace(/-/g, ' ')}
+              </span>
             </div>
           </div>
         )}
@@ -243,6 +266,10 @@ export default function Header({
           <ToggleButton value="ticker" title="Stock Analytics Studio">
             <LineChart size={15} />
             <span>Stock Studio</span>
+          </ToggleButton>
+          <ToggleButton value="investors" title="Individual Profiles & Portfolios">
+            <Users size={15} />
+            <span>Profiles</span>
           </ToggleButton>
         </ToggleButtonGroup>
 

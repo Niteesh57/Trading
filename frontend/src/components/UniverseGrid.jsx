@@ -39,9 +39,29 @@ export default function UniverseGrid({
   onSelectSector,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [showPrices, setShowPrices] = useState(false);
-  const [sortBy, setSortBy] = useState('market_cap');
+  const [showPrices, setShowPrices] = useState(() => {
+    try {
+      return localStorage.getItem('quantpulse_universe_show_prices') === 'true';
+    } catch (e) {
+      return false;
+    }
+  });
+  const [sortBy, setSortBy] = useState(() => {
+    try {
+      return localStorage.getItem('quantpulse_universe_sort_by') || 'market_cap';
+    } catch (e) {
+      return 'market_cap';
+    }
+  });
   const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
+
+  // Sync to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('quantpulse_universe_show_prices', showPrices);
+      localStorage.setItem('quantpulse_universe_sort_by', sortBy);
+    } catch (e) {}
+  }, [showPrices, sortBy]);
 
   const sectorScrollRef = useRef(null);
   const loadMoreSentinelRef = useRef(null);

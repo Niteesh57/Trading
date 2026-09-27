@@ -225,3 +225,97 @@ def get_stock_profile(symbol: str) -> Optional[Dict[str, Any]]:
     with get_db() as conn:
         row = conn.execute(sql, (sym,)).fetchone()
         return dict(row) if row else None
+
+
+# ============================================================================
+# Investor Profiles, Holdings & Transactions
+# ============================================================================
+
+def get_all_investors(
+    investor_type: Optional[str] = None,
+    category: Optional[str] = None,
+    query: Optional[str] = None,
+    limit: int = 100,
+    offset: int = 0,
+) -> List[Dict[str, Any]]:
+    """List all investor profiles, optionally filtered by type, category, or search term."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        conditions = []
+        params = []
+
+        if query:
+            pat = f"%{query.strip()}%"
+            conditions.append("(name LIKE ? OR organization LIKE ? OR role LIKE ? OR company_symbol LIKE ?)")
+            params.extend([pat, pat, pat, pat])
+
+        if investor_type:
+            conditions.append("UPPER(investor_type) = ?")
+            params.append(investor_type.upper().strip())
+
+        if category:
+            cat_pat = f"%{category.strip()}%"
+            conditions.append("category LIKE ?")
+            params.append(cat_pat)
+
+        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+        
+        count_sql = f"SELECT COUNT(*) FROM v_investor_profiles_summary {where_clause};"
+        cursor.execute(count_sql, tuple(params))
+        total = cursor.fetchone()[0]
+
+        sql = f"""
+        SELECT * FROM v_investor_profiles_summary
+        {where_clause}
+        ORDER BY total_portfolio_value DESC NULLS LAST
+        LIMIT ? OFFSET ?;
+        """
+        params.extend([limit, offset])
+        cursor.execute(sql, tuple(params))
+        return {
+            "total": total,
+            "investors": [dict(r) for r in cursor.fetchall()]
+        }
+
+
+def get_investor_detail(investor_id: str) -> Optional[Dict[str, Any]]:
+    """Fetch complete investor profile by slug/ID."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM investor_profiles WHERE investor_id = ?;", (investor_id,))
+        row = cursor.fetchone()
+        return dict(row) if row else None
+
+
+def get_investor_portfolio(investor_id: str) -> List[Dict[str, Any]]:
+    """Fetch all reported portfolio holdings for an investor."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT h.*, COALESCE(p.logo_url, '') AS logo_url, COALESCE(p.current_price, 0) AS current_stock_price
+            FROM investor_holdings h
+            LEFT JOIN company_profiles p ON h.symbol = p.symbol
+            WHERE h.investor_id = ?
+            ORDER BY h.market_value DESC, h.shares DESC;
+            """,
+            (investor_id,),
+        )
+        return [dict(r) for r in cursor.fetchall()]
+
+
+def get_investor_transactions(investor_id: str, limit: int = 50) -> List[Dict[str, Any]]:
+    """Fetch recent SEC insider transactions or 13F changes for an investor."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            SELECT * FROM investor_activity
+            WHERE investor_id = ?
+            ORDER BY transaction_date DESC, activity_id DESC
+            LIMIT ?;
+            """,
+            (investor_id, limit),
+        )
+        return [dict(r) for r in cursor.fetchall()]
+

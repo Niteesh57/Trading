@@ -250,6 +250,125 @@ FROM indices i
 LEFT JOIN index_constituents c ON i.index_id = c.index_id
 LEFT JOIN index_changes_log l ON i.index_id = l.index_id
 GROUP BY i.index_id, i.symbol, i.name;
+
+-- 10. Investor Profiles (Individuals, Institutions & Politicians)
+CREATE TABLE IF NOT EXISTS investor_profiles (
+    investor_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    investor_type TEXT NOT NULL DEFAULT 'INDIVIDUAL',
+    category TEXT DEFAULT 'Executive',
+    role TEXT,
+    organization TEXT,
+    company_symbol TEXT,
+    cik TEXT,
+    photo_url TEXT,
+    bio TEXT,
+    wikipedia_url TEXT,
+    portfolio_date TEXT,
+    total_portfolio_value REAL DEFAULT 0,
+    holdings_count INTEGER DEFAULT 0,
+    net_worth_estimate TEXT,
+    aum REAL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 11. Investor Portfolio Holdings (SEC Form 4 & Form 13F Positions)
+CREATE TABLE IF NOT EXISTS investor_holdings (
+    holding_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    investor_id TEXT NOT NULL REFERENCES investor_profiles(investor_id) ON DELETE CASCADE,
+    symbol TEXT NOT NULL,
+    company_name TEXT NOT NULL,
+    shares REAL NOT NULL,
+    market_value REAL,
+    portfolio_pct REAL,
+    shares_change REAL DEFAULT 0,
+    shares_change_pct REAL DEFAULT 0,
+    reported_date TEXT,
+    filing_date TEXT,
+    source TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE(investor_id, symbol)
+);
+
+-- 12. Investor Insider Activity & SEC Transactions (Form 4 & 13F adjustments)
+CREATE TABLE IF NOT EXISTS investor_activity (
+    activity_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    investor_id TEXT NOT NULL REFERENCES investor_profiles(investor_id) ON DELETE CASCADE,
+    symbol TEXT NOT NULL,
+    company_name TEXT,
+    transaction_type TEXT NOT NULL,
+    transaction_code TEXT,
+    shares REAL NOT NULL,
+    share_price REAL,
+    total_value REAL,
+    shares_owned_after REAL,
+    transaction_date TEXT NOT NULL,
+    filing_date TEXT,
+    sec_form TEXT DEFAULT 'Form 4',
+    sec_accession_num TEXT,
+    sec_filing_url TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 13. High-Performance Indexes for Investors
+CREATE INDEX IF NOT EXISTS idx_investors_type ON investor_profiles(investor_type);
+CREATE INDEX IF NOT EXISTS idx_investors_symbol ON investor_profiles(company_symbol);
+CREATE INDEX IF NOT EXISTS idx_investors_name ON investor_profiles(name);
+CREATE INDEX IF NOT EXISTS idx_investors_cik ON investor_profiles(cik);
+
+CREATE INDEX IF NOT EXISTS idx_investors_cat ON investor_profiles(category);
+CREATE INDEX IF NOT EXISTS idx_holdings_investor ON investor_holdings(investor_id);
+CREATE INDEX IF NOT EXISTS idx_holdings_sym ON investor_holdings(symbol);
+CREATE INDEX IF NOT EXISTS idx_holdings_val ON investor_holdings(market_value);
+
+CREATE INDEX IF NOT EXISTS idx_activity_investor ON investor_activity(investor_id);
+CREATE INDEX IF NOT EXISTS idx_activity_sym ON investor_activity(symbol);
+CREATE INDEX IF NOT EXISTS idx_activity_date ON investor_activity(transaction_date);
+
+-- 14. Analytical Views for Investors
+CREATE VIEW IF NOT EXISTS v_investor_profiles_summary AS
+SELECT 
+    p.investor_id,
+    p.name,
+    p.investor_type,
+    p.category,
+    p.role,
+    p.organization,
+    p.company_symbol,
+    p.photo_url,
+    p.portfolio_date,
+    p.total_portfolio_value,
+    p.holdings_count,
+    p.net_worth_estimate,
+    (SELECT symbol || ' (' || ROUND(portfolio_pct, 1) || '%)' 
+     FROM investor_holdings h 
+     WHERE h.investor_id = p.investor_id 
+     ORDER BY h.market_value DESC LIMIT 1) AS top_holding
+FROM investor_profiles p
+ORDER BY p.total_portfolio_value DESC;
+
+CREATE VIEW IF NOT EXISTS v_top_insider_activity AS
+SELECT 
+    a.activity_id,
+    p.name AS investor_name,
+    p.investor_type,
+    p.category,
+    p.role,
+    p.organization,
+    a.symbol,
+    a.company_name,
+    a.transaction_type,
+    a.shares,
+    a.share_price,
+    a.total_value,
+    a.transaction_date,
+    a.filing_date,
+    a.sec_form,
+    a.sec_filing_url
+FROM investor_activity a
+JOIN investor_profiles p ON a.investor_id = p.investor_id
+ORDER BY a.transaction_date DESC;
 """
 
 
@@ -637,3 +756,358 @@ def reconcile_index_constituents(
         "added": sorted(list(added_symbols)),
         "removed": sorted(list(removed_symbols)),
     }
+
+
+# ============================================================================
+# Investor Profiles, Holdings & Activity Operations
+# ============================================================================
+
+def ensure_investor_tables(conn) -> None:
+    """Ensures investor tables, indexes, and views exist in the SQLite database."""
+    cursor = conn.cursor()
+    cursor.executescript("""
+    CREATE TABLE IF NOT EXISTS investor_profiles (
+        investor_id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        investor_type TEXT NOT NULL CHECK(investor_type IN ('INDIVIDUAL', 'INSTITUTIONAL')),
+        role TEXT,
+        organization TEXT,
+        company_symbol TEXT,
+        cik TEXT,
+        photo_url TEXT,
+        bio TEXT,
+        wikipedia_url TEXT,
+        portfolio_date TEXT,
+        total_portfolio_value REAL DEFAULT 0,
+        holdings_count INTEGER DEFAULT 0,
+        net_worth_estimate TEXT,
+        aum REAL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS investor_holdings (
+        holding_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        investor_id TEXT NOT NULL REFERENCES investor_profiles(investor_id) ON DELETE CASCADE,
+        symbol TEXT NOT NULL,
+        company_name TEXT NOT NULL,
+        shares REAL NOT NULL,
+        market_value REAL,
+        portfolio_pct REAL,
+        shares_change REAL DEFAULT 0,
+        shares_change_pct REAL DEFAULT 0,
+        reported_date TEXT,
+        filing_date TEXT,
+        source TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE(investor_id, symbol)
+    );
+
+    CREATE TABLE IF NOT EXISTS investor_activity (
+        activity_id INTEGER PRIMARY KEY AUTOINCREMENT,
+        investor_id TEXT NOT NULL REFERENCES investor_profiles(investor_id) ON DELETE CASCADE,
+        symbol TEXT NOT NULL,
+        company_name TEXT,
+        transaction_type TEXT NOT NULL,
+        transaction_code TEXT,
+        shares REAL NOT NULL,
+        share_price REAL,
+        total_value REAL,
+        shares_owned_after REAL,
+        transaction_date TEXT NOT NULL,
+        filing_date TEXT,
+        sec_form TEXT DEFAULT 'Form 4',
+        sec_accession_num TEXT,
+        sec_filing_url TEXT,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_investors_type ON investor_profiles(investor_type);
+    CREATE INDEX IF NOT EXISTS idx_investors_symbol ON investor_profiles(company_symbol);
+    CREATE INDEX IF NOT EXISTS idx_investors_name ON investor_profiles(name);
+    CREATE INDEX IF NOT EXISTS idx_investors_cik ON investor_profiles(cik);
+
+    CREATE INDEX IF NOT EXISTS idx_holdings_investor ON investor_holdings(investor_id);
+    CREATE INDEX IF NOT EXISTS idx_holdings_sym ON investor_holdings(symbol);
+    CREATE INDEX IF NOT EXISTS idx_holdings_val ON investor_holdings(market_value);
+
+    CREATE INDEX IF NOT EXISTS idx_activity_investor ON investor_activity(investor_id);
+    CREATE INDEX IF NOT EXISTS idx_activity_sym ON investor_activity(symbol);
+    CREATE INDEX IF NOT EXISTS idx_activity_date ON investor_activity(transaction_date);
+
+    CREATE VIEW IF NOT EXISTS v_investor_profiles_summary AS
+    SELECT 
+        p.investor_id,
+        p.name,
+        p.investor_type,
+        p.role,
+        p.organization,
+        p.company_symbol,
+        p.photo_url,
+        p.portfolio_date,
+        p.total_portfolio_value,
+        p.holdings_count,
+        p.net_worth_estimate,
+        (SELECT symbol || ' (' || ROUND(portfolio_pct, 1) || '%)' 
+         FROM investor_holdings h 
+         WHERE h.investor_id = p.investor_id 
+         ORDER BY h.market_value DESC LIMIT 1) AS top_holding
+    FROM investor_profiles p
+    ORDER BY p.total_portfolio_value DESC;
+
+    CREATE VIEW IF NOT EXISTS v_top_insider_activity AS
+    SELECT 
+        a.activity_id,
+        p.name AS investor_name,
+        p.investor_type,
+        p.role,
+        p.organization,
+        a.symbol,
+        a.company_name,
+        a.transaction_type,
+        a.shares,
+        a.share_price,
+        a.total_value,
+        a.transaction_date,
+        a.filing_date,
+        a.sec_form,
+        a.sec_filing_url
+    FROM investor_activity a
+    JOIN investor_profiles p ON a.investor_id = p.investor_id
+    ORDER BY a.transaction_date DESC;
+    """)
+
+
+def upsert_investor_profile(conn, profile: Dict[str, Any]) -> None:
+    """Upsert an investor profile (Jensen Huang, Warren Buffett, D. E. Shaw, etc.)."""
+    ensure_investor_tables(conn)
+    cursor = conn.cursor()
+    p_data = dict(profile)
+    p_data.setdefault("category", "Executive")
+    p_data.setdefault("role", None)
+    p_data.setdefault("organization", None)
+    p_data.setdefault("company_symbol", None)
+    p_data.setdefault("cik", None)
+    p_data.setdefault("photo_url", None)
+    p_data.setdefault("bio", None)
+    p_data.setdefault("wikipedia_url", None)
+    p_data.setdefault("portfolio_date", datetime.utcnow().strftime("%Y-%m-%d"))
+    p_data.setdefault("total_portfolio_value", 0.0)
+    p_data.setdefault("holdings_count", 0)
+    p_data.setdefault("net_worth_estimate", None)
+    p_data.setdefault("aum", None)
+    cursor.execute(
+        """
+        INSERT INTO investor_profiles (
+            investor_id, name, investor_type, category, role, organization, company_symbol,
+            cik, photo_url, bio, wikipedia_url, portfolio_date,
+            total_portfolio_value, holdings_count, net_worth_estimate, aum, updated_at
+        ) VALUES (
+            :investor_id, :name, :investor_type, :category, :role, :organization, :company_symbol,
+            :cik, :photo_url, :bio, :wikipedia_url, :portfolio_date,
+            :total_portfolio_value, :holdings_count, :net_worth_estimate, :aum, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT(investor_id) DO UPDATE SET
+            name = excluded.name,
+            investor_type = excluded.investor_type,
+            category = COALESCE(excluded.category, investor_profiles.category),
+            role = COALESCE(excluded.role, investor_profiles.role),
+            organization = COALESCE(excluded.organization, investor_profiles.organization),
+            company_symbol = COALESCE(excluded.company_symbol, investor_profiles.company_symbol),
+            cik = COALESCE(excluded.cik, investor_profiles.cik),
+            photo_url = COALESCE(excluded.photo_url, investor_profiles.photo_url),
+            bio = COALESCE(excluded.bio, investor_profiles.bio),
+            wikipedia_url = COALESCE(excluded.wikipedia_url, investor_profiles.wikipedia_url),
+            portfolio_date = COALESCE(excluded.portfolio_date, investor_profiles.portfolio_date),
+            total_portfolio_value = COALESCE(excluded.total_portfolio_value, investor_profiles.total_portfolio_value),
+            holdings_count = COALESCE(excluded.holdings_count, investor_profiles.holdings_count),
+            net_worth_estimate = COALESCE(excluded.net_worth_estimate, investor_profiles.net_worth_estimate),
+            aum = COALESCE(excluded.aum, investor_profiles.aum),
+            updated_at = CURRENT_TIMESTAMP;
+        """,
+        p_data,
+    )
+
+
+def upsert_investor_holdings(conn, investor_id: str, holdings: List[Dict[str, Any]]) -> None:
+    """Upsert portfolio holdings for an investor (SEC Form 4 or Form 13F)."""
+    ensure_investor_tables(conn)
+    cursor = conn.cursor()
+    cursor.execute("DELETE FROM investor_holdings WHERE investor_id = ?;", (investor_id,))
+    for h in holdings:
+        data = {
+            "investor_id": investor_id,
+            "symbol": h.get("symbol", "").upper().strip(),
+            "company_name": h.get("company_name") or h.get("name") or h.get("symbol", ""),
+            "shares": float(h.get("shares") or 0),
+            "market_value": float(h.get("market_value") or 0) if h.get("market_value") is not None else None,
+            "portfolio_pct": float(h.get("portfolio_pct") or 0) if h.get("portfolio_pct") is not None else None,
+            "shares_change": float(h.get("shares_change") or 0),
+            "shares_change_pct": float(h.get("shares_change_pct") or 0),
+            "reported_date": h.get("reported_date"),
+            "filing_date": h.get("filing_date"),
+            "source": h.get("source", "SEC"),
+        }
+        cursor.execute(
+            """
+            INSERT INTO investor_holdings (
+                investor_id, symbol, company_name, shares, market_value,
+                portfolio_pct, shares_change, shares_change_pct, reported_date,
+                filing_date, source, created_at
+            ) VALUES (
+                :investor_id, :symbol, :company_name, :shares, :market_value,
+                :portfolio_pct, :shares_change, :shares_change_pct, :reported_date,
+                :filing_date, :source, CURRENT_TIMESTAMP
+            )
+            ON CONFLICT(investor_id, symbol) DO UPDATE SET
+                company_name = excluded.company_name,
+                shares = excluded.shares,
+                market_value = COALESCE(excluded.market_value, investor_holdings.market_value),
+                portfolio_pct = COALESCE(excluded.portfolio_pct, investor_holdings.portfolio_pct),
+                shares_change = excluded.shares_change,
+                shares_change_pct = excluded.shares_change_pct,
+                reported_date = COALESCE(excluded.reported_date, investor_holdings.reported_date),
+                filing_date = COALESCE(excluded.filing_date, investor_holdings.filing_date),
+                source = excluded.source;
+            """,
+            data,
+        )
+
+    # Recalculate total_portfolio_value and holdings_count on profile
+    cursor.execute(
+        """
+        UPDATE investor_profiles
+        SET total_portfolio_value = (SELECT COALESCE(SUM(market_value), 0) FROM investor_holdings WHERE investor_id = ?),
+            holdings_count = (SELECT COUNT(*) FROM investor_holdings WHERE investor_id = ?),
+            updated_at = CURRENT_TIMESTAMP
+        WHERE investor_id = ?;
+        """,
+        (investor_id, investor_id, investor_id),
+    )
+
+
+def insert_investor_activity(conn, investor_id: str, activities: List[Dict[str, Any]]) -> int:
+    """Insert SEC insider transactions or 13F adjustment activity."""
+    ensure_investor_tables(conn)
+    cursor = conn.cursor()
+    inserted = 0
+    for act in activities:
+        data = {
+            "investor_id": investor_id,
+            "symbol": act.get("symbol", "").upper().strip(),
+            "company_name": act.get("company_name") or act.get("symbol", ""),
+            "transaction_type": act.get("transaction_type", "OTHER").upper(),
+            "transaction_code": act.get("transaction_code"),
+            "shares": float(act.get("shares") or 0),
+            "share_price": float(act.get("share_price") or 0) if act.get("share_price") is not None else None,
+            "total_value": float(act.get("total_value") or 0) if act.get("total_value") is not None else None,
+            "shares_owned_after": float(act.get("shares_owned_after") or 0) if act.get("shares_owned_after") is not None else None,
+            "transaction_date": act.get("transaction_date") or datetime.utcnow().strftime("%Y-%m-%d"),
+            "filing_date": act.get("filing_date"),
+            "sec_form": act.get("sec_form", "Form 4"),
+            "sec_accession_num": act.get("sec_accession_num"),
+            "sec_filing_url": act.get("sec_filing_url"),
+        }
+        # Deduplicate on (investor_id, symbol, transaction_date, shares, transaction_type)
+        cursor.execute(
+            """
+            SELECT 1 FROM investor_activity
+            WHERE investor_id = :investor_id AND symbol = :symbol
+              AND transaction_date = :transaction_date AND shares = :shares
+              AND transaction_type = :transaction_type;
+            """,
+            data,
+        )
+        if not cursor.fetchone():
+            cursor.execute(
+                """
+                INSERT INTO investor_activity (
+                    investor_id, symbol, company_name, transaction_type, transaction_code,
+                    shares, share_price, total_value, shares_owned_after,
+                    transaction_date, filing_date, sec_form, sec_accession_num, sec_filing_url
+                ) VALUES (
+                    :investor_id, :symbol, :company_name, :transaction_type, :transaction_code,
+                    :shares, :share_price, :total_value, :shares_owned_after,
+                    :transaction_date, :filing_date, :sec_form, :sec_accession_num, :sec_filing_url
+                );
+                """,
+                data,
+            )
+            inserted += 1
+    return inserted
+
+
+def get_investor_profile(conn, investor_id: str) -> Optional[Dict[str, Any]]:
+    """Retrieve full investor profile by slug/id."""
+    ensure_investor_tables(conn)
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM investor_profiles WHERE investor_id = ?;", (investor_id,))
+    row = cursor.fetchone()
+    return dict(row) if row else None
+
+
+def get_investor_holdings(conn, investor_id: str) -> List[Dict[str, Any]]:
+    """Retrieve all holdings for an investor ordered by market value descending."""
+    ensure_investor_tables(conn)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT h.*, COALESCE(p.logo_url, '') AS logo_url, COALESCE(p.current_price, 0) AS current_stock_price
+        FROM investor_holdings h
+        LEFT JOIN company_profiles p ON h.symbol = p.symbol
+        WHERE h.investor_id = ?
+        ORDER BY h.market_value DESC, h.shares DESC;
+        """,
+        (investor_id,),
+    )
+    return [dict(r) for r in cursor.fetchall()]
+
+
+def get_investor_activity(conn, investor_id: str, limit: int = 100) -> List[Dict[str, Any]]:
+    """Retrieve recent SEC insider & portfolio transactions for an investor."""
+    ensure_investor_tables(conn)
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT * FROM investor_activity
+        WHERE investor_id = ?
+        ORDER BY transaction_date DESC, activity_id DESC
+        LIMIT ?;
+        """,
+        (investor_id, limit),
+    )
+    return [dict(r) for r in cursor.fetchall()]
+
+
+def list_investor_profiles(conn, investor_type: Optional[str] = None) -> List[Dict[str, Any]]:
+    """List all investor profiles with summary metrics."""
+    ensure_investor_tables(conn)
+    cursor = conn.cursor()
+    if investor_type:
+        cursor.execute(
+            """
+            SELECT * FROM v_investor_profiles_summary
+            WHERE investor_type = ?
+            ORDER BY total_portfolio_value DESC;
+            """,
+            (investor_type.upper(),),
+        )
+    else:
+        cursor.execute("SELECT * FROM v_investor_profiles_summary ORDER BY total_portfolio_value DESC;")
+    return [dict(r) for r in cursor.fetchall()]
+
+
+def search_investors(conn, query: str) -> List[Dict[str, Any]]:
+    """Search investors by name, organization, role, or ticker."""
+    ensure_investor_tables(conn)
+    cursor = conn.cursor()
+    pattern = f"%{query.strip()}%"
+    cursor.execute(
+        """
+        SELECT * FROM v_investor_profiles_summary
+        WHERE name LIKE ? OR organization LIKE ? OR role LIKE ? OR company_symbol LIKE ?
+        ORDER BY total_portfolio_value DESC LIMIT 20;
+        """,
+        (pattern, pattern, pattern, pattern),
+    )
+    return [dict(r) for r in cursor.fetchall()]

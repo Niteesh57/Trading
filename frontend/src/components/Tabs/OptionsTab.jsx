@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Calendar,
   Filter,
@@ -27,9 +27,36 @@ export default function OptionsTab({
   onSelectExpiration,
   loading,
 }) {
-  const [activeViewMode, setActiveViewMode] = useState('graphs'); // 'graphs', 'table', 'both'
-  const [optionTypeView, setOptionTypeView] = useState('both'); // 'both', 'calls', 'puts'
-  const [strikeFilter, setStrikeFilter] = useState('near'); // 'all', 'near', 'itm', 'otm'
+  const [activeViewMode, setActiveViewMode] = useState(() => {
+    try {
+      return localStorage.getItem('quantpulse_options_viewmode') || 'graphs';
+    } catch (e) {
+      return 'graphs';
+    }
+  });
+  const [optionTypeView, setOptionTypeView] = useState(() => {
+    try {
+      return localStorage.getItem('quantpulse_options_typeview') || 'both';
+    } catch (e) {
+      return 'both';
+    }
+  });
+  const [strikeFilter, setStrikeFilter] = useState(() => {
+    try {
+      return localStorage.getItem('quantpulse_options_strikefilter') || 'near';
+    } catch (e) {
+      return 'near';
+    }
+  });
+
+  // Sync options settings to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem('quantpulse_options_viewmode', activeViewMode);
+      localStorage.setItem('quantpulse_options_typeview', optionTypeView);
+      localStorage.setItem('quantpulse_options_strikefilter', strikeFilter);
+    } catch (e) {}
+  }, [activeViewMode, optionTypeView, strikeFilter]);
 
   // Gemini Agent Modal state
   const [agentModalOpen, setAgentModalOpen] = useState(false);
@@ -142,15 +169,15 @@ export default function OptionsTab({
   return (
     <div className="tab-content-panel">
       {/* 1. Options Summary & Master Controls Strip with Liquid Glass & iOS Icons */}
-      <div className="glass-panel-elevated" style={{ padding: '1.25rem 1.4rem', marginBottom: '1.25rem' }}>
+      <div className="glass-panel-elevated" style={{ padding: '1.25rem 1.4rem', marginBottom: '1.25rem', overflow: 'visible', position: 'relative', zIndex: 60 }}>
         {/* Specular Highlight */}
-        <div className="liquid-glass-specular" />
+        <div className="liquid-glass-specular" style={{ pointerEvents: 'none' }} />
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1.25rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1.25rem', position: 'relative', zIndex: 70 }}>
           {/* Expiration Selector with Apple iOS Glass Icon & GlassDropdown */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', position: 'relative', zIndex: 100 }}>
             <IosGlassIcon icon={Calendar} variant="blue" size={38} />
-            <div>
+            <div style={{ position: 'relative', zIndex: 100 }}>
               <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginBottom: '3px' }}>
                 Expiration Date
               </div>
@@ -221,7 +248,7 @@ export default function OptionsTab({
         </div>
 
         {/* Gemini AI Agent Feature Strip with iOS Purple Glow */}
-        <div className="gemini-agent-glass-banner">
+        <div className="gemini-agent-glass-banner" style={{ position: 'relative', zIndex: 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <IosGlassIcon icon={Sparkles} variant="purple" size={28} />
             <div>

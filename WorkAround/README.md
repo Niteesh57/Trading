@@ -146,3 +146,84 @@ python cli.py --query "SELECT * FROM v_market_cap_summary"
 # View Benchmark Indices Overview
 python cli.py --query "SELECT index_id, symbol, name, market_cap_focus, active_constituents, icon_url FROM v_indices_overview"
 ```
+
+---
+
+## Investor Profiles & Portfolio Scraping ([investor_scraper.py](file:///c:/Users/venka/Trading/WorkAround/investor_scraper.py))
+
+A dedicated ingestion engine for individual corporate leaders / superinvestors (Jensen Huang, Warren Buffett, Elon Musk, Michael Burry, Bill Ackman, etc.) and institutional investment managers (D. E. Shaw, Berkshire Hathaway, Pershing Square, Citadel, etc.).
+
+### Architecture & Data Layers
+- **Profile, Photo & Bio**: Wikipedia / Wikidata REST API (`https://en.wikipedia.org/api/rest_v1/page/summary/{slug}`) provides crisp biography extracts and portrait photos.
+- **Individual Equity & Transactions**: Official SEC Form 4 filings (XML) and Finnhub SEC insider records (transaction code, shares bought/sold, prices, filing dates, shares owned following transaction).
+- **Institutional Portfolios**: Official SEC Form 13F-HR filings (XML infotables from SEC EDGAR) parsing all reportable equity holdings, shares, market value, and computing portfolio concentration weights.
+
+### Usage Commands
+```bash
+# View sample demonstration (Jensen Huang, D. E. Shaw, Warren Buffett)
+python test_investors.py
+
+# Inspect an individual executive profile (Form 4 transactions & equity holdings)
+python test_investors.py --investor jensen-huang
+python test_investors.py --investor elon-musk
+
+# Inspect an institutional hedge fund manager (13F holdings & top allocations)
+python test_investors.py --investor de-shaw
+python test_investors.py --investor michael-burry
+python test_investors.py --investor warren-buffett
+
+# List all investor profiles stored in the database
+python test_investors.py --list
+# or via CLI:
+python cli.py --investors
+
+# Sync / Refresh all registered investors from SEC and Wikipedia
+python test_investors.py --sync-all
+# or via CLI:
+python cli.py --sync-all-investors
+
+# Dynamically scrape any custom individual or institution on demand
+python test_investors.py --custom "Sundar Pichai" --org "Alphabet Inc." --symbol "GOOGL"
+```
+
+### REST API Endpoints
+The FastAPI backend exposes these endpoints:
+- `GET /api/investors`: List all investor profiles (filter by `?type=INDIVIDUAL`, `?type=POLITICIAN`, `?type=INSTITUTIONAL` or `?category=...` or search `?q=...`)
+- `GET /api/investors/{investor_id}`: Full profile, holdings, and SEC activity
+- `GET /api/investors/{investor_id}/holdings`: Detailed portfolio holdings sorted by value
+- `GET /api/investors/{investor_id}/activity`: Recent SEC Form 4 insider transactions & 13F adjustments
+- `POST /api/investors/sync/{investor_id}`: Trigger asynchronous live scrape from SEC EDGAR and Wikipedia
+
+---
+
+## Bulk People Ingestion Pipeline: 1,500+ Individuals ([bulk_people_scraper.py](file:///c:/Users/venka/Trading/WorkAround/bulk_people_scraper.py))
+
+A mass-scale ingestion orchestrator that populates over **1,500+ high-profile individuals** into `trading.db` across the United States:
+
+### Covered Categories
+1. **US Politicians & White House Administration (549 people)**:
+   - Official US Congress database (House & Senate voting members) and Executive branch leaders.
+   - Includes Donald Trump (DJT stake), Nancy Pelosi (NVDA, MSFT, AAPL, AMZN portfolio), Ro Khanna, Tommy Tuberville, Dan Crenshaw, Michael McCaul, Markwayne Mullin, Josh Gottheimer, Mitch McConnell, Chuck Schumer, J.D. Vance, etc.
+   - Includes direct official government portraits from `unitedstates/images`.
+2. **Tech Titans & AI Leaders**:
+   - Sundar Pichai (Alphabet / Google), Sam Altman (OpenAI), Jensen Huang (NVIDIA), Tim Cook (Apple), Satya Nadella (Microsoft), Mark Zuckerberg (Meta), Andy Jassy & Jeff Bezos (Amazon), Elon Musk (Tesla), Alexander Karp & Peter Thiel (Palantir), Marc Benioff (Salesforce), Bill McDermott (ServiceNow), Shantanu Narayen (Adobe), Dara Khosrowshahi (Uber), etc.
+3. **Wall Street Titans & Superinvestors**:
+   - Larry Fink (BlackRock), Jamie Dimon (JPMorgan Chase), David Solomon (Goldman Sachs), Brian Moynihan (Bank of America), Jane Fraser (Citigroup), Ted Pick (Morgan Stanley), Warren Buffett, Ken Griffin, Ray Dalio, Bill Ackman, Michael Burry, Stanley Druckenmiller, Carl Icahn, Cathie Wood, Steve Cohen, George Soros, D. E. Shaw.
+4. **Financial Analysts**:
+   - Dan Ives (Wedbush Securities), Tom Lee (Fundstrat Global Advisors), Mike Wilson (Morgan Stanley).
+5. **S&P 500 Chief Executives (488 corporate leaders)**:
+   - Direct mapping of all S&P 500 constituents to their chief executives with company CDN logos and equity stakes.
+6. **SEC Form 4 Corporate Officers (501 executives)**:
+   - Real-world C-Suite officers (CFOs, COOs, CTOs, General Counsels) extracted from SEC Form 4 transactions with active share counts and transaction prices.
+
+### Bulk Ingestion Commands
+```bash
+# Run full bulk pipeline (1,500+ individuals)
+python bulk_people_scraper.py
+
+# Or run specific segments:
+python bulk_people_scraper.py --politicians-only
+python bulk_people_scraper.py --vips-only
+python bulk_people_scraper.py --ceos-only
+python bulk_people_scraper.py --insiders-only
+```

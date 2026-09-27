@@ -5,6 +5,7 @@ import WatchlistSidebar from './components/WatchlistSidebar';
 import TradingChart from './components/TradingChart';
 import UniverseGrid from './components/UniverseGrid';
 import IndicatorModalCenter from './components/IndicatorModalCenter';
+import InvestorsHub from './components/Investors/InvestorsHub';
 import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 
 import OverviewTab from './components/Tabs/OverviewTab';
@@ -36,16 +37,80 @@ import {
   LayoutGrid
 } from 'lucide-react';
 
-export default function App() {
-  // Current view: 'universe' (Default discovery grid!) or 'ticker' (Deep dive studio)
-  const [currentView, setCurrentView] = useState('universe');
+// Helper to restore initial application state from URL search params or localStorage on refresh
+function getInitialState() {
+  let urlParams = null;
+  try {
+    urlParams = new URLSearchParams(window.location.search);
+  } catch (e) {
+    // ignore
+  }
 
-  const [activeSymbol, setActiveSymbol] = useState('NVDA');
-  const [selectedIndex, setSelectedIndex] = useState('SP500');
-  const [selectedTier, setSelectedTier] = useState('MEGA');
-  const [selectedSector, setSelectedSector] = useState('All');
-  const [navSection, setNavSection] = useState('indices'); // 'indices', 'tiers', 'stocks'
+  const read = (urlKey, storageKey, fallback) => {
+    if (urlParams && urlParams.has(urlKey)) {
+      const v = urlParams.get(urlKey);
+      if (v) return v;
+    }
+    try {
+      const stored = localStorage.getItem(storageKey);
+      if (stored !== null && stored !== undefined && stored !== '') {
+        return stored;
+      }
+    } catch (e) {
+      // ignore
+    }
+    return fallback;
+  };
+
+  // If a ticker is explicitly given in URL or last saved view was ticker/studio, open directly in deep-dive studio
+  const hasUrlSymbol = urlParams && (urlParams.has('symbol') || urlParams.has('ticker'));
+  const hasUrlInvestor = urlParams && urlParams.has('investor');
+  const storedView = (() => {
+    try {
+      return localStorage.getItem('quantpulse_current_view');
+    } catch (e) {
+      return null;
+    }
+  })();
+
+  // Determine initial view: if investor in URL or storedView is investors -> 'investors'; if ticker -> 'ticker'; else 'universe'
+  let defaultView = 'universe';
+  if (hasUrlInvestor || storedView === 'investors') {
+    defaultView = 'investors';
+  } else if (hasUrlSymbol || storedView === 'ticker') {
+    defaultView = 'ticker';
+  }
+
+  return {
+    symbol: (read('symbol', 'quantpulse_active_symbol', 'NVDA') || 'NVDA').toUpperCase(),
+    view: read('view', 'quantpulse_current_view', defaultView),
+    tab: read('tab', 'quantpulse_active_tab', 'overview'),
+    index: read('index', 'quantpulse_selected_index', 'SP500'),
+    tier: read('tier', 'quantpulse_selected_tier', 'MEGA'),
+    sector: read('sector', 'quantpulse_selected_sector', 'All'),
+    navSection: read('section', 'quantpulse_nav_section', 'indices'),
+    period: read('period', 'quantpulse_current_period', '6mo'),
+    interval: read('interval', 'quantpulse_current_interval', '1d'),
+    investor: read('investor', 'quantpulse_selected_investor', null),
+  };
+}
+
+export default function App() {
+  // Load initial persistent state
+  const [initial] = useState(getInitialState);
+
+  // Current view: 'universe' (Discovery grid), 'ticker' (Stock studio), or 'investors' (Profiles & portfolios)
+  const [currentView, setCurrentView] = useState(initial.view);
+
+  const [activeSymbol, setActiveSymbol] = useState(initial.symbol);
+  const [selectedIndex, setSelectedIndex] = useState(initial.index);
+  const [selectedTier, setSelectedTier] = useState(initial.tier);
+  const [selectedSector, setSelectedSector] = useState(initial.sector);
+  const [navSection, setNavSection] = useState(initial.navSection);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
+  // Selected Investor ID for Profiles deep-dive
+  const [selectedInvestorId, setSelectedInvestorId] = useState(initial.investor);
 
   // Indicator Center Modal (MUI / Untitled UI style centered dialog)
   const [isIndicatorModalOpen, setIsIndicatorModalOpen] = useState(false);
@@ -54,11 +119,86 @@ export default function App() {
   const [activeIndicators, setActiveIndicators] = useState({});
 
   // Timeframe: 6mo by default
-  const [currentPeriod, setCurrentPeriod] = useState('6mo');
-  const [currentInterval, setCurrentInterval] = useState('1d');
+  const [currentPeriod, setCurrentPeriod] = useState(initial.period);
+  const [currentInterval, setCurrentInterval] = useState(initial.interval);
 
   // Active Tab in Stock Studio
-  const [activeTab, setActiveTab] = useState('overview');
+  const [activeTab, setActiveTab] = useState(initial.tab);
+
+  // Synchronize state changes to URL query string and localStorage so refresh restores everything
+  useEffect(() => {
+    try {
+      // 1. Save to localStorage for instant reload persistence
+      localStorage.setItem('quantpulse_active_symbol', activeSymbol);
+      localStorage.setItem('quantpulse_current_view', currentView);
+      localStorage.setItem('quantpulse_active_tab', activeTab);
+      localStorage.setItem('quantpulse_selected_index', selectedIndex);
+      localStorage.setItem('quantpulse_selected_tier', selectedTier);
+      localStorage.setItem('quantpulse_selected_sector', selectedSector);
+      localStorage.setItem('quantpulse_nav_section', navSection);
+      localStorage.setItem('quantpulse_current_period', currentPeriod);
+      localStorage.setItem('quantpulse_current_interval', currentInterval);
+      if (selectedInvestorId) {
+        localStorage.setItem('quantpulse_selected_investor', selectedInvestorId);
+      } else {
+        localStorage.removeItem('quantpulse_selected_investor');
+      }
+
+      // 2. Reflect in URL parameters without causing page reload
+      const params = new URLSearchParams();
+      if (activeSymbol) params.set('symbol', activeSymbol);
+      if (currentView) params.set('view', currentView);
+      if (currentView === 'ticker' && activeTab) params.set('tab', activeTab);
+      if (currentView === 'investors' && selectedInvestorId) params.set('investor', selectedInvestorId);
+      if (selectedIndex && selectedIndex !== 'SP500') params.set('index', selectedIndex);
+      if (selectedTier && selectedTier !== 'MEGA') params.set('tier', selectedTier);
+      if (selectedSector && selectedSector !== 'All') params.set('sector', selectedSector);
+      if (navSection && navSection !== 'indices') params.set('section', navSection);
+      if (currentPeriod && currentPeriod !== '6mo') params.set('period', currentPeriod);
+
+      const queryString = params.toString();
+      const newUrl = `${window.location.pathname}${queryString ? `?${queryString}` : ''}${window.location.hash}`;
+
+      if (window.location.search !== (queryString ? `?${queryString}` : '')) {
+        window.history.replaceState(null, '', newUrl);
+      }
+    } catch (err) {
+      console.warn('Failed to sync state to URL/localStorage:', err);
+    }
+  }, [activeSymbol, currentView, activeTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, currentInterval, selectedInvestorId]);
+
+  // Handle browser Back / Forward history navigation
+  useEffect(() => {
+    const handlePopState = () => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const sym = params.get('symbol') || params.get('ticker');
+        const view = params.get('view');
+        const tab = params.get('tab');
+        const idx = params.get('index');
+        const tier = params.get('tier');
+        const sec = params.get('sector');
+        const navSec = params.get('section');
+        const per = params.get('period');
+        const inv = params.get('investor');
+
+        if (sym && sym.toUpperCase() !== activeSymbol) setActiveSymbol(sym.toUpperCase());
+        if (view && view !== currentView) setCurrentView(view);
+        if (tab && tab !== activeTab) setActiveTab(tab);
+        if (idx && idx !== selectedIndex) setSelectedIndex(idx);
+        if (tier && tier !== selectedTier) setSelectedTier(tier);
+        if (sec && sec !== selectedSector) setSelectedSector(sec);
+        if (navSec && navSec !== navSection) setNavSection(navSec);
+        if (per && per !== currentPeriod) setCurrentPeriod(per);
+        if (inv !== selectedInvestorId) setSelectedInvestorId(inv);
+      } catch (e) {
+        console.warn('Error handling popstate:', e);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [activeSymbol, currentView, activeTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, selectedInvestorId]);
 
   // Universe Grid Stocks State
   const [universeStocks, setUniverseStocks] = useState([]);
@@ -336,13 +476,20 @@ export default function App() {
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
         currentView={currentView}
-        onChangeView={setCurrentView}
+        onChangeView={(view) => {
+          if (view === 'investors') {
+            setSelectedInvestorId(null);
+          }
+          setCurrentView(view);
+        }}
         indexTitle={selectedIndex}
+        selectedInvestorId={selectedInvestorId}
+        onSelectInvestor={setSelectedInvestorId}
       />
 
       {/* Main Layout Area */}
       <div className="main-layout">
-        {/* 3-Option Navigation Sidebar (Indices, Tiers, Stocks) */}
+        {/* 4-Option Navigation Sidebar (Indices, Cap/Sec, Stocks, Profiles) */}
         <WatchlistSidebar
           isOpen={isSidebarOpen}
           activeSymbol={activeSymbol}
@@ -369,6 +516,15 @@ export default function App() {
             if (sec) setSelectedSector(sec);
             setCurrentView('universe');
           }}
+          selectedInvestorId={selectedInvestorId}
+          onSelectInvestor={(id) => {
+            setSelectedInvestorId(id);
+            setCurrentView('investors');
+          }}
+          onOpenInvestorsView={() => {
+            setSelectedInvestorId(null);
+            setCurrentView('investors');
+          }}
           stockSignals={historyData?.signals || {}}
           onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
           activeIndicatorsCount={activeIndicatorsCount}
@@ -377,7 +533,7 @@ export default function App() {
 
         {/* Content Workspace */}
         <main className="content-workspace">
-          {currentView === 'universe' ? (
+          {currentView === 'universe' && (
             /* ================= VIEW 1: UNIVERSE DISCOVERY BENTO GRID ================= */
             <UniverseGrid
               title={universeTitle}
@@ -389,7 +545,23 @@ export default function App() {
               selectedSector={selectedSector}
               onSelectSector={setSelectedSector}
             />
-          ) : (
+          )}
+
+          {currentView === 'investors' && (
+            /* ================= VIEW 3: INDIVIDUAL & INSTITUTIONAL PROFILES ================= */
+            <InvestorsHub
+              selectedInvestorId={selectedInvestorId}
+              onSelectInvestor={(id) => {
+                setSelectedInvestorId(id);
+                if (id) setCurrentView('investors');
+              }}
+              onSelectStock={(sym) => {
+                handleSelectStock(sym);
+              }}
+            />
+          )}
+
+          {currentView === 'ticker' && (
             /* ================= VIEW 2: STOCK DEEP DIVE STUDIO ================= */
             <div className="ticker-studio-container">
               {/* Modern Stock Hero Card */}

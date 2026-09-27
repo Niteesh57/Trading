@@ -60,9 +60,9 @@ export function GlassDropdown({
 
   return (
     <div
-      className={`glass-dropdown-wrapper ${className}`}
+      className={`glass-dropdown-wrapper ${isOpen ? 'is-open' : ''} ${className}`}
       ref={dropdownRef}
-      style={{ position: 'relative', display: 'inline-block' }}
+      style={{ position: 'relative', display: 'inline-block', zIndex: isOpen ? 1000 : 'auto' }}
     >
       {/* Trigger Button */}
       {renderTrigger ? (
@@ -104,7 +104,7 @@ export function GlassDropdown({
               position: 'absolute',
               top: 'calc(100% + 6px)',
               [align === 'right' ? 'right' : 'left']: 0,
-              zIndex: 9999,
+              zIndex: 99999,
               minWidth: '220px',
               maxWidth: '340px',
             }}

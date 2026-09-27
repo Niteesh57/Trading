@@ -10,11 +10,14 @@ import {
   PieChart,
   Crown,
   Building2,
-  Compass
+  Compass,
+  UserCheck,
+  Users
 } from 'lucide-react';
 import { GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
-import { getIndexConstituents } from '../services/api';
-import { formatCurrency, formatPercent } from '../utils/formatters';
+import { getIndexConstituents, getInvestors } from '../services/api';
+import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
+import InvestorAvatar from './Investors/InvestorAvatar';
 
 export default function WatchlistSidebar({
   isOpen = true,
@@ -26,9 +29,12 @@ export default function WatchlistSidebar({
   onSelectTier,
   selectedSector = 'All',
   onSelectSector,
-  navSection = 'indices', // 'indices', 'tiers', 'stocks'
+  navSection = 'indices', // 'indices', 'tiers', 'stocks', 'investors'
   onSetNavSection,
   onOpenUniverseView,
+  selectedInvestorId = null,
+  onSelectInvestor,
+  onOpenInvestorsView,
   stockSignals = {},
   onOpenIndicatorModal,
   activeIndicatorsCount = 0,
@@ -37,6 +43,14 @@ export default function WatchlistSidebar({
   const [filterText, setFilterText] = useState('');
   const [stockList, setStockList] = useState([]);
   const [loadingStocks, setLoadingStocks] = useState(false);
+
+  // Sidebar Investor Profiles State
+  const [sidebarInvestors, setSidebarInvestors] = useState([]);
+  const [sidebarInvestorsTotal, setSidebarInvestorsTotal] = useState(0);
+  const [loadingSidebarInvestors, setLoadingSidebarInvestors] = useState(false);
+  const [loadingMoreInvestors, setLoadingMoreInvestors] = useState(false);
+  const [investorSearchText, setInvestorSearchText] = useState('');
+  const [investorCategory, setInvestorCategory] = useState('All');
 
   // 1. Benchmark Indices (Option 1)
   const indices = [
@@ -125,9 +139,77 @@ export default function WatchlistSidebar({
     return sym.includes(term) || name.includes(term);
   });
 
+  // Fetch investors for the "Profiles" sidebar tab
+  useEffect(() => {
+    if (navSection !== 'investors') return;
+    let isCancelled = false;
+
+    async function loadSidebarInvestors() {
+      setLoadingSidebarInvestors(true);
+      try {
+        const res = await getInvestors({
+          category: investorCategory === 'All' ? null : investorCategory,
+          query: investorSearchText,
+          limit: 30,
+          offset: 0,
+        });
+        if (!isCancelled) {
+          setSidebarInvestors(res.investors || []);
+          setSidebarInvestorsTotal(res.total ?? (res.investors?.length || 0));
+        }
+      } catch (err) {
+        console.error('Error fetching sidebar investors:', err);
+      } finally {
+        if (!isCancelled) setLoadingSidebarInvestors(false);
+      }
+    }
+
+    const timer = setTimeout(loadSidebarInvestors, 180);
+    return () => {
+      isCancelled = true;
+      clearTimeout(timer);
+    };
+  }, [navSection, investorSearchText, investorCategory]);
+
+  // Load more profiles on scroll
+  const loadMoreSidebarInvestors = async () => {
+    if (loadingMoreInvestors || loadingSidebarInvestors) return;
+    if (sidebarInvestors.length >= sidebarInvestorsTotal) return;
+    setLoadingMoreInvestors(true);
+    try {
+      const res = await getInvestors({
+        category: investorCategory === 'All' ? null : investorCategory,
+        query: investorSearchText,
+        limit: 30,
+        offset: sidebarInvestors.length,
+      });
+      if (res.investors && res.investors.length > 0) {
+        setSidebarInvestors((prev) => {
+          const existing = new Set(prev.map((p) => p.investor_id));
+          const additions = res.investors.filter((p) => !existing.has(p.investor_id));
+          return [...prev, ...additions];
+        });
+        if (res.total !== undefined) {
+          setSidebarInvestorsTotal(res.total);
+        }
+      }
+    } catch (err) {
+      console.error('Error loading more sidebar investors:', err);
+    } finally {
+      setLoadingMoreInvestors(false);
+    }
+  };
+
+  const handleSidebarInvestorScroll = (e) => {
+    const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
+    if (scrollHeight - scrollTop - clientHeight < 60) {
+      loadMoreSidebarInvestors();
+    }
+  };
+
   return (
     <aside className={`modern-sidebar ${isOpen ? '' : 'collapsed'}`}>
-      {/* 3-Option Segmented Navigation Bar - Crisp Untitled UI design with zero overlap */}
+      {/* 4-Option Segmented Navigation Bar - Crisp Untitled UI design with zero overlap */}
       <div className="sidebar-nav-segmented">
         <button
           className={`sidebar-seg-btn ${navSection === 'indices' ? 'active' : ''}`}
@@ -136,7 +218,7 @@ export default function WatchlistSidebar({
             if (onOpenUniverseView) onOpenUniverseView();
           }}
         >
-          <Layers size={14} />
+          <Layers size={13} />
           <span>Indices</span>
         </button>
 
@@ -147,8 +229,8 @@ export default function WatchlistSidebar({
             if (onOpenUniverseView) onOpenUniverseView();
           }}
         >
-          <PieChart size={14} />
-          <span>Cap / Sector</span>
+          <PieChart size={13} />
+          <span>Cap/Sec</span>
         </button>
 
         <button
@@ -157,8 +239,20 @@ export default function WatchlistSidebar({
             onSetNavSection('stocks');
           }}
         >
-          <BarChart3 size={14} />
+          <BarChart3 size={13} />
           <span>Stocks</span>
+        </button>
+
+        <button
+          className={`sidebar-seg-btn ${navSection === 'investors' ? 'active' : ''}`}
+          onClick={() => {
+            onSetNavSection('investors');
+            if (onOpenInvestorsView) onOpenInvestorsView();
+          }}
+          title="Individual & Institutional Profiles"
+        >
+          <UserCheck size={13} />
+          <span>Profiles</span>
         </button>
       </div>
 
@@ -381,6 +475,158 @@ export default function WatchlistSidebar({
                     </div>
                   );
                 })
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================= OPTION 4: INDIVIDUAL PROFILES ================= */}
+        {navSection === 'investors' && (
+          <div className="sidebar-section-content">
+            <div className="sidebar-section-header">
+              <span className="section-title">Individual Profiles</span>
+              <span className="section-hint">CEOs, Insiders & Portfolios</span>
+            </div>
+
+            {/* Quick Explore All button */}
+            <button
+              onClick={() => {
+                if (onOpenInvestorsView) onOpenInvestorsView();
+              }}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '6px',
+                padding: '7px 10px',
+                borderRadius: '8px',
+                background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)',
+                border: '1px solid rgba(124, 58, 237, 0.25)',
+                color: '#6d28d9',
+                fontSize: '0.74rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                marginBottom: '0.65rem',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <Users size={13} />
+              <span>Explore All Profiles ({sidebarInvestorsTotal || '1,500+'})</span>
+            </button>
+
+            {/* Search */}
+            <div className="sidebar-search-box" style={{ marginBottom: '6px' }}>
+              <Search size={13} className="sidebar-search-icon" />
+              <input
+                type="text"
+                placeholder="Search investor, org, ticker..."
+                value={investorSearchText}
+                onChange={(e) => setInvestorSearchText(e.target.value)}
+                className="sidebar-search-input"
+              />
+            </div>
+
+            {/* Category filter pills in sidebar */}
+            <div style={{ display: 'flex', gap: '4px', overflowX: 'auto', paddingBottom: '6px', marginBottom: '6px' }}>
+              {[
+                { id: 'All', label: 'All' },
+                { id: 'Politician', label: 'Politicians' },
+                { id: 'S&P 500 Executive', label: 'Execs' },
+                { id: 'Corporate Insider', label: 'Insiders' },
+                { id: 'White House', label: 'White House' },
+                { id: 'Tech Titan', label: 'Tech Titans' },
+                { id: 'Superinvestor', label: 'Superinvestors' },
+              ].map((cat) => (
+                <button
+                  key={cat.id}
+                  onClick={() => setInvestorCategory(cat.id)}
+                  style={{
+                    fontSize: '0.66rem',
+                    padding: '2px 7px',
+                    borderRadius: '6px',
+                    border: '1px solid',
+                    borderColor: investorCategory === cat.id ? 'var(--primary)' : 'var(--border-light)',
+                    background: investorCategory === cat.id ? 'var(--primary)' : '#ffffff',
+                    color: investorCategory === cat.id ? '#ffffff' : 'var(--text-secondary)',
+                    fontWeight: 600,
+                    whiteSpace: 'nowrap',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {cat.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Investor list with infinite scroll */}
+            <div
+              className="sidebar-stock-rows"
+              onScroll={handleSidebarInvestorScroll}
+              style={{ maxHeight: 'calc(100vh - 290px)', overflowY: 'auto' }}
+            >
+              {loadingSidebarInvestors ? (
+                <div className="sidebar-loading-text">Loading profiles...</div>
+              ) : sidebarInvestors.length === 0 ? (
+                <div className="sidebar-loading-text">No profiles found</div>
+              ) : (
+                <>
+                  {sidebarInvestors.map((inv) => {
+                    const isSelected = selectedInvestorId === inv.investor_id;
+                    return (
+                      <div
+                        key={inv.investor_id}
+                        className={`sidebar-stock-row ${isSelected ? 'active' : ''}`}
+                        onClick={() => {
+                          if (onSelectInvestor) onSelectInvestor(inv.investor_id);
+                        }}
+                        style={{ padding: '8px 10px' }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
+                          <InvestorAvatar
+                            photoUrl={inv.photo_url}
+                            name={inv.name}
+                            companySymbol={inv.company_symbol}
+                            size={28}
+                            borderRadius={7}
+                            fontSize="0.66rem"
+                          />
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {inv.name}
+                            </div>
+                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {inv.role || inv.organization || inv.category}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                          <div style={{ fontSize: '0.74rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
+                            {inv.total_portfolio_value ? formatLargeNumber(inv.total_portfolio_value) : '—'}
+                          </div>
+                          {inv.company_symbol && (
+                            <span style={{ fontSize: '0.64rem', color: 'var(--primary)', fontWeight: 700 }}>
+                              {inv.company_symbol}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {loadingMoreInvestors && (
+                    <div style={{ padding: '8px', textAlign: 'center', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                      Loading more profiles...
+                    </div>
+                  )}
+
+                  {!loadingMoreInvestors && sidebarInvestors.length > 0 && sidebarInvestors.length >= sidebarInvestorsTotal && (
+                    <div style={{ padding: '8px', textAlign: 'center', fontSize: '0.66rem', color: 'var(--text-subtle)' }}>
+                      All {sidebarInvestorsTotal} profiles loaded
+                    </div>
+                  )}
+                </>
               )}
             </div>
           </div>

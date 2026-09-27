@@ -1,7 +1,10 @@
 import time
 import math
 import logging
+import re
+import urllib.parse
 from typing import Dict, List, Any, Optional
+import requests
 import yfinance as yf
 import pandas as pd
 import numpy as np
@@ -192,6 +195,27 @@ def get_ticker_overview(symbol: str) -> Dict[str, Any]:
             price_change = last_price - prev_close
             price_change_pct = (price_change / prev_close) * 100
 
+        # Business Description / Summary extraction with Wikipedia fallback
+        summary_text = (
+            info.get("longBusinessSummary")
+            or info.get("description")
+            or info.get("summary")
+        )
+        if not summary_text or summary_text.strip() in ("", "No business summary available.", "None"):
+            try:
+                c_name = info.get("longName") or info.get("shortName") or db_profile.get("name") or sym
+                clean_name = re.sub(r",?\s*(Inc\.?|Corp\.?|Corporation|Ltd\.?|plc|LLC|Co\.?)$", "", c_name, flags=re.I).strip()
+                wiki_url = f"https://en.wikipedia.org/api/rest_v1/page/summary/{urllib.parse.quote(clean_name)}"
+                res = requests.get(wiki_url, headers={"User-Agent": "TradingStudio/1.0"}, timeout=2.0)
+                if res.status_code == 200:
+                    extract = res.json().get("extract")
+                    if extract:
+                        summary_text = extract
+            except Exception:
+                pass
+
+        final_summary = summary_text or "No corporate description available for this ticker symbol."
+
         overview = {
             "symbol": sym,
             "name": info.get("longName") or info.get("shortName") or db_profile.get("name") or sym,
@@ -201,7 +225,9 @@ def get_ticker_overview(symbol: str) -> Dict[str, Any]:
             "industry": info.get("industry") or db_profile.get("industry") or "N/A",
             "website": info.get("website") or db_profile.get("weburl"),
             "logo_url": db_profile.get("logo_url"),
-            "summary": info.get("longBusinessSummary") or "No business summary available.",
+            "summary": final_summary,
+            "description": final_summary,
+            "longBusinessSummary": final_summary,
             "fullTimeEmployees": info.get("fullTimeEmployees"),
             "city": info.get("city") or db_profile.get("headquarters"),
             "country": info.get("country") or db_profile.get("country") or "United States",
@@ -270,6 +296,7 @@ def get_ticker_overview(symbol: str) -> Dict[str, Any]:
             "marketCap": db_profile.get("market_capitalization"),
             "marketCapTier": db_profile.get("market_cap_tier"),
             "summary": "Data temporarily offline. Showing stored database snapshot.",
+            "description": "Data temporarily offline. Showing stored database snapshot.",
             "error": str(e)
         }
 

@@ -3,8 +3,26 @@ Interactive CLI for US Stock Universe, Indices & Profiles Pipeline
 """
 import argparse
 import sys
-from WorkAround.pipeline import StockPipeline
-import WorkAround.database
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = BASE_DIR.parent
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+try:
+    from WorkAround.pipeline import StockPipeline
+    import WorkAround.database as database
+    from WorkAround.investor_scraper import InvestorScraper, INVESTOR_REGISTRY
+    from WorkAround.test_investors import print_investor_card, list_all_saved_investors
+except ImportError:
+    from pipeline import StockPipeline
+    import database
+    from investor_scraper import InvestorScraper, INVESTOR_REGISTRY
+    from test_investors import print_investor_card, list_all_saved_investors
+
 from tabulate import tabulate
 
 
@@ -29,51 +47,38 @@ def inspect_symbol(pipe: StockPipeline, symbol: str) -> None:
             print(f"[-] Symbol '{sym}' not found in database. You may need to run --universe or --enrich.")
             return
 
+        print(f"\n{'='*70}")
+        print(f"  STOCK PROFILE: {stock_row['symbol']} - {stock_row['name']}")
+        print(f"{'='*70}")
+        print(f"  Exchange:       {stock_row['exchange_name']} ({stock_row['exchange_mic']})")
+        print(f"  Asset Type:     {stock_row['asset_type']}")
+        print(f"  Current Price:  ${stock_row['current_price'] or 'N/A'}")
+        print(f"  Market Cap:     ${stock_row['market_capitalization']:,.2f} USD" if stock_row['market_capitalization'] else "  Market Cap:     N/A")
+        print(f"  Cap Tier:       {stock_row['market_cap_tier'] or 'UNASSIGNED'}")
+        print(f"  Sector:         {stock_row['sector'] or 'N/A'}")
+        print(f"  Industry:       {stock_row['industry'] or 'N/A'}")
+        print(f"  Sub-Industry:   {stock_row['sub_industry'] or 'N/A'}")
+        print(f"  HQ Location:    {stock_row['headquarters'] or 'N/A'}")
+        print(f"  IPO Date:       {stock_row['ipo_date'] or 'N/A'}")
+        print(f"  Website:        {stock_row['weburl'] or 'N/A'}")
+
+        # Check index memberships
         cursor.execute("""
-            SELECT i.index_id, i.name AS index_name, c.date_added, c.date_removed, c.is_active, c.weight
+            SELECT i.name, c.date_added, c.is_active
             FROM index_constituents c
             JOIN indices i ON c.index_id = i.index_id
             WHERE c.symbol = ?
-            ORDER BY c.is_active DESC, i.name ASC
         """, (sym,))
-        index_memberships = cursor.fetchall()
-
-    row = dict(stock_row)
-    mcap = row.get("market_capitalization")
-    mcap_str = f"${mcap/1e9:,.2f} Billion (${mcap/1e12:,.3f} Trillion)" if mcap and mcap >= 1e9 else (f"${mcap/1e6:,.2f} Million" if mcap else "N/A")
-    price = row.get("current_price")
-    chg = row.get("price_change")
-    chg_pct = row.get("price_change_pct")
-    price_str = f"${price:,.2f} ({chg:+.2f} / {chg_pct:+.2f}%)" if price is not None else "N/A"
-
-    print("\n" + "=" * 65)
-    print(f"  STOCK PROFILE: {row['symbol']} - {row['name']}")
-    print("=" * 65)
-    print(f"  Asset Type:          {row.get('asset_type') or 'N/A'}")
-    print(f"  Exchange:            {row.get('exchange_name')} ({row.get('exchange_mic')})")
-    print(f"  Current Price:       {price_str}")
-    print(f"  Market Capitalization: {mcap_str}")
-    print(f"  Market Cap Category: {row.get('market_cap_tier') or 'Unclassified'}")
-    print(f"  Industry / Sector:   {row.get('industry') or 'N/A'} / {row.get('sector') or 'N/A'}")
-    print(f"  Sub-Industry:        {row.get('sub_industry') or 'N/A'}")
-    print(f"  Company Logo CDN:    {row.get('logo_url') or 'N/A'}")
-    print(f"  Website URL:         {row.get('weburl') or 'N/A'}")
-    print(f"  Headquarters:        {row.get('headquarters') or 'N/A'}")
-    print(f"  IPO Date:            {row.get('ipo_date') or 'N/A'}")
-    print("-" * 65)
-    print("  INDEX MEMBERSHIPS:")
-    if index_memberships:
-        for idx in index_memberships:
-            status = "ACTIVE" if idx["is_active"] else f"REMOVED ({idx['date_removed']})"
-            date_info = f"Added: {idx['date_added'] or 'Historical'}"
-            print(f"   * [{idx['index_id']}] {idx['index_name']} -> {status} ({date_info})")
-    else:
-        print("   (None or not part of tracked benchmark indices)")
-    print("=" * 65 + "\n")
+        indices = cursor.fetchall()
+        print(f"\n  INDEX MEMBERSHIPS ({len(indices)}):")
+        for idx in indices:
+            status = "Active" if idx["is_active"] == 1 else "Former"
+            print(f"   • {idx['name']} (Status: {status}, Added: {idx['date_added'] or 'N/A'})")
+        print(f"{'='*70}\n")
 
 
 def execute_custom_query(pipe: StockPipeline, query: str) -> None:
-    """Execute arbitrary SQL query and format with tabulate."""
+    """Run an arbitrary SQL query on the trading database and print results in table form."""
     with database.get_db(pipe.db_path) as conn:
         cursor = conn.cursor()
         try:
@@ -82,11 +87,9 @@ def execute_custom_query(pipe: StockPipeline, query: str) -> None:
             if not rows:
                 print("Query returned 0 rows.")
                 return
-            headers = rows[0].keys()
-            data = [[r[k] for k in headers] for r in rows[:100]]
-            print(tabulate(data, headers=headers, tablefmt="github"))
-            if len(rows) > 100:
-                print(f"\n(Showing first 100 of {len(rows)} rows)")
+            headers = [d[0] for d in cursor.description]
+            table_data = [[row[h] for h in headers] for row in rows]
+            print("\n" + tabulate(table_data, headers=headers, tablefmt="github") + "\n")
         except Exception as e:
             print(f"SQL Error: {e}")
 
@@ -105,6 +108,12 @@ def main():
     parser.add_argument("--inspect", type=str, default=None, help="Inspect detailed profile and index status for a single ticker")
     parser.add_argument("--query", type=str, default=None, help="Execute custom SQL query against trading.db")
     parser.add_argument("--all", action="store_true", help="Execute complete pipeline (init + universe + indices + enrich top 100)")
+    
+    # Investor Profile & 13F Arguments
+    parser.add_argument("--investors", action="store_true", help="List all saved individual and institutional investor profiles")
+    parser.add_argument("--investor", type=str, default=None, help="Inspect profile, holdings, and SEC activity for investor (e.g. jensen-huang, de-shaw)")
+    parser.add_argument("--sync-investor", type=str, default=None, help="Scrape/refresh specific investor from SEC and Wikipedia")
+    parser.add_argument("--sync-all-investors", action="store_true", help="Batch scrape all registered individual leaders and institutional managers")
 
     args = parser.parse_args()
     pipe = StockPipeline()
@@ -137,6 +146,27 @@ def main():
 
     if args.query:
         execute_custom_query(pipe, args.query)
+
+    if args.investors:
+        list_all_saved_investors()
+
+    if args.investor:
+        print_investor_card(args.investor.lower().strip())
+
+    if args.sync_investor:
+        scraper = InvestorScraper()
+        slug = args.sync_investor.lower().strip()
+        entry = next((e for e in INVESTOR_REGISTRY if e["investor_id"] == slug), None)
+        if entry:
+            scraper.sync_investor(entry)
+        else:
+            scraper.scrape_custom_investor(slug.replace("-", " ").title(), "Custom Organization")
+        print_investor_card(slug)
+
+    if args.sync_all_investors:
+        scraper = InvestorScraper()
+        scraper.sync_all_registry()
+        list_all_saved_investors()
 
     if args.status or args.all:
         pipe.print_status_dashboard()

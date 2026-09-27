@@ -1,10 +1,14 @@
 import uvicorn
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from .config import CORS_ORIGINS, HOST, PORT, DATABASE_PATH
 from .routers.stocks_router import router as stocks_router
 from .routers.ticker_router import router as ticker_router
 from .agent.agent_router import router as agent_router
+from .routers.investors_router import router as investors_router
 
 app = FastAPI(
     title="Market Intelligence & Technicals API",
@@ -25,6 +29,7 @@ app.add_middleware(
 app.include_router(stocks_router)
 app.include_router(ticker_router)
 app.include_router(agent_router)
+app.include_router(investors_router)
 
 @app.get("/api/health")
 def health_check():
@@ -35,13 +40,33 @@ def health_check():
         "database_path": str(DATABASE_PATH)
     }
 
-@app.get("/")
-def root():
-    return {
-        "service": "Market Intelligence API",
-        "docs_url": "/docs",
-        "health_url": "/api/health"
-    }
+# ============================================================================
+# Frontend SPA & Static Assets Serving (Cloud Run Single-Container Deployment)
+# ============================================================================
+FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
+
+if FRONTEND_DIST.exists() and (FRONTEND_DIST / "index.html").exists():
+    if (FRONTEND_DIST / "assets").exists():
+        app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")
+
+    @app.get("/{full_path:path}")
+    async def serve_spa(full_path: str):
+        # Do not catch API endpoints or documentation
+        if full_path.startswith("api/") or full_path == "api" or full_path in ("docs", "redoc", "openapi.json"):
+            raise HTTPException(status_code=404, detail="API endpoint not found")
+        
+        file_path = FRONTEND_DIST / full_path
+        if file_path.is_file():
+            return FileResponse(file_path)
+        return FileResponse(FRONTEND_DIST / "index.html")
+else:
+    @app.get("/")
+    def root():
+        return {
+            "service": "Market Intelligence API",
+            "docs_url": "/docs",
+            "health_url": "/api/health"
+        }
 
 if __name__ == "__main__":
     uvicorn.run("backend.app.main:app", host=HOST, port=PORT, reload=True)
