@@ -7,6 +7,14 @@ DEFAULT_DB_PATH = BASE_DIR / "WorkAround" / "trading.db"
 
 DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(DEFAULT_DB_PATH)))
 
+# Database Config (Azure SQL with automatic fallback to SQLite)
+DB_TYPE = os.getenv("DB_TYPE", "mssql")  # 'mssql' or 'sqlite'
+DB_SERVER = os.getenv("DB_SERVER", "trading1.database.windows.net")
+DB_PORT = int(os.getenv("DB_PORT", "1433"))
+DB_USER = os.getenv("DB_USER", "trading1")
+DB_PASSWORD = os.getenv("DB_PASSWORD", "nagi@123")
+DB_NAME = os.getenv("DB_NAME", "tradingdb")
+
 # Server Config (Cloud Run injects PORT, default 8080)
 HOST = os.getenv("HOST", "0.0.0.0")
 PORT = int(os.getenv("PORT", "8080"))

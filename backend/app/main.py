@@ -33,13 +33,17 @@ app.include_router(indices_router)
 app.include_router(agent_router)
 app.include_router(investors_router)
 
+from .db.database import check_db_health
+
 @app.get("/api/health")
 def health_check():
-    db_exists = DATABASE_PATH.exists()
+    db_health = check_db_health()
     return {
         "status": "healthy",
-        "database_connected": db_exists,
-        "database_path": str(DATABASE_PATH)
+        "database_connected": db_health.get("connected", False),
+        "database_type": "azure_sql" if db_health.get("is_azure_sql") else "sqlite",
+        "database_driver": db_health.get("driver"),
+        "database_target": db_health.get("server")
     }
 
 # ============================================================================

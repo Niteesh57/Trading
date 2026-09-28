@@ -57,3 +57,5 @@ dist-ssr/
 .DS_Store
 Thumbs.db
 .commandcode
+test_*
+verify_*

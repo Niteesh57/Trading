@@ -210,12 +210,11 @@ export default function IndexStudio({
     { value: 'symbol', label: 'Symbol (A-Z)' },
   ], []);
 
-  // Trigger loads on indexId or refreshTrigger change
+  // Trigger loads on indexId change (always uses 30-minute persistent database cache)
   useEffect(() => {
-    const isManual = refreshTrigger > 0;
-    fetchAnalysis(isManual);
+    fetchAnalysis(false);
     fetchHistory();
-  }, [indexId, refreshTrigger, fetchAnalysis, fetchHistory]);
+  }, [indexId, fetchAnalysis, fetchHistory]);
 
   // Update chart timestamp ONLY when data or history updates (no continuous seconds interval)
   useEffect(() => {
@@ -608,24 +607,28 @@ export default function IndexStudio({
                   <div
                     className={`live-cache-tag ${analysisData?.is_market_live ? 'live' : 'closed'}`}
                     title={
-                      analysisData?.is_market_live
-                        ? 'Real-time live attribution refreshed every 5 minutes via 50-thread pool'
-                        : 'US Market is closed — showing last saved closing benchmark values from database'
+                      analysisData?.last_updated
+                        ? `Last updated: ${new Date(analysisData.last_updated).toLocaleTimeString()} • 30-minute persistent database cache`
+                        : 'Cached for 30 minutes in database'
                     }
                   >
                     <span className={analysisData?.is_market_live ? 'live-cache-dot' : 'closed-cache-dot'} />
-                    <span>{analysisData?.is_market_live ? 'Live • 5m Refresh' : 'Market Closed • DB Reference'}</span>
+                    <span>
+                      {analysisData?.is_market_live
+                        ? (analysisData?.cached ? 'Cached • 30m Cycle' : 'Live Attribution • 30m Cache')
+                        : 'Market Closed • DB Reference'}
+                    </span>
                   </div>
                 </div>
                 <span className="insights-timestamp">
-                  {analysisData?.generated_at ? (
-                    `${analysisData?.is_market_live ? 'Live Attribution' : 'Closing Benchmark'} • ${new Intl.DateTimeFormat('en-US', {
+                  {analysisData?.last_updated || analysisData?.generated_at ? (
+                    `${analysisData?.cached ? 'Cached' : 'Generated'}: ${new Intl.DateTimeFormat('en-US', {
                       timeZone: 'America/New_York',
                       hour: 'numeric',
                       minute: '2-digit',
                       second: '2-digit',
                       hour12: true,
-                    }).format(new Date(analysisData.generated_at))} ET`
+                    }).format(new Date(analysisData.last_updated || analysisData.generated_at))} ET • 30m Cache`
                   ) : (
                     'Real-Time Attribution'
                   )}

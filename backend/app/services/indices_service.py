@@ -10,7 +10,7 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 
-from ..db.database import get_db
+from ..db.database import get_db, get_cached_analytics, set_cached_analytics
 from .yfinance_service import (
     get_ticker_history,
     get_ticker_options,
@@ -21,6 +21,9 @@ from .yfinance_service import (
 )
 
 logger = logging.getLogger(__name__)
+
+CACHE_TTL_INDICES_SUMMARY = 1800   # 30 minutes (1800 seconds) persistent database cache
+CACHE_TTL_INDICES_ANALYSIS = 1800  # 30 minutes (1800 seconds) persistent database cache
 
 # Indices Definition Registry
 INDEX_CONFIG: Dict[str, Dict[str, Any]] = {
@@ -110,9 +113,6 @@ INDEX_CONFIG: Dict[str, Dict[str, Any]] = {
     }
 }
 
-CACHE_TTL_INDICES_SUMMARY = 45   # 45 seconds for smooth 1-minute auto-refresh
-CACHE_TTL_INDICES_ANALYSIS = 300 # 5 minutes (300 seconds) live cache as instructed
-
 
 def get_market_status() -> Dict[str, Any]:
     """
@@ -168,17 +168,35 @@ def get_market_status() -> Dict[str, Any]:
     }
 
 
-def get_all_indices_summary() -> Dict[str, Any]:
+def get_all_indices_summary(force_refresh: bool = False) -> Dict[str, Any]:
     """
     Fetch live summary quotes and 5-day sparklines for all benchmark indices.
-    Cached for 45s to support 1-minute auto-refresh with optimal performance.
+    Cached persistently in database for 30 minutes (1800s) to eliminate redundant API calls.
     """
-    cache_key = "indices_summary_all_v2"
-    cached = get_from_cache(cache_key)
-    if cached:
-        # Update current live clock inside cached result
-        cached["market_status"] = get_market_status()
-        return cached
+    cache_key = "indices_summary_all_v3"
+    
+    if not force_refresh:
+        # 1. In-memory check for instantaneous sub-millisecond response
+        mem_cached = get_from_cache(cache_key)
+        if mem_cached:
+            mem_cached["cached"] = True
+            mem_cached["market_status"] = get_market_status()
+            return mem_cached
+
+        # 2. Database persistent cache check (30 minutes)
+        db_cached = get_cached_analytics(cache_key)
+        if db_cached:
+            age = time.time() - db_cached["timestamp_unix"]
+            if age < CACHE_TTL_INDICES_SUMMARY:
+                data = db_cached["data"]
+                data["cached"] = True
+                data["cache_age_seconds"] = int(age)
+                data["cache_ttl_seconds"] = CACHE_TTL_INDICES_SUMMARY
+                data["last_updated"] = db_cached.get("updated_at")
+                data["next_update_at"] = datetime.fromtimestamp(db_cached["timestamp_unix"] + CACHE_TTL_INDICES_SUMMARY, tz=timezone.utc).isoformat()
+                data["market_status"] = get_market_status()
+                set_in_cache(cache_key, data, int(CACHE_TTL_INDICES_SUMMARY - age))
+                return data
 
     symbols = [cfg["symbol"] for cfg in INDEX_CONFIG.values()]
     symbols_str = " ".join(symbols)
@@ -297,13 +315,21 @@ def get_all_indices_summary() -> Dict[str, Any]:
             "sparkline": sparkline,
         })
 
+    now_ts = time.time()
+    now_iso = datetime.now(timezone.utc).isoformat()
     response = {
         "market_status": get_market_status(),
         "indices": indices_list,
-        "refreshed_at": datetime.now(timezone.utc).isoformat(),
-        "refresh_interval_seconds": 60,
+        "refreshed_at": now_iso,
+        "last_updated": now_iso,
+        "next_update_at": datetime.fromtimestamp(now_ts + CACHE_TTL_INDICES_SUMMARY, tz=timezone.utc).isoformat(),
+        "cached": False,
+        "cache_age_seconds": 0,
+        "cache_ttl_seconds": CACHE_TTL_INDICES_SUMMARY,
+        "refresh_interval_seconds": CACHE_TTL_INDICES_SUMMARY,
     }
 
+    set_cached_analytics(cache_key, "ALL", response, now_ts)
     set_in_cache(cache_key, response, CACHE_TTL_INDICES_SUMMARY)
     return response
 
@@ -358,134 +384,109 @@ def get_index_options(
     return options_data
 
 
-# Persistent 50-thread worker pool for high-throughput parallel constituent fetching
-_LIVE_POOL = ThreadPoolExecutor(max_workers=50, thread_name_prefix="live-constituents-50")
-
-
 def fetch_live_constituents_quotes(symbols: List[str]) -> Dict[str, Dict[str, float]]:
     """
     Fetch live constituent quotes (current_price, previous_close, price_change, price_change_pct)
-    in parallel using a dedicated 50-thread pool.
-    Divides symbols across up to 50 workers (~10 tickers per worker for S&P 500) for blazing-fast retrieval.
+    using yfinance's built-in 50-thread concurrent downloader (threads=50).
+    Downloads all 500+ tickers in parallel cleanly without 'dictionary changed size' race conditions.
     """
     if not symbols:
         return {}
 
     quotes_result: Dict[str, Dict[str, float]] = {}
+    sym_map = {s.replace(".", "-"): s for s in symbols}
+    yf_syms = list(sym_map.keys())
 
-    # Chunk symbols into balanced batches of 35 tickers
-    # Dispatched across worker threads from the 50-thread pool for blazing-fast sub-2s execution
-    chunk_size = 35
-    chunks = [symbols[i:i + chunk_size] for i in range(0, len(symbols), chunk_size)]
+    try:
+        df = yf.download(
+            yf_syms,
+            period="2d",
+            interval="1d",
+            progress=False,
+            auto_adjust=False,
+            threads=50
+        )
+        if not isinstance(df, pd.DataFrame) or df.empty:
+            return quotes_result
 
-    def _fetch_chunk(chunk_syms: List[str]) -> Dict[str, Dict[str, float]]:
-        chunk_res = {}
-        # Map dots to hyphens for Yahoo Finance (e.g. BRK.B -> BRK-B)
-        sym_map = {s.replace(".", "-"): s for s in chunk_syms}
-        yf_syms = list(sym_map.keys())
-
-        try:
-            df = yf.download(
-                yf_syms,
-                period="2d",
-                interval="1d",
-                progress=False,
-                auto_adjust=False,
-                threads=False
-            )
-            if not isinstance(df, pd.DataFrame) or df.empty:
-                return chunk_res
-
-            # Resolve Close DataFrame across single-index and multi-index
-            close_df = None
-            if "Close" in df.columns:
-                close_df = df["Close"]
-            elif isinstance(df.columns, pd.MultiIndex):
+        # Resolve Close DataFrame across single-index and multi-index
+        close_df = None
+        if "Close" in df.columns:
+            close_df = df["Close"]
+        elif isinstance(df.columns, pd.MultiIndex):
+            try:
+                close_df = df.xs("Close", axis=1, level=0, drop_level=True)
+            except Exception:
                 try:
-                    close_df = df.xs("Close", axis=1, level=0, drop_level=True)
+                    close_df = df.xs("Close", axis=1, level=1, drop_level=True)
                 except Exception:
-                    try:
-                        close_df = df.xs("Close", axis=1, level=1, drop_level=True)
-                    except Exception:
-                        pass
+                    pass
 
-            if close_df is None:
-                return chunk_res
+        if close_df is None:
+            return quotes_result
 
-            # Single-ticker response returns a Series for Close
-            if isinstance(close_df, pd.Series):
-                clean_series = close_df.dropna().tolist()
-                orig_sym = chunk_syms[0]
-                if len(clean_series) >= 2:
-                    curr = round(float(clean_series[-1]), 2)
-                    prev = round(float(clean_series[-2]), 2)
-                    if prev > 0:
-                        chg = round(curr - prev, 2)
-                        pct = round(((curr - prev) / prev) * 100, 2)
-                        chunk_res[orig_sym] = {
-                            "current_price": curr,
-                            "previous_close": prev,
-                            "price_change": chg,
-                            "price_change_pct": pct,
-                        }
-                elif len(clean_series) == 1:
-                    curr = round(float(clean_series[-1]), 2)
-                    chunk_res[orig_sym] = {
+        # Single-ticker response returns a Series for Close
+        if isinstance(close_df, pd.Series):
+            clean_series = close_df.dropna().tolist()
+            orig_sym = symbols[0]
+            if len(clean_series) >= 2:
+                curr = round(float(clean_series[-1]), 2)
+                prev = round(float(clean_series[-2]), 2)
+                if prev > 0:
+                    chg = round(curr - prev, 2)
+                    pct = round(((curr - prev) / prev) * 100, 2)
+                    quotes_result[orig_sym] = {
                         "current_price": curr,
-                        "previous_close": curr,
-                        "price_change": 0.0,
-                        "price_change_pct": 0.0,
+                        "previous_close": prev,
+                        "price_change": chg,
+                        "price_change_pct": pct,
                     }
-                return chunk_res
+            elif len(clean_series) == 1:
+                curr = round(float(clean_series[-1]), 2)
+                quotes_result[orig_sym] = {
+                    "current_price": curr,
+                    "previous_close": curr,
+                    "price_change": 0.0,
+                    "price_change_pct": 0.0,
+                }
+            return quotes_result
 
-            # Multi-ticker DataFrame: match by yf_sym or original sym
-            for yf_sym, orig_sym in sym_map.items():
-                target_col = None
-                if yf_sym in close_df.columns:
-                    target_col = yf_sym
-                elif orig_sym in close_df.columns:
-                    target_col = orig_sym
+        # Multi-ticker DataFrame: match by yf_sym or original sym
+        for yf_sym, orig_sym in sym_map.items():
+            target_col = None
+            if yf_sym in close_df.columns:
+                target_col = yf_sym
+            elif orig_sym in close_df.columns:
+                target_col = orig_sym
 
-                if target_col is not None:
-                    try:
-                        series = close_df[target_col].dropna().tolist()
-                        if len(series) >= 2:
-                            curr = round(float(series[-1]), 2)
-                            prev = round(float(series[-2]), 2)
-                            if prev > 0:
-                                chg = round(curr - prev, 2)
-                                pct = round(((curr - prev) / prev) * 100, 2)
-                                chunk_res[orig_sym] = {
-                                    "current_price": curr,
-                                    "previous_close": prev,
-                                    "price_change": chg,
-                                    "price_change_pct": pct,
-                                }
-                        elif len(series) == 1:
-                            curr = round(float(series[-1]), 2)
-                            chunk_res[orig_sym] = {
+            if target_col is not None:
+                try:
+                    series = close_df[target_col].dropna().tolist()
+                    if len(series) >= 2:
+                        curr = round(float(series[-1]), 2)
+                        prev = round(float(series[-2]), 2)
+                        if prev > 0:
+                            chg = round(curr - prev, 2)
+                            pct = round(((curr - prev) / prev) * 100, 2)
+                            quotes_result[orig_sym] = {
                                 "current_price": curr,
-                                "previous_close": curr,
-                                "price_change": 0.0,
-                                "price_change_pct": 0.0,
+                                "previous_close": prev,
+                                "price_change": chg,
+                                "price_change_pct": pct,
                             }
-                    except Exception as e:
-                        logger.debug(f"Error extracting quote for {orig_sym}: {e}")
+                    elif len(series) == 1:
+                        curr = round(float(series[-1]), 2)
+                        quotes_result[orig_sym] = {
+                            "current_price": curr,
+                            "previous_close": curr,
+                            "price_change": 0.0,
+                            "price_change_pct": 0.0,
+                        }
+                except Exception as e:
+                    logger.debug(f"Error extracting quote for {orig_sym}: {e}")
 
-        except Exception as e:
-            logger.warning(f"Error fetching batch quotes for chunk: {e}")
-
-        return chunk_res
-
-    # Concurrently execute chunk downloads via the persistent 50-thread pool
-    futures = [_LIVE_POOL.submit(_fetch_chunk, chunk) for chunk in chunks]
-    for f in as_completed(futures):
-        try:
-            res = f.result(timeout=12)
-            if res:
-                quotes_result.update(res)
-        except Exception as e:
-            logger.warning(f"[50-Thread Pool] Worker chunk raised exception: {e}")
+    except Exception as e:
+        logger.warning(f"Error in 50-thread constituent quotes download: {e}")
 
     return quotes_result
 
@@ -523,11 +524,33 @@ def get_index_performance_analysis(index_id: str, force_refresh: bool = False) -
     market_status = get_market_status()
     is_market_live = market_status["is_open"] or market_status["market_state"] in ("REGULAR", "PRE", "POST")
 
-    cache_key = f"index_analysis_{idx}_v6"
+    cache_key = f"index_analysis_{idx}_v7"
     if not force_refresh:
-        cached = get_from_cache(cache_key)
-        if cached:
-            return cached
+        # 1. In-memory check for instantaneous sub-millisecond response
+        mem_cached = get_from_cache(cache_key)
+        if mem_cached:
+            logger.info(f"Serving {idx} index analysis from in-memory cache")
+            mem_cached["cached"] = True
+            mem_cached["market_status"] = market_status
+            return mem_cached
+
+        # 2. Database persistent cache check (30 minutes)
+        db_cached = get_cached_analytics(cache_key)
+        if db_cached:
+            age = time.time() - db_cached["timestamp_unix"]
+            if age < CACHE_TTL_INDICES_ANALYSIS:
+                logger.info(f"Serving {idx} index analysis from persistent DB cache (age: {int(age)}s / {CACHE_TTL_INDICES_ANALYSIS}s)")
+                data = db_cached["data"]
+                data["cached"] = True
+                data["cache_age_seconds"] = int(age)
+                data["cache_ttl_seconds"] = CACHE_TTL_INDICES_ANALYSIS
+                data["last_updated"] = db_cached.get("updated_at")
+                data["next_update_at"] = datetime.fromtimestamp(db_cached["timestamp_unix"] + CACHE_TTL_INDICES_ANALYSIS, tz=timezone.utc).isoformat()
+                data["market_status"] = market_status
+                set_in_cache(cache_key, data, int(CACHE_TTL_INDICES_ANALYSIS - age))
+                return data
+            else:
+                logger.info(f"DB cache expired for {idx} (age: {int(age)}s >= {CACHE_TTL_INDICES_ANALYSIS}s). Fetching fresh analysis.")
 
     # Handle Volatility Index (VIX) gracefully: VIX has no stock constituents
     if idx == "VIX" or cfg.get("weight_type") == "sentiment":
@@ -582,10 +605,15 @@ def get_index_performance_analysis(index_id: str, force_refresh: bool = False) -
             "total_market_cap": None,
             "all_constituents": [],
             "is_live": is_market_live,
-            "cache_ttl_seconds": CACHE_TTL_INDICES_ANALYSIS if is_market_live else 1800,
+            "cached": False,
+            "cache_age_seconds": 0,
+            "cache_ttl_seconds": CACHE_TTL_INDICES_ANALYSIS,
+            "last_updated": datetime.now(timezone.utc).isoformat(),
+            "next_update_at": datetime.fromtimestamp(time.time() + CACHE_TTL_INDICES_ANALYSIS, tz=timezone.utc).isoformat(),
             "generated_at": datetime.now(timezone.utc).isoformat(),
         }
-        set_in_cache(cache_key, res, CACHE_TTL_INDICES_ANALYSIS if is_market_live else 1800)
+        set_cached_analytics(cache_key, "VIX", res, time.time())
+        set_in_cache(cache_key, res, CACHE_TTL_INDICES_ANALYSIS)
         return res
 
     weight_type = cfg.get("weight_type", "market_cap")
@@ -882,11 +910,16 @@ def get_index_performance_analysis(index_id: str, force_refresh: bool = False) -
         "insights": insights,
         "all_constituents": items,
         "is_live": is_market_live,
-        "cache_ttl_seconds": CACHE_TTL_INDICES_ANALYSIS if is_market_live else 1800,
+        "cached": False,
+        "cache_age_seconds": 0,
+        "cache_ttl_seconds": CACHE_TTL_INDICES_ANALYSIS,
+        "last_updated": datetime.now(timezone.utc).isoformat(),
+        "next_update_at": datetime.fromtimestamp(time.time() + CACHE_TTL_INDICES_ANALYSIS, tz=timezone.utc).isoformat(),
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
 
-    set_in_cache(cache_key, response, CACHE_TTL_INDICES_ANALYSIS if is_market_live else 1800)
+    set_cached_analytics(cache_key, idx, response, time.time())
+    set_in_cache(cache_key, response, CACHE_TTL_INDICES_ANALYSIS)
     return response
 
 
