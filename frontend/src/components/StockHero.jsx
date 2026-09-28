@@ -4,15 +4,11 @@ import { Coins, Activity, TrendingUp, Zap, BarChart2 } from 'lucide-react';
 import { AvatarLogo } from './untitledui/AvatarLogo';
 import { MetricCard, TrendBadge } from './untitledui/MetricCard';
 import { formatCurrency, formatPercent, formatLargeNumber, formatVolume } from '../utils/formatters';
+import { StockHeroSkeleton } from './ui_layouts/GlassSkeleton';
 
 export default function StockHero({ overview, loading }) {
-  if (!overview && loading) {
-    return (
-      <div className="stock-hero-skeleton glass-panel-elevated" style={{ padding: '2rem' }}>
-        <div className="skeleton-line" style={{ width: '40%', height: '24px' }} />
-        <div className="skeleton-line" style={{ width: '20%', height: '16px', marginTop: '12px' }} />
-      </div>
-    );
+  if (loading || !overview) {
+    return <StockHeroSkeleton />;
   }
 
   if (!overview) return null;

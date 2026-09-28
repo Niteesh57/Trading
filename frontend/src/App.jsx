@@ -329,6 +329,8 @@ export default function App() {
     async function loadCoreData() {
       setLoadingOverview(true);
       setLoadingHistory(true);
+      setOverview(null);
+      setHistoryData(null);
       // Reset dependent tab data
       setOptionsData(null);
       setFinancials(null);

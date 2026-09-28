@@ -15,6 +15,7 @@ import { getIndicatorChartSeries } from '../utils/indicatorsEngine';
 import { ButtonCreativeTop } from './ui_layouts/ButtonCreativeTop';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
 import { GlossyGlassButton } from './ui_layouts/GlossyGlassButton';
+import { ChartSkeleton } from './ui_layouts/GlassSkeleton';
 
 const TIMEFRAMES = [
   { label: '1D', period: '1d', interval: '5m' },
@@ -599,6 +600,10 @@ export default function TradingChart({
   const activeChips = useMemo(() => {
     return INDICATORS_REGISTRY.filter((ind) => !!activeIndicators[ind.id]);
   }, [activeIndicators]);
+
+  if (loading && (!historyData || !historyData.candles || historyData.candles.length === 0)) {
+    return <ChartSkeleton />;
+  }
 
   return (
     <div className="chart-card">

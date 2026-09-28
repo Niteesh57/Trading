@@ -28,6 +28,7 @@ import { Chip, Button, Tooltip } from '@mui/material';
 import TradingChart from '../TradingChart';
 import OptionsTab from '../Tabs/OptionsTab';
 import IndexVectorLogo from './IndexVectorLogo';
+import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
 import {
   getIndexHistory,
@@ -81,10 +82,10 @@ export default function IndexStudio({
   const [loadingConstituents, setLoadingConstituents] = useState(false);
 
   // 1. Fetch Index Performance Analysis (Breadth, Drag, Boost, Sectors, Insights)
-  const fetchAnalysis = useCallback(async () => {
+  const fetchAnalysis = useCallback(async (force = false) => {
     setLoadingAnalysis(true);
     try {
-      const data = await getIndexAnalysis(indexId);
+      const data = await getIndexAnalysis(indexId, force);
       setAnalysisData(data);
     } catch (err) {
       console.error('Error fetching index analysis:', err);
@@ -123,7 +124,7 @@ export default function IndexStudio({
   }, [indexId, selectedExpiration, underlyingType]);
 
   // 4. Fetch Constituents for Constituents Tab
-  const fetchConstituents = useCallback(async () => {
+  const fetchConstituents = useCallback(async (force = false) => {
     setLoadingConstituents(true);
     try {
       const res = await getIndexConstituentsList(indexId, {
@@ -132,6 +133,7 @@ export default function IndexStudio({
         sortBy: constituentSortBy,
         search: constituentSearch,
         limit: 550,
+        refresh: force,
       });
       setConstituentsList(res.constituents || []);
       setTotalConstituentsCount(res.total || 0);
@@ -210,7 +212,8 @@ export default function IndexStudio({
 
   // Trigger loads on indexId or refreshTrigger change
   useEffect(() => {
-    fetchAnalysis();
+    const isManual = refreshTrigger > 0;
+    fetchAnalysis(isManual);
     fetchHistory();
   }, [indexId, refreshTrigger, fetchAnalysis, fetchHistory]);
 
@@ -231,7 +234,7 @@ export default function IndexStudio({
   // Lazy-load Constituents when activeTab is 'constituents'
   useEffect(() => {
     if (activeTab === 'constituents') {
-      fetchConstituents();
+      fetchConstituents(refreshTrigger > 0);
     }
   }, [activeTab, constituentStatusFilter, constituentSectorFilter, constituentSortBy, constituentSearch, refreshTrigger, fetchConstituents]);
 
@@ -537,6 +540,15 @@ export default function IndexStudio({
       {activeTab === 'overview' && (
         <div className="index-tab-content overview-tab-layout">
           {/* Market Breadth Bar */}
+          {loadingAnalysis && !analysisData && (
+            <div className="index-breadth-card glass-panel-elevated" style={{ padding: '1.25rem 1.6rem' }}>
+              <div className="breadth-header" style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                <GlassSkeleton width="220px" height="16px" borderRadius="4px" />
+                <GlassSkeleton width="100px" height="16px" borderRadius="4px" />
+              </div>
+              <GlassSkeleton width="100%" height="8px" borderRadius="999px" />
+            </div>
+          )}
           {breadth.advancers !== undefined && (
             <div className="index-breadth-card glass-panel-elevated">
               <div className="breadth-header">
@@ -588,13 +600,36 @@ export default function IndexStudio({
           {analysisData?.insights && analysisData.insights.length > 0 && (
             <div className="index-insights-card glass-panel-elevated">
               <div className="insights-card-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
                   <div className="insights-spark-icon">
                     <Sparkles size={16} />
                   </div>
                   <h3>Automated Market Intelligence</h3>
+                  <div
+                    className={`live-cache-tag ${analysisData?.is_market_live ? 'live' : 'closed'}`}
+                    title={
+                      analysisData?.is_market_live
+                        ? 'Real-time live attribution refreshed every 5 minutes via 50-thread pool'
+                        : 'US Market is closed — showing last saved closing benchmark values from database'
+                    }
+                  >
+                    <span className={analysisData?.is_market_live ? 'live-cache-dot' : 'closed-cache-dot'} />
+                    <span>{analysisData?.is_market_live ? 'Live • 5m Refresh' : 'Market Closed • DB Reference'}</span>
+                  </div>
                 </div>
-                <span className="insights-timestamp">Real-Time Attribution</span>
+                <span className="insights-timestamp">
+                  {analysisData?.generated_at ? (
+                    `${analysisData?.is_market_live ? 'Live Attribution' : 'Closing Benchmark'} • ${new Intl.DateTimeFormat('en-US', {
+                      timeZone: 'America/New_York',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                      second: '2-digit',
+                      hour12: true,
+                    }).format(new Date(analysisData.generated_at))} ET`
+                  ) : (
+                    'Real-Time Attribution'
+                  )}
+                </span>
               </div>
 
               <div className="insights-grid">
@@ -605,6 +640,8 @@ export default function IndexStudio({
                         <TrendingUp size={14} color="#10b981" />
                       ) : ins.type === 'bearish' || ins.type === 'drag' ? (
                         <TrendingDown size={14} color="#ef4444" />
+                      ) : ins.type === 'call' ? (
+                        <Zap size={14} color="#f59e0b" />
                       ) : (
                         <Info size={14} color="#3b82f6" />
                       )}
@@ -899,11 +936,7 @@ export default function IndexStudio({
 
           {/* Constituents Table */}
           {loadingConstituents ? (
-            <div className="constituents-loading-shimmer">
-              {Array.from({ length: 12 }).map((_, i) => (
-                <div key={i} className="constituent-skeleton-row" />
-              ))}
-            </div>
+            <TableSkeleton rows={10} cols={6} />
           ) : constituentsList.length === 0 ? (
             <div className="constituents-empty-state">
               <Layers size={36} color="#94a3b8" />

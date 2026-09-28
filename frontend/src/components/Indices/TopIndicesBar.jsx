@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatPercent } from '../../utils/formatters';
 import IndexVectorLogo from './IndexVectorLogo';
+import { IndexRibbonCardSkeleton } from '../ui_layouts/GlassSkeleton';
 
 export default function TopIndicesBar({
   indices = [],
@@ -214,9 +215,14 @@ export default function TopIndicesBar({
         </button>
 
         <div className="indices-cards-scroll-container" ref={scrollRef}>
-          {indices.map((idx) => {
-            const isSelected = selectedIndex === idx.index_id;
-            const pct = idx.price_change_pct || 0;
+          {indices.length === 0 ? (
+            Array.from({ length: 6 }).map((_, i) => (
+              <IndexRibbonCardSkeleton key={i} />
+            ))
+          ) : (
+            indices.map((idx) => {
+              const isSelected = selectedIndex === idx.index_id;
+              const pct = idx.price_change_pct || 0;
             const isPositive = pct >= 0;
             const tick = tickChanges[idx.index_id];
 
@@ -268,7 +274,7 @@ export default function TopIndicesBar({
                 </div>
               </div>
             );
-          })}
+          }))}
         </div>
 
         <button

@@ -1,14 +1,13 @@
 import React from 'react';
 import { Users, ShieldCheck, TrendingUp, TrendingDown } from 'lucide-react';
 import { formatCurrency, formatLargeNumber, formatVolume, formatPercent, formatDate } from '../../utils/formatters';
+import { TableSkeleton } from '../ui_layouts/GlassSkeleton';
 
 export default function HoldersTab({ holdersData, loading }) {
-  if (!holdersData && loading) {
+  if (loading || !holdersData) {
     return (
-      <div className="tab-content-panel">
-        <div className="spinner-container">
-          <div>Loading institutional and insider activity...</div>
-        </div>
+      <div className="tab-content-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <TableSkeleton rows={6} cols={5} />
       </div>
     );
   }

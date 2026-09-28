@@ -18,6 +18,7 @@ import { getInvestors } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
 import InvestorAvatar from './Investors/InvestorAvatar';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
+import { SidebarRowSkeleton } from './ui_layouts/GlassSkeleton';
 
 export default function WatchlistSidebar({
   isOpen = true,
@@ -457,7 +458,11 @@ export default function WatchlistSidebar({
               style={{ maxHeight: 'calc(100vh - 290px)', overflowY: 'auto' }}
             >
               {loadingSidebarInvestors ? (
-                <div className="sidebar-loading-text">Loading profiles...</div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  {Array.from({ length: 8 }).map((_, i) => (
+                    <SidebarRowSkeleton key={i} />
+                  ))}
+                </div>
               ) : sidebarInvestors.length === 0 ? (
                 <div className="sidebar-loading-text">No profiles found</div>
               ) : (

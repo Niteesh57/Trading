@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowUpRight, ArrowDownRight } from 'lucide-react';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
+import { GlassSkeleton } from '../ui_layouts/GlassSkeleton';
 
 /**
  * MetricCard & TrendBadge components from Untitled UI & UI-Layouts Liquid Glass
@@ -49,6 +50,7 @@ export function MetricCard({
   badge,
   icon: Icon,
   iconVariant = 'blue',
+  loading = false,
   className = '',
 }) {
   return (
@@ -70,21 +72,6 @@ export function MetricCard({
         overflow: 'hidden',
       }}
     >
-      {/* Specular Highlight */}
-      <div
-        style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '44%',
-          background: 'var(--g-specular-overlay)',
-          pointerEvents: 'none',
-          borderRadius: 'inherit',
-          zIndex: 1,
-        }}
-      />
-
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
         <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
           {label}
@@ -93,9 +80,13 @@ export function MetricCard({
       </div>
 
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '0.5rem', marginTop: '2px' }}>
-        <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-          {value || '—'}
-        </span>
+        {loading ? (
+          <GlassSkeleton width="70px" height="22px" borderRadius="4px" />
+        ) : (
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
+            {value || '—'}
+          </span>
+        )}
         {badge}
       </div>
 

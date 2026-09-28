@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { formatCurrency, formatLargeNumber, formatPercent } from '../../utils/formatters';
 import { getFinancialMetricTrend } from '../../utils/financialMetricsUtils';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
+import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
 
 export default function FinancialsTab({ financials, loading }) {
   const [statementType, setStatementType] = useState(() => {
@@ -37,15 +38,27 @@ export default function FinancialsTab({ financials, loading }) {
     } catch (e) {}
   }, [statementType, timeframe, comparisonMode]);
 
-  if (!financials && loading) {
+  if (loading || !financials) {
     return (
-      <div className="tab-content-panel">
-        <div className="glass-loading-panel">
-          <div className="loading-spinner-small" style={{ width: '28px', height: '28px', borderWidth: '3px' }} />
-          <div style={{ marginTop: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            Loading institutional financial statements & SEC filings...
+      <div className="tab-content-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        {/* Controls strip skeleton */}
+        <div className="glass-panel-elevated" style={{ padding: '1rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+            <GlassSkeleton width="34px" height="34px" borderRadius="10px" />
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <GlassSkeleton width="130px" height="32px" borderRadius="10px" />
+              <GlassSkeleton width="110px" height="32px" borderRadius="10px" />
+              <GlassSkeleton width="110px" height="32px" borderRadius="10px" />
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <GlassSkeleton width="90px" height="32px" borderRadius="10px" />
+            <GlassSkeleton width="110px" height="32px" borderRadius="10px" />
           </div>
         </div>
+
+        {/* Financial table skeleton */}
+        <TableSkeleton rows={8} cols={6} />
       </div>
     );
   }

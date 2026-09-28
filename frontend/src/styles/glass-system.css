@@ -303,3 +303,121 @@ html, body, #root {
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(100, 116, 139, 0.55) !important;
 }
+
+/* ==========================================================================
+   8. APPLE FROSTED GLASS SKELETON LOADING SYSTEM
+   ========================================================================== */
+@keyframes glassShimmerWave {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.glass-skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.40) 0%,
+    rgba(255, 255, 255, 0.85) 50%,
+    rgba(226, 232, 240, 0.40) 100%
+  ) !important;
+  background-size: 200% 100% !important;
+  animation: glassShimmerWave 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
+  border-radius: var(--g-r-xs);
+  pointer-events: none;
+  user-select: none;
+  display: inline-block;
+}
+
+.glass-skeleton-card-wrap {
+  position: relative;
+  overflow: hidden;
+}
+
+.glass-skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.glass-skeleton-table-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.85rem 1.25rem;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.5);
+  gap: 1rem;
+}
+
+/* ==========================================================================
+   9. REAL-TIME LIVE ATTRIBUTION & MARKET CALL INTELLIGENCE
+   ========================================================================== */
+.live-cache-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5.5px;
+  padding: 3px 9px;
+  border-radius: var(--g-r-pill);
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #059669;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.015em;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.live-cache-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #10b981;
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.9);
+  animation: pulseLiveAttribution 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes pulseLiveAttribution {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+    box-shadow: 0 0 8px rgba(16, 185, 129, 0.9);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+    box-shadow: 0 0 3px rgba(16, 185, 129, 0.4);
+  }
+}
+
+.insight-pill-item.call {
+  border-color: rgba(245, 158, 11, 0.35) !important;
+  background: rgba(254, 243, 199, 0.55) !important;
+}
+
+.dark-theme .insight-pill-item.call {
+  border-color: rgba(245, 158, 11, 0.28) !important;
+  background: rgba(245, 158, 11, 0.08) !important;
+}
+
+.live-cache-tag.closed {
+  background: rgba(148, 163, 184, 0.14) !important;
+  border-color: rgba(148, 163, 184, 0.35) !important;
+  color: #64748b !important;
+}
+
+.dark-theme .live-cache-tag.closed {
+  background: rgba(100, 116, 139, 0.20) !important;
+  border-color: rgba(148, 163, 184, 0.25) !important;
+  color: #94a3b8 !important;
+}
+
+.closed-cache-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #94a3b8;
+  box-shadow: 0 0 5px rgba(148, 163, 184, 0.6);
+}

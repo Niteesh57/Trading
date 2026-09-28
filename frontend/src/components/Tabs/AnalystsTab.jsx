@@ -1,16 +1,11 @@
 import React from 'react';
 import { Target, TrendingUp, Award, ArrowUpRight, ArrowDownRight, Layers } from 'lucide-react';
 import { formatCurrency, formatPercent, formatDate } from '../../utils/formatters';
+import { AnalystsTabSkeleton } from '../ui_layouts/GlassSkeleton';
 
 export default function AnalystsTab({ analystData, currentPrice, loading }) {
-  if (!analystData && loading) {
-    return (
-      <div className="tab-content-panel">
-        <div className="spinner-container">
-          <div>Loading analyst ratings and targets...</div>
-        </div>
-      </div>
-    );
+  if (loading || !analystData) {
+    return <AnalystsTabSkeleton />;
   }
 
   if (!analystData) return null;

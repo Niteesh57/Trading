@@ -1,13 +1,16 @@
 import React from 'react';
 import { ExternalLink, Clock, Newspaper } from 'lucide-react';
 import { formatTimeAgo } from '../../utils/formatters';
+import { NewsCardSkeleton } from '../ui_layouts/GlassSkeleton';
 
 export default function NewsTab({ newsData, loading }) {
-  if (!newsData && loading) {
+  if (loading || !newsData) {
     return (
       <div className="tab-content-panel">
-        <div className="spinner-container">
-          <div>Loading news feed...</div>
+        <div className="news-cards-grid">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <NewsCardSkeleton key={i} />
+          ))}
         </div>
       </div>
     );

@@ -19,6 +19,7 @@ import OptionGeminiButton from '../Agent/OptionGeminiButton';
 import OptionsAgentModal from '../Agent/OptionsAgentModal';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
+import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
 
 export default function OptionsTab({
   symbol = 'NVDA',
@@ -140,15 +141,26 @@ export default function OptionsTab({
     return currentPrice || 100;
   }, [optionsData, currentPrice, calls, puts]);
 
-  if (!optionsData && loading) {
+  if (loading || !optionsData) {
     return (
-      <div className="tab-content-panel">
-        <div className="glass-loading-panel">
-          <div className="loading-spinner-small" style={{ width: '28px', height: '28px', borderWidth: '3px' }} />
-          <div style={{ marginTop: '0.75rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            Loading institutional options chain & Greeks for {symbol}...
+      <div className="tab-content-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        {/* Controls strip skeleton */}
+        <div className="glass-panel-elevated" style={{ padding: '1.15rem 1.4rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+            <GlassSkeleton width="38px" height="38px" borderRadius="12px" />
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <GlassSkeleton width="90px" height="12px" borderRadius="4px" />
+              <GlassSkeleton width="160px" height="30px" borderRadius="8px" />
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '12px' }}>
+            <GlassSkeleton width="110px" height="34px" borderRadius="10px" />
+            <GlassSkeleton width="130px" height="34px" borderRadius="10px" />
           </div>
         </div>
+
+        {/* Options Table Skeleton */}
+        <TableSkeleton rows={8} cols={7} />
       </div>
     );
   }

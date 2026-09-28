@@ -17,6 +17,7 @@ import { BentoGrid } from './ui_layouts/BentoGrid';
 import { GlassDropdown } from './ui_layouts/GlassDropdown';
 import { ButtonCreativeTop } from './ui_layouts/ButtonCreativeTop';
 import StockSquareCard from './StockSquareCard';
+import { BentoStockCardSkeleton } from './ui_layouts/GlassSkeleton';
 import { matchesSector, GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
 
 // 7 columns * 4 rows = 28 stocks per batch per user requirement
@@ -276,10 +277,10 @@ export default function UniverseGrid({
 
       {/* 3. Bento Grid of Stocks with Framer Motion (7 Columns * 4 Rows Initial Batch) */}
       {loading ? (
-        /* Glassy Shimmer Loading Animation */
+        /* Glassy Shimmer Loading Bento Skeleton Grid */
         <div className="glass-skeleton-grid">
           {Array.from({ length: 28 }).map((_, idx) => (
-            <div key={idx} className="glass-skeleton-card" />
+            <BentoStockCardSkeleton key={idx} />
           ))}
         </div>
       ) : filteredAndSortedStocks.length === 0 ? (

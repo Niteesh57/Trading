@@ -66,7 +66,10 @@ def get_index_options_endpoint(
 
 
 @router.get("/{index_id}/analysis")
-def get_index_analysis_endpoint(index_id: str):
+def get_index_analysis_endpoint(
+    index_id: str,
+    refresh: bool = Query(False, description="Force refresh live quotes bypassing 5-minute cache")
+):
     """
     Comprehensive performance analysis:
     - Market Breadth: Advancers, Decliners, Unchanged, A/D Ratio
@@ -77,7 +80,7 @@ def get_index_analysis_endpoint(index_id: str):
     - Automated Algorithmic Market Insights
     """
     idx = index_id.upper()
-    data = get_index_performance_analysis(idx)
+    data = get_index_performance_analysis(idx, force_refresh=refresh)
     if "error" in data and not data.get("is_volatility_index") and not data.get("total_constituents"):
         raise HTTPException(status_code=404, detail=data["error"])
     return data
@@ -91,7 +94,8 @@ def get_index_constituents_endpoint(
     sort_by: str = Query("drag", description="Sort: 'drag', 'boost', 'losers_pct', 'gainers_pct', 'weight', 'market_cap', 'symbol'"),
     search: str = Query("", description="Keyword search in symbol or company name"),
     limit: int = Query(100, ge=1, le=1000),
-    offset: int = Query(0, ge=0)
+    offset: int = Query(0, ge=0),
+    refresh: bool = Query(False, description="Force refresh live quotes")
 ):
     """
     Get paginated, filterable constituent list showing exact % loss/gain today,
@@ -105,8 +109,10 @@ def get_index_constituents_endpoint(
         sort_by=sort_by,
         search=search,
         limit=limit,
-        offset=offset
+        offset=offset,
+        force_refresh=refresh
     )
     if "error" in data:
         raise HTTPException(status_code=404, detail=data["error"])
     return data
+

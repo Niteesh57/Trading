@@ -29,6 +29,7 @@ import { formatCurrency, formatLargeNumber, formatPercent } from '../../utils/fo
 import { getInvestors, getInvestorProfile, getInvestorCategories } from '../../services/api';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
 import InvestorAvatar from './InvestorAvatar';
+import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
 
 const FRIENDLY_CATEGORY_LABELS = {
   'All': 'All Profiles',
@@ -265,13 +266,18 @@ export default function InvestorsHub({
           </div>
         </div>
 
-        {/* Loading Spinner for Detail */}
+        {/* Loading Skeleton for Detail */}
         {loadingDetail && !detailData ? (
-          <div className="glass-loading-panel">
-            <div className="loading-spinner-small" style={{ width: '32px', height: '32px' }} />
-            <div style={{ marginTop: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Loading investor profile, SEC Form 4 filings & portfolio holdings...
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+            <div className="glass-panel-elevated" style={{ padding: '1.75rem 2rem', display: 'flex', gap: '1.5rem', alignItems: 'center' }}>
+              <GlassSkeleton width="68px" height="68px" borderRadius="999px" />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
+                <GlassSkeleton width="240px" height="24px" borderRadius="6px" />
+                <GlassSkeleton width="150px" height="14px" borderRadius="4px" />
+                <GlassSkeleton width="340px" height="12px" borderRadius="4px" />
+              </div>
             </div>
+            <TableSkeleton rows={7} cols={5} />
           </div>
         ) : (
           <>
@@ -685,13 +691,25 @@ export default function InvestorsHub({
         </div>
       </div>
 
-      {/* 2. Grid of Investor Cards with Staggered Fade-In */}
+      {/* 2. Grid of Investor Cards with Skeletons */}
       {loadingList ? (
-        <div className="glass-loading-panel">
-          <div className="loading-spinner-small" style={{ width: '32px', height: '32px' }} />
-          <div style={{ marginTop: '0.85rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
-            Loading investor directory & reported portfolios...
-          </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '1rem' }}>
+          {Array.from({ length: 12 }).map((_, i) => (
+            <div key={i} className="glass-panel-elevated" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <GlassSkeleton width="44px" height="44px" borderRadius="999px" />
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', flex: 1 }}>
+                  <GlassSkeleton width="130px" height="16px" borderRadius="4px" />
+                  <GlassSkeleton width="80px" height="12px" borderRadius="4px" />
+                </div>
+              </div>
+              <GlassSkeleton width="100%" height="28px" borderRadius="8px" />
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
+                <GlassSkeleton width="60px" height="14px" borderRadius="4px" />
+                <GlassSkeleton width="80px" height="14px" borderRadius="4px" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : investors.length === 0 ? (
         <div className="glass-panel-elevated" style={{ padding: '4rem 2rem', textAlign: 'center' }}>

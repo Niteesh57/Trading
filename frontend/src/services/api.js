@@ -46,13 +46,16 @@ export async function getIndexOptions(indexId, expiration = null, underlying = '
   return await res.json();
 }
 
-export async function getIndexAnalysis(indexId) {
-  const res = await fetch(`${API_BASE}/indices/${encodeURIComponent(indexId)}/analysis`);
+export async function getIndexAnalysis(indexId, refresh = false) {
+  const url = refresh
+    ? `${API_BASE}/indices/${encodeURIComponent(indexId)}/analysis?refresh=true`
+    : `${API_BASE}/indices/${encodeURIComponent(indexId)}/analysis`;
+  const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch performance analysis for index ${indexId}`);
   return await res.json();
 }
 
-export async function getIndexConstituentsList(indexId, { status = 'all', sector = 'All', sortBy = 'drag', search = '', limit = 100, offset = 0 } = {}) {
+export async function getIndexConstituentsList(indexId, { status = 'all', sector = 'All', sortBy = 'drag', search = '', limit = 100, offset = 0, refresh = false } = {}) {
   const params = new URLSearchParams();
   if (status) params.set('status', status);
   if (sector && sector !== 'All') params.set('sector', sector);
@@ -60,6 +63,7 @@ export async function getIndexConstituentsList(indexId, { status = 'all', sector
   if (search && search.trim()) params.set('search', search.trim());
   if (limit) params.set('limit', limit);
   if (offset) params.set('offset', offset);
+  if (refresh) params.set('refresh', 'true');
 
   const res = await fetch(`${API_BASE}/indices/${encodeURIComponent(indexId)}/constituents?${params.toString()}`);
   if (!res.ok) throw new Error(`Failed to fetch constituents for index ${indexId}`);
