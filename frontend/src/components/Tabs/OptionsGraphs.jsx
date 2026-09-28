@@ -277,13 +277,14 @@ export default function OptionsGraphs({
   const maxPainIdx = visibleStrikes.findIndex((d) => d.strike === maxPain);
   const maxPainX = maxPainIdx >= 0 ? leftMargin + (maxPainIdx + 0.5) * step : null;
 
-  // Stride calculation for X-axis labels to prevent any overlap
+  // Dynamic pixel-based stride calculation for X-axis labels to strictly prevent collisions
   const labelStride = useMemo(() => {
-    if (numBars > 40) return 4;
-    if (numBars > 26) return 3;
-    if (numBars > 16) return 2;
-    return 1;
-  }, [numBars]);
+    if (numBars <= 0) return 1;
+    // Each 4-5 digit strike label needs ~62px of horizontal clearance
+    const minSpacingPx = 62;
+    const stride = Math.ceil(minSpacingPx / Math.max(step, 1));
+    return Math.max(1, stride);
+  }, [numBars, step]);
 
   // Mouse hover handler
   const handleMouseMove = (e) => {
@@ -1082,10 +1083,14 @@ export default function OptionsGraphs({
                 const isHovered = hoveredStrike && hoveredStrike.strike === d.strike;
                 const atmIdx = visibleStrikes.findIndex((s) => s.strike === atmStrike);
                 const atmCx = atmIdx >= 0 ? leftMargin + (atmIdx + 0.5) * step : -999;
-                const collidesWithAtm = !isAtm && Math.abs(cx - atmCx) < 36;
+                const collidesWithAtm = !isAtm && Math.abs(cx - atmCx) < 48;
 
-                // Show label if it matches stride, or if it is ATM/hovered
-                const shouldShow = isAtm || isHovered || (!collidesWithAtm && i % labelStride === 0);
+                // Center strides around ATM so spacing is balanced and ATM is always prominent
+                const distFromAtm = atmIdx >= 0 ? Math.abs(i - atmIdx) : i;
+                const isStrideMatch = distFromAtm % labelStride === 0;
+
+                // Show label if it matches stride or is ATM/hovered
+                const shouldShow = isAtm || isHovered || (!collidesWithAtm && isStrideMatch);
 
                 if (!shouldShow) return null;
 
@@ -1481,8 +1486,13 @@ export default function OptionsGraphs({
                 const isHovered = hoveredStrike && hoveredStrike.strike === d.strike;
                 const atmIdx = visibleStrikes.findIndex((s) => s.strike === atmStrike);
                 const atmCx = atmIdx >= 0 ? leftMargin + (atmIdx + 0.5) * step : -999;
-                const collidesWithAtm = !isAtm && Math.abs(cx - atmCx) < 36;
-                const shouldShow = isAtm || isHovered || (!collidesWithAtm && i % labelStride === 0);
+                const collidesWithAtm = !isAtm && Math.abs(cx - atmCx) < 48;
+
+                // Center strides around ATM so spacing is balanced and ATM is always prominent
+                const distFromAtm = atmIdx >= 0 ? Math.abs(i - atmIdx) : i;
+                const isStrideMatch = distFromAtm % labelStride === 0;
+
+                const shouldShow = isAtm || isHovered || (!collidesWithAtm && isStrideMatch);
 
                 if (!shouldShow) return null;
 
