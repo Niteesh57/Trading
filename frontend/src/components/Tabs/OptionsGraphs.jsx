@@ -46,6 +46,13 @@ export default function OptionsGraphs({
   const [strikeCountSlider, setStrikeCountSlider] = useState(20);
   const [hoveredStrike, setHoveredStrike] = useState(null);
 
+  // Check if Open Interest is completely 0 for this expiration (typical of intraday daily index contracts pending overnight OCC clearing)
+  const hasZeroOI = useMemo(() => {
+    const callOI = summary?.total_call_open_interest ?? 0;
+    const putOI = summary?.total_put_open_interest ?? 0;
+    return callOI === 0 && putOI === 0;
+  }, [summary]);
+
   // Strategy payoff state
   const [selectedStrategy, setSelectedStrategy] = useState('long_call');
   const [contractQty, setContractQty] = useState(1);
@@ -85,15 +92,21 @@ export default function OptionsGraphs({
     }).strike;
   }, [strikesData, currentPrice]);
 
-  // Market Structure & Wall calculations
+  // Market Structure & Wall calculations (with intelligent Volume fallback for 0-OI daily contracts)
   const marketStructure = useMemo(() => {
-    if (!strikesData.length) return { callWall: null, putFloor: null, maxVolStrike: null };
+    if (!strikesData.length) return { callWall: null, putFloor: null, maxVolStrike: null, isVolumeBased: false };
 
-    let maxCallOI = -1;
+    let maxCallOI = 0;
     let callWallStrike = null;
-    let maxPutOI = -1;
+    let maxPutOI = 0;
     let putFloorStrike = null;
-    let maxTotalVol = -1;
+
+    let maxCallVol = 0;
+    let callVolWallStrike = null;
+    let maxPutVol = 0;
+    let putVolFloorStrike = null;
+
+    let maxTotalVol = 0;
     let maxVolStrike = null;
 
     strikesData.forEach((d) => {
@@ -110,36 +123,55 @@ export default function OptionsGraphs({
         maxPutOI = pOI;
         putFloorStrike = d.strike;
       }
+      if (cVol > maxCallVol) {
+        maxCallVol = cVol;
+        callVolWallStrike = d.strike;
+      }
+      if (pVol > maxPutVol) {
+        maxPutVol = pVol;
+        putVolFloorStrike = d.strike;
+      }
       if (cVol + pVol > maxTotalVol) {
         maxTotalVol = cVol + pVol;
         maxVolStrike = d.strike;
       }
     });
 
+    const isZeroOI = (maxCallOI === 0 && maxPutOI === 0);
+
     return {
-      callWall: callWallStrike,
-      maxCallOI,
-      putFloor: putFloorStrike,
-      maxPutOI,
+      callWall: isZeroOI ? callVolWallStrike : callWallStrike,
+      maxCallOI: isZeroOI ? maxCallVol : maxCallOI,
+      putFloor: isZeroOI ? putVolFloorStrike : putFloorStrike,
+      maxPutOI: isZeroOI ? maxPutVol : maxPutOI,
+      isVolumeBased: isZeroOI,
       maxVolStrike,
       maxTotalVol,
     };
   }, [strikesData]);
 
-  // Calculate Max Pain strike
+  // Calculate Max Pain strike (OI-based with Volume-weighted fallback for intraday 0-OI contracts)
   const maxPain = useMemo(() => {
     if (!strikesData.length) return null;
     let minLoss = Infinity;
     let maxPainStrike = currentPrice;
+    let hasValidData = false;
+
+    // Use volume weighting if open interest has not settled yet
+    const useVolume = marketStructure.isVolumeBased;
 
     strikesData.forEach(({ strike: testPrice }) => {
       let totalLoss = 0;
       strikesData.forEach(({ strike, call, put }) => {
-        if (testPrice > strike && call?.openInterest) {
-          totalLoss += (testPrice - strike) * call.openInterest;
+        const cWeight = useVolume ? (call?.volume || 0) : (call?.openInterest || 0);
+        const pWeight = useVolume ? (put?.volume || 0) : (put?.openInterest || 0);
+        if (cWeight > 0 || pWeight > 0) hasValidData = true;
+
+        if (testPrice > strike && cWeight > 0) {
+          totalLoss += (testPrice - strike) * cWeight;
         }
-        if (testPrice < strike && put?.openInterest) {
-          totalLoss += (strike - testPrice) * put.openInterest;
+        if (testPrice < strike && pWeight > 0) {
+          totalLoss += (strike - testPrice) * pWeight;
         }
       });
       if (totalLoss < minLoss) {
@@ -147,8 +179,9 @@ export default function OptionsGraphs({
         maxPainStrike = testPrice;
       }
     });
-    return maxPainStrike;
-  }, [strikesData, currentPrice]);
+
+    return hasValidData ? maxPainStrike : atmStrike;
+  }, [strikesData, currentPrice, atmStrike, marketStructure.isVolumeBased]);
 
   // Flexible Strike Filtering: user can choose tight ±5%, active ±10%, broad ±20%, slider count, or all
   const visibleStrikes = useMemo(() => {
@@ -187,15 +220,6 @@ export default function OptionsGraphs({
     return filtered.length > 0 ? filtered : strikesData;
   }, [strikesData, currentPrice, strikeRangeMode, strikeCountSlider]);
 
-  // Scales for Open Interest & Volume
-  const maxOI = useMemo(() => {
-    const peak = Math.max(
-      1,
-      ...visibleStrikes.map((d) => Math.max(d.call?.openInterest || 0, d.put?.openInterest || 0))
-    );
-    return peak * 1.15; // 15% headroom for clean breathing room
-  }, [visibleStrikes]);
-
   const maxVol = useMemo(() => {
     const peak = Math.max(
       1,
@@ -203,6 +227,18 @@ export default function OptionsGraphs({
     );
     return peak * 1.15;
   }, [visibleStrikes]);
+
+  // Scales for Open Interest: if hasZeroOI, scale by Volume so bars are beautifully proportioned
+  const maxOI = useMemo(() => {
+    if (hasZeroOI) {
+      return maxVol;
+    }
+    const peak = Math.max(
+      1,
+      ...visibleStrikes.map((d) => Math.max(d.call?.openInterest || 0, d.put?.openInterest || 0))
+    );
+    return peak * 1.15; // 15% headroom for clean breathing room
+  }, [visibleStrikes, hasZeroOI, maxVol]);
 
   // Coordinates helper for Bar Charts
   const svgWidth = 1000;
@@ -449,49 +485,55 @@ export default function OptionsGraphs({
   return (
     <div className="options-graphs-wrapper" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* 1. Master View Selector Bar */}
-      <div className="stats-card" style={{ padding: '0.85rem 1.25rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-main)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+      {/* 1. Master View Selector Bar & Institutional Structure Cards */}
+      <div className="stats-card" style={{ padding: '0.65rem 1rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem', flexWrap: 'wrap' }}>
+          {/* Left: Options Analysis Segmented Controller */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
+            <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Options Analysis:
             </span>
-            <div className="timeframe-button-group">
+            <div className="timeframe-button-group glass-segmented-control">
               <button
                 className={`timeframe-btn ${activeGraph === 'open_interest' ? 'active' : ''}`}
                 onClick={() => setActiveGraph('open_interest')}
+                title="Open Interest Profile"
               >
-                <Layers size={13} style={{ marginRight: '5px' }} />
-                Open Interest Profile
+                <Layers size={13} style={{ marginRight: '4px' }} />
+                Open Interest
               </button>
               <button
                 className={`timeframe-btn ${activeGraph === 'volume' ? 'active' : ''}`}
                 onClick={() => setActiveGraph('volume')}
+                title="Volume Profile"
               >
-                <BarChart2 size={13} style={{ marginRight: '5px' }} />
+                <BarChart2 size={13} style={{ marginRight: '4px' }} />
                 Volume Profile
               </button>
               <button
                 className={`timeframe-btn ${activeGraph === 'iv_smile' ? 'active' : ''}`}
                 onClick={() => setActiveGraph('iv_smile')}
+                title="Implied Volatility Smile & Skew"
               >
-                <Activity size={13} style={{ marginRight: '5px' }} />
-                IV Smile & Skew
+                <Activity size={13} style={{ marginRight: '4px' }} />
+                IV Smile
               </button>
               <button
                 className={`timeframe-btn ${activeGraph === 'payoff' ? 'active' : ''}`}
                 onClick={() => setActiveGraph('payoff')}
+                title="Strategy Payoff Simulator"
               >
-                <Target size={13} style={{ marginRight: '5px' }} />
-                Strategy Payoff Simulator
+                <Target size={13} style={{ marginRight: '4px' }} />
+                Payoff Simulator
               </button>
             </div>
           </div>
 
-          {/* Institutional Market Structure Cards with iOS Glass Finish */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          {/* Right (To the side): Institutional Market Structure Cards with iOS Glass Finish */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {/* Spot Price */}
-            <div className="glass-wall-stat-card blue">
-              <IosGlassIcon icon={Crosshair} variant="blue" size={32} />
+            <div className="glass-wall-stat-card blue compact">
+              <IosGlassIcon icon={Crosshair} variant="blue" size={24} />
               <div>
                 <span className="glass-wall-label">Spot Price</span>
                 <div className="glass-wall-val" style={{ color: 'var(--primary)' }}>
@@ -502,17 +544,22 @@ export default function OptionsGraphs({
 
             {/* Call Wall (Major Resistance) */}
             {marketStructure.callWall && (
-              <div className="glass-wall-stat-card green">
-                <IosGlassIcon icon={TrendingUp} variant="green" size={32} />
+              <div
+                className="glass-wall-stat-card green compact"
+                title={marketStructure.isVolumeBased ? 'Volume-derived call resistance wall for daily intraday contract' : 'Institutional Open Interest call wall'}
+              >
+                <IosGlassIcon icon={TrendingUp} variant="green" size={24} />
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span className="glass-wall-label" style={{ color: '#047857' }}>Call Wall</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                    <span className="glass-wall-label" style={{ color: '#047857' }}>
+                      Call Wall {marketStructure.isVolumeBased ? '(Vol)' : ''}
+                    </span>
                     <span className="glass-wall-tag green">
                       +{(((marketStructure.callWall - currentPrice) / currentPrice) * 100).toFixed(1)}%
                     </span>
                   </div>
                   <div className="glass-wall-val" style={{ color: '#047857' }}>
-                    ${marketStructure.callWall.toFixed(1)} <span style={{ fontSize: '0.72rem', opacity: 0.85 }}>({formatVolume(marketStructure.maxCallOI)})</span>
+                    ${marketStructure.callWall.toFixed(1)}
                   </div>
                 </div>
               </div>
@@ -520,17 +567,22 @@ export default function OptionsGraphs({
 
             {/* Put Floor (Major Support) */}
             {marketStructure.putFloor && (
-              <div className="glass-wall-stat-card red">
-                <IosGlassIcon icon={TrendingDown} variant="red" size={32} />
+              <div
+                className="glass-wall-stat-card red compact"
+                title={marketStructure.isVolumeBased ? 'Volume-derived put support floor for daily intraday contract' : 'Institutional Open Interest put floor'}
+              >
+                <IosGlassIcon icon={TrendingDown} variant="red" size={24} />
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <span className="glass-wall-label" style={{ color: '#b91c1c' }}>Put Floor</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
+                    <span className="glass-wall-label" style={{ color: '#b91c1c' }}>
+                      Put Floor {marketStructure.isVolumeBased ? '(Vol)' : ''}
+                    </span>
                     <span className="glass-wall-tag red">
                       {(((marketStructure.putFloor - currentPrice) / currentPrice) * 100).toFixed(1)}%
                     </span>
                   </div>
                   <div className="glass-wall-val" style={{ color: '#b91c1c' }}>
-                    ${marketStructure.putFloor.toFixed(1)} <span style={{ fontSize: '0.72rem', opacity: 0.85 }}>({formatVolume(marketStructure.maxPutOI)})</span>
+                    ${marketStructure.putFloor.toFixed(1)}
                   </div>
                 </div>
               </div>
@@ -538,10 +590,15 @@ export default function OptionsGraphs({
 
             {/* Max Pain */}
             {maxPain && (
-              <div className="glass-wall-stat-card amber">
-                <IosGlassIcon icon={Target} variant="amber" size={32} />
+              <div
+                className="glass-wall-stat-card amber compact"
+                title={marketStructure.isVolumeBased ? 'Volume-weighted theoretical strike for intraday daily contract' : 'Expiration Max Pain Target'}
+              >
+                <IosGlassIcon icon={Target} variant="amber" size={24} />
                 <div>
-                  <span className="glass-wall-label" style={{ color: '#92400e' }}>Max Pain Strike</span>
+                  <span className="glass-wall-label" style={{ color: '#92400e' }}>
+                    Max Pain {marketStructure.isVolumeBased ? '(Vol)' : ''}
+                  </span>
                   <div className="glass-wall-val" style={{ color: '#b45309' }}>
                     ${maxPain.toFixed(1)}
                   </div>
@@ -560,10 +617,12 @@ export default function OptionsGraphs({
             <div>
               <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
                 <Layers size={18} color="var(--primary)" />
-                Call vs. Put Open Interest Profile
+                {hasZeroOI ? 'Call vs. Put Active Liquidity Flow' : 'Call vs. Put Open Interest Profile'}
               </h3>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                Outstanding open contracts across strikes for {selectedExpiration || 'current expiry'}. Tallest bars highlight dominant support floors and resistance walls.
+                {hasZeroOI
+                  ? `Active intraday trading flow across strikes for ${selectedExpiration || 'current expiry'}. Tallest bars highlight concentrated volume floors and resistance ceilings.`
+                  : `Outstanding open contracts across strikes for ${selectedExpiration || 'current expiry'}. Tallest bars highlight dominant support floors and resistance walls.`}
               </p>
             </div>
 
@@ -571,11 +630,19 @@ export default function OptionsGraphs({
             <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', fontSize: '0.75rem', fontWeight: 600, flexWrap: 'wrap' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <span style={{ width: '12px', height: '12px', background: 'linear-gradient(to bottom, #34d399, #10b981)', borderRadius: '3px' }} />
-                <span>Call OI ({formatVolume(summary.total_call_open_interest)})</span>
+                <span>
+                  {hasZeroOI
+                    ? `Call Flow (${formatVolume(summary.total_call_volume)} vol)`
+                    : `Call OI (${formatVolume(summary.total_call_open_interest)})`}
+                </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <span style={{ width: '12px', height: '12px', background: 'linear-gradient(to bottom, #f87171, #ef4444)', borderRadius: '3px' }} />
-                <span>Put OI ({formatVolume(summary.total_put_open_interest)})</span>
+                <span>
+                  {hasZeroOI
+                    ? `Put Flow (${formatVolume(summary.total_put_volume)} vol)`
+                    : `Put OI (${formatVolume(summary.total_put_open_interest)})`}
+                </span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                 <span style={{ width: '16px', height: '2px', backgroundColor: '#2563eb', borderTop: '2px dashed #2563eb' }} />
@@ -583,6 +650,38 @@ export default function OptionsGraphs({
               </div>
             </div>
           </div>
+
+          {/* Intraday 0-OI Notice Banner */}
+          {hasZeroOI && (
+            <div style={{
+              margin: '0.25rem 0 1rem',
+              padding: '0.65rem 1rem',
+              background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.08), rgba(251, 191, 36, 0.04))',
+              border: '1px solid rgba(245, 158, 11, 0.25)',
+              borderRadius: '8px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '0.75rem',
+              flexWrap: 'wrap'
+            }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem', color: '#92400e' }}>
+                <Sparkles size={16} color="#d97706" style={{ flexShrink: 0 }} />
+                <span>
+                  <strong>Intraday Daily Option (Pending Overnight OCC Clearing):</strong> CBOE daily contracts settle open interest overnight at OCC. Outstanding trading liquidity is plotted below from <strong>Active Volume Flow</strong> ({formatVolume(summary.total_call_volume + summary.total_put_volume)} total contracts).
+                </span>
+              </div>
+              <button
+                type="button"
+                className="timeframe-btn"
+                style={{ background: '#f59e0b', color: '#fff', border: 'none', fontWeight: 600, padding: '4px 10px', fontSize: '0.75rem' }}
+                onClick={() => setActiveGraph('volume')}
+              >
+                <BarChart2 size={12} style={{ marginRight: '4px' }} />
+                View Full Volume Profile
+              </button>
+            </div>
+          )}
 
           {/* Interactive Free-Flowing Controls Strip (Strike Range & Layout Style) */}
           <div className="options-controls-strip">
@@ -760,11 +859,11 @@ export default function OptionsGraphs({
                     const barW = Math.min(36, Math.max(9, step * 0.68));
                     const barX = cx - barW / 2;
 
-                    const callOI = d.call?.openInterest || 0;
-                    const putOI = d.put?.openInterest || 0;
+                    const callMetric = hasZeroOI ? (d.call?.volume || 0) : (d.call?.openInterest || 0);
+                    const putMetric = hasZeroOI ? (d.put?.volume || 0) : (d.put?.openInterest || 0);
 
-                    const callH = Math.min(145, (callOI / maxOI) * 145);
-                    const putH = Math.min(135, (putOI / maxOI) * 135);
+                    const callH = Math.min(145, (callMetric / maxOI) * 145);
+                    const putH = Math.min(135, (putMetric / maxOI) * 135);
 
                     const isHovered = hoveredStrike && hoveredStrike.strike === d.strike;
                     const isAtm = d.strike === atmStrike;
@@ -841,11 +940,11 @@ export default function OptionsGraphs({
                     const callX = cx - subW - gap / 2;
                     const putX = cx + gap / 2;
 
-                    const callOI = d.call?.openInterest || 0;
-                    const putOI = d.put?.openInterest || 0;
+                    const callMetric = hasZeroOI ? (d.call?.volume || 0) : (d.call?.openInterest || 0);
+                    const putMetric = hasZeroOI ? (d.put?.volume || 0) : (d.put?.openInterest || 0);
 
-                    const callH = (callOI / maxOI) * 265;
-                    const putH = (putOI / maxOI) * 265;
+                    const callH = (callMetric / maxOI) * 265;
+                    const putH = (putMetric / maxOI) * 265;
 
                     const isHovered = hoveredStrike && hoveredStrike.strike === d.strike;
 
@@ -898,12 +997,12 @@ export default function OptionsGraphs({
                     const barW = Math.min(34, Math.max(9, step * 0.7));
                     const barX = cx - barW / 2;
 
-                    const callOI = d.call?.openInterest || 0;
-                    const putOI = d.put?.openInterest || 0;
+                    const callMetric = hasZeroOI ? (d.call?.volume || 0) : (d.call?.openInterest || 0);
+                    const putMetric = hasZeroOI ? (d.put?.volume || 0) : (d.put?.openInterest || 0);
 
                     const scaleTotal = maxOI * 1.8;
-                    const callH = (callOI / scaleTotal) * 265;
-                    const putH = (putOI / scaleTotal) * 265;
+                    const callH = (callMetric / scaleTotal) * 265;
+                    const putH = (putMetric / scaleTotal) * 265;
 
                     const isHovered = hoveredStrike && hoveredStrike.strike === d.strike;
 
@@ -1077,23 +1176,27 @@ export default function OptionsGraphs({
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ color: '#047857', fontWeight: 600 }}>Call Open Interest:</span>
+                    <span style={{ color: '#047857', fontWeight: 600 }}>
+                      {hasZeroOI ? 'Call Volume Flow:' : 'Call Open Interest:'}
+                    </span>
                     <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
-                      {(hoveredStrike.call?.openInterest || 0).toLocaleString()} contracts
+                      {(hasZeroOI ? (hoveredStrike.call?.volume || 0) : (hoveredStrike.call?.openInterest || 0)).toLocaleString()} contracts
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ color: '#b91c1c', fontWeight: 600 }}>Put Open Interest:</span>
+                    <span style={{ color: '#b91c1c', fontWeight: 600 }}>
+                      {hasZeroOI ? 'Put Volume Flow:' : 'Put Open Interest:'}
+                    </span>
                     <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
-                      {(hoveredStrike.put?.openInterest || 0).toLocaleString()} contracts
+                      {(hasZeroOI ? (hoveredStrike.put?.volume || 0) : (hoveredStrike.put?.openInterest || 0)).toLocaleString()} contracts
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px', paddingTop: '3px', borderTop: '1px dashed #e2e8f0' }}>
                     <span style={{ color: 'var(--text-muted)' }}>Strike P/C Ratio:</span>
                     <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                       {(
-                        (hoveredStrike.put?.openInterest || 0) /
-                        Math.max(1, hoveredStrike.call?.openInterest || 0)
+                        (hasZeroOI ? (hoveredStrike.put?.volume || 0) : (hoveredStrike.put?.openInterest || 0)) /
+                        Math.max(1, hasZeroOI ? (hoveredStrike.call?.volume || 0) : (hoveredStrike.call?.openInterest || 0))
                       ).toFixed(2)}
                     </span>
                   </div>

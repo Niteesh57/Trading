@@ -68,23 +68,46 @@ export default function OptionsTab({
   const puts = optionsData?.puts || [];
   const summary = optionsData?.summary || {};
 
-  // Calculate DTE
+  // Calculate DTE with accurate UTC calendar days
   const getDTE = (expDateStr) => {
     if (!expDateStr) return '';
-    const exp = new Date(expDateStr);
+    const expParts = expDateStr.split('-');
+    if (expParts.length !== 3) return '';
+    const expDate = new Date(Date.UTC(+expParts[0], +expParts[1] - 1, +expParts[2], 21, 0, 0)); // 4pm ET expiration
     const now = new Date();
-    const diff = Math.ceil((exp - now) / (1000 * 60 * 60 * 24));
-    return diff > 0 ? `${diff}d` : 'Expired';
+    const diffDays = Math.ceil((expDate - now) / (1000 * 60 * 60 * 24));
+    if (diffDays > 0) return `${diffDays}d`;
+    if (diffDays === 0) return '0DTE';
+    return 'Expired';
   };
 
-  // Format expiration options for custom GlassDropdown (Hook must be called unconditionally!)
+  // Format expiration options for custom GlassDropdown - STRICTLY EXCLUDE EXPIRED DATES
   const expirationDropdownOptions = useMemo(() => {
-    return expirations.map((exp) => ({
-      value: exp,
-      label: `${exp} (${getDTE(exp)})`,
-      badge: getDTE(exp),
-    }));
+    const now = new Date();
+    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    
+    return expirations
+      .map((exp) => {
+        const dte = getDTE(exp);
+        return {
+          value: exp,
+          label: `${exp} (${dte})`,
+          badge: dte,
+          isExpired: dte === 'Expired' || exp < todayStr,
+        };
+      })
+      .filter((item) => !item.isExpired);
   }, [expirations]);
+
+  // Safeguard: Automatically advance away from expired expiration if selected
+  useEffect(() => {
+    if (expirationDropdownOptions.length > 0 && selected_expiration && onSelectExpiration) {
+      const isSelectedValid = expirationDropdownOptions.some((opt) => opt.value === selected_expiration);
+      if (!isSelectedValid) {
+        onSelectExpiration(expirationDropdownOptions[0].value);
+      }
+    }
+  }, [expirationDropdownOptions, selected_expiration, onSelectExpiration]);
 
   const handleOpenAgent = (contract, type, strike) => {
     if (!contract && !strike) return;
@@ -97,6 +120,25 @@ export default function OptionsTab({
     setSelectedContractForAgent(fullContract);
     setAgentModalOpen(true);
   };
+
+  // Derive effective spot price for the option chain (Hook must execute before any early returns)
+  // (Ensures ETF proxies like IJR, DIA, IJH, SPY use their true ETF spot price rather than the parent index price)
+  const effectiveSpotPrice = useMemo(() => {
+    if (optionsData?.underlying_price && typeof optionsData.underlying_price === 'number' && optionsData.underlying_price > 0) {
+      return optionsData.underlying_price;
+    }
+    const allStrikes = [...calls, ...puts].map((c) => c.strike).filter((s) => typeof s === 'number');
+    if (allStrikes.length > 0) {
+      const minStrike = Math.min(...allStrikes);
+      const maxStrike = Math.max(...allStrikes);
+      // If currentPrice is out of scale with strikes (e.g. index 1683 vs ETF strikes 135-156)
+      if (currentPrice && (currentPrice > maxStrike * 1.8 || currentPrice < minStrike * 0.5)) {
+        const sorted = [...allStrikes].sort((a, b) => a - b);
+        return sorted[Math.floor(sorted.length / 2)];
+      }
+    }
+    return currentPrice || 100;
+  }, [optionsData, currentPrice, calls, puts]);
 
   if (!optionsData && loading) {
     return (
@@ -130,22 +172,28 @@ export default function OptionsTab({
   // Filter strikes
   const filterContracts = (contracts, isCall) => {
     if (!contracts) return [];
-    return contracts.filter((c) => {
+    const filtered = contracts.filter((c) => {
       const strike = c.strike;
       if (!strike) return false;
 
-      if (strikeFilter === 'near' && currentPrice) {
-        const diffRatio = Math.abs(strike - currentPrice) / currentPrice;
-        return diffRatio <= 0.15; // within 15% of spot price
+      if (strikeFilter === 'near' && effectiveSpotPrice) {
+        const diffRatio = Math.abs(strike - effectiveSpotPrice) / effectiveSpotPrice;
+        return diffRatio <= 0.20; // within 20% of spot price
       }
       if (strikeFilter === 'itm') {
-        return isCall ? strike < currentPrice : strike > currentPrice;
+        return isCall ? strike < effectiveSpotPrice : strike > effectiveSpotPrice;
       }
       if (strikeFilter === 'otm') {
-        return isCall ? strike >= currentPrice : strike <= currentPrice;
+        return isCall ? strike >= effectiveSpotPrice : strike <= effectiveSpotPrice;
       }
       return true;
     });
+
+    // Safeguard: if filter yielded 0 contracts, return all contracts so table is never empty!
+    if (filtered.length === 0 && contracts.length > 0) {
+      return contracts;
+    }
+    return filtered;
   };
 
   const filteredCalls = filterContracts(calls, true);
@@ -247,23 +295,7 @@ export default function OptionsTab({
           </div>
         </div>
 
-        {/* Gemini AI Agent Feature Strip with iOS Purple Glow */}
-        <div className="gemini-agent-glass-banner" style={{ position: 'relative', zIndex: 1 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <IosGlassIcon icon={Sparkles} variant="purple" size={28} />
-            <div>
-              <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#4c1d95', marginRight: '6px' }}>
-                Gemini GenAI Options Intelligence:
-              </span>
-              <span style={{ fontSize: '0.78rem', color: '#6b21a8' }}>
-                Click any purple <strong>AI</strong> badge on Call & Put strikes to evaluate Can Buy, Risk Score, Green vs. Red areas, and Capital Plan.
-              </span>
-            </div>
-          </div>
-          <span className="ios-ai-badge-pill">
-            Powered by Google Gemini GenAI
-          </span>
-        </div>
+
 
         {/* Mode Switcher: Graphs vs Table vs Both */}
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid rgba(226, 232, 240, 0.8)' }}>
@@ -359,7 +391,7 @@ export default function OptionsTab({
         <OptionsGraphs
           calls={calls}
           puts={puts}
-          currentPrice={currentPrice}
+          currentPrice={effectiveSpotPrice}
           selectedExpiration={selected_expiration}
           summary={summary}
           onAnalyzeOption={(contract, type, strike) => handleOpenAgent(contract, type, strike)}
@@ -406,13 +438,20 @@ export default function OptionsTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedStrikes.map((row) => {
-                    const call = row.call;
-                    const put = row.put;
-                    const isATM = currentPrice && Math.abs(row.strike - currentPrice) < (currentPrice * 0.01);
+                  {sortedStrikes.length === 0 ? (
+                    <tr>
+                      <td colSpan={15} style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary)' }}>
+                        No option contracts found for the current strike filter. Switch to <strong>All Strikes</strong> to view the full chain.
+                      </td>
+                    </tr>
+                  ) : (
+                    sortedStrikes.map((row) => {
+                      const call = row.call;
+                      const put = row.put;
+                      const isATM = effectiveSpotPrice && Math.abs(row.strike - effectiveSpotPrice) <= (effectiveSpotPrice * 0.015);
 
-                    return (
-                      <tr key={row.strike} style={{ backgroundColor: isATM ? '#fefce8' : undefined }}>
+                      return (
+                        <tr key={row.strike} style={{ backgroundColor: isATM ? '#fefce8' : undefined }}>
                         {/* Call AI Button */}
                         <td style={{ textAlign: 'center', backgroundColor: call?.inTheMoney ? 'rgba(240, 253, 244, 0.6)' : undefined }}>
                           {call ? (
@@ -481,7 +520,8 @@ export default function OptionsTab({
                         </td>
                       </tr>
                     );
-                  })}
+                  })
+                )}
                 </tbody>
               </table>
             </div>
@@ -570,7 +610,7 @@ export default function OptionsTab({
         onClose={() => setAgentModalOpen(false)}
         symbol={symbol || optionsData?.symbol || 'NVDA'}
         contract={selectedContractForAgent}
-        currentPrice={currentPrice}
+        currentPrice={effectiveSpotPrice}
       />
     </div>
   );

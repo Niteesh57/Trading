@@ -19,6 +19,53 @@ export async function getIndices() {
   return data.indices || [];
 }
 
+export async function getIndicesSummary() {
+  const res = await fetch(`${API_BASE}/indices/summary`);
+  if (!res.ok) throw new Error('Failed to fetch indices summary');
+  return await res.json();
+}
+
+export async function getMarketStatus() {
+  const res = await fetch(`${API_BASE}/indices/status`);
+  if (!res.ok) throw new Error('Failed to fetch market status');
+  return await res.json();
+}
+
+export async function getIndexHistory(indexId, period = '6mo', interval = '1d') {
+  const res = await fetch(`${API_BASE}/indices/${encodeURIComponent(indexId)}/history?period=${period}&interval=${interval}`);
+  if (!res.ok) throw new Error(`Failed to fetch history for index ${indexId}`);
+  return await res.json();
+}
+
+export async function getIndexOptions(indexId, expiration = null, underlying = 'index') {
+  const params = new URLSearchParams();
+  if (expiration) params.set('expiration', expiration);
+  if (underlying) params.set('underlying', underlying);
+  const res = await fetch(`${API_BASE}/indices/${encodeURIComponent(indexId)}/options?${params.toString()}`);
+  if (!res.ok) throw new Error(`Failed to fetch options for index ${indexId}`);
+  return await res.json();
+}
+
+export async function getIndexAnalysis(indexId) {
+  const res = await fetch(`${API_BASE}/indices/${encodeURIComponent(indexId)}/analysis`);
+  if (!res.ok) throw new Error(`Failed to fetch performance analysis for index ${indexId}`);
+  return await res.json();
+}
+
+export async function getIndexConstituentsList(indexId, { status = 'all', sector = 'All', sortBy = 'drag', search = '', limit = 100, offset = 0 } = {}) {
+  const params = new URLSearchParams();
+  if (status) params.set('status', status);
+  if (sector && sector !== 'All') params.set('sector', sector);
+  if (sortBy) params.set('sort_by', sortBy);
+  if (search && search.trim()) params.set('search', search.trim());
+  if (limit) params.set('limit', limit);
+  if (offset) params.set('offset', offset);
+
+  const res = await fetch(`${API_BASE}/indices/${encodeURIComponent(indexId)}/constituents?${params.toString()}`);
+  if (!res.ok) throw new Error(`Failed to fetch constituents for index ${indexId}`);
+  return await res.json();
+}
+
 export async function getIndexConstituents(indexId, limit = 100, offset = 0) {
   const res = await fetch(`${API_BASE}/stocks/index/${indexId}?limit=${limit}&offset=${offset}`);
   if (!res.ok) throw new Error(`Failed to fetch index constituents for ${indexId}`);
@@ -113,3 +160,10 @@ export async function getInvestorActivity(investorId, limit = 50) {
   if (!res.ok) throw new Error(`Failed to fetch activity for investor ${investorId}`);
   return await res.json();
 }
+
+export async function getInvestorCategories() {
+  const res = await fetch(`${API_BASE}/investors/categories`);
+  if (!res.ok) throw new Error('Failed to fetch investor categories');
+  return await res.json();
+}
+

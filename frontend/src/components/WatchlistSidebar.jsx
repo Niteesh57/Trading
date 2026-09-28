@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import {
   Layers,
-  BarChart3,
   BarChart2,
   Search,
   ChevronRight,
@@ -15,7 +14,7 @@ import {
   Users
 } from 'lucide-react';
 import { GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
-import { getIndexConstituents, getInvestors } from '../services/api';
+import { getInvestors } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
 import InvestorAvatar from './Investors/InvestorAvatar';
 
@@ -29,7 +28,7 @@ export default function WatchlistSidebar({
   onSelectTier,
   selectedSector = 'All',
   onSelectSector,
-  navSection = 'indices', // 'indices', 'tiers', 'stocks', 'investors'
+  navSection = 'indices', // 'indices', 'tiers', 'investors'
   onSetNavSection,
   onOpenUniverseView,
   selectedInvestorId = null,
@@ -40,10 +39,6 @@ export default function WatchlistSidebar({
   activeIndicatorsCount = 0,
   universeStocks = [],
 }) {
-  const [filterText, setFilterText] = useState('');
-  const [stockList, setStockList] = useState([]);
-  const [loadingStocks, setLoadingStocks] = useState(false);
-
   // Sidebar Investor Profiles State
   const [sidebarInvestors, setSidebarInvestors] = useState([]);
   const [sidebarInvestorsTotal, setSidebarInvestorsTotal] = useState(0);
@@ -110,34 +105,6 @@ export default function WatchlistSidebar({
     return computeSectorCounts(universeStocks || []);
   }, [universeStocks]);
 
-  // Fetch stocks for the "Stocks & Watchlists" tab
-  useEffect(() => {
-    let isCancelled = false;
-    async function loadConstituents() {
-      setLoadingStocks(true);
-      try {
-        const res = await getIndexConstituents(selectedIndex || 'SP500', 100);
-        if (!isCancelled) {
-          setStockList(res.constituents || []);
-        }
-      } catch (err) {
-        console.error('Failed to load watchlist constituents:', err);
-      } finally {
-        if (!isCancelled) setLoadingStocks(false);
-      }
-    }
-    loadConstituents();
-    return () => { isCancelled = true; };
-  }, [selectedIndex]);
-
-  // Filter stocks by search
-  const filteredStocks = stockList.filter((s) => {
-    if (!filterText.trim()) return true;
-    const term = filterText.toLowerCase();
-    const sym = (s.symbol || '').toLowerCase();
-    const name = (s.company_name || s.name || '').toLowerCase();
-    return sym.includes(term) || name.includes(term);
-  });
 
   // Fetch investors for the "Profiles" sidebar tab
   useEffect(() => {
@@ -233,15 +200,6 @@ export default function WatchlistSidebar({
           <span>Cap/Sec</span>
         </button>
 
-        <button
-          className={`sidebar-seg-btn ${navSection === 'stocks' ? 'active' : ''}`}
-          onClick={() => {
-            onSetNavSection('stocks');
-          }}
-        >
-          <BarChart3 size={13} />
-          <span>Stocks</span>
-        </button>
 
         <button
           className={`sidebar-seg-btn ${navSection === 'investors' ? 'active' : ''}`}
@@ -423,62 +381,6 @@ export default function WatchlistSidebar({
           </div>
         )}
 
-        {/* ================= OPTION 3: STOCKS & WATCHLIST ================= */}
-        {navSection === 'stocks' && (
-          <div className="sidebar-stocks-container">
-            {/* Filter Search */}
-            <div className="sidebar-search-box">
-              <Search size={14} className="search-icon" />
-              <input
-                type="text"
-                placeholder={`Search ${selectedIndex} stocks...`}
-                value={filterText}
-                onChange={(e) => setFilterText(e.target.value)}
-                className="sidebar-search-input"
-              />
-            </div>
-
-            {/* Stock Rows */}
-            <div className="sidebar-stock-rows">
-              {loadingStocks ? (
-                <div className="sidebar-loading-text">Loading stocks...</div>
-              ) : filteredStocks.length === 0 ? (
-                <div className="sidebar-loading-text">No stocks found</div>
-              ) : (
-                filteredStocks.map((stock) => {
-                  const isSelected = stock.symbol === activeSymbol;
-                  const price = stock.current_price;
-                  const changePct = stock.price_change_pct;
-                  const isGain = (changePct || 0) >= 0;
-
-                  return (
-                    <div
-                      key={stock.symbol}
-                      className={`sidebar-stock-row ${isSelected ? 'active' : ''}`}
-                      onClick={() => onSelectSymbol(stock.symbol)}
-                    >
-                      <div className="stock-row-left">
-                        <span className="stock-sym">{stock.symbol}</span>
-                        <span className="stock-co-name">{stock.company_name || stock.name}</span>
-                      </div>
-
-                      <div className="stock-row-right">
-                        {price !== undefined && price !== null && (
-                          <div className="stock-price">{formatCurrency(price)}</div>
-                        )}
-                        {changePct !== undefined && changePct !== null && (
-                          <div className={`stock-pct ${isGain ? 'gain' : 'loss'}`}>
-                            {isGain ? '+' : ''}{formatPercent(changePct)}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-        )}
 
         {/* ================= OPTION 4: INDIVIDUAL PROFILES ================= */}
         {navSection === 'investors' && (
@@ -531,6 +433,11 @@ export default function WatchlistSidebar({
             <div style={{ display: 'flex', gap: '4px', overflowX: 'auto', paddingBottom: '6px', marginBottom: '6px' }}>
               {[
                 { id: 'All', label: 'All' },
+                { id: 'Trump Administration', label: 'Trump Admin' },
+                { id: 'Trump Family', label: 'Trump Family' },
+                { id: 'Federal Reserve', label: 'Fed' },
+                { id: 'Institutional Investor', label: 'Institutions' },
+                { id: 'Trump-Linked Company', label: 'Trump Cos' },
                 { id: 'Politician', label: 'Politicians' },
                 { id: 'S&P 500 Executive', label: 'Execs' },
                 { id: 'Corporate Insider', label: 'Insiders' },

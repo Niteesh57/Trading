@@ -5,6 +5,7 @@ from ..db.database import (
     get_investor_detail,
     get_investor_portfolio,
     get_investor_transactions,
+    get_investor_categories,
 )
 
 router = APIRouter(prefix="/api/investors", tags=["Investor Profiles & Portfolios"])
@@ -39,6 +40,19 @@ def list_investors_endpoint(
         "limit": limit,
         "offset": offset,
         "investors": investors,
+    }
+
+
+@router.get("/categories")
+def get_categories_endpoint():
+    """
+    Get all distinct categories and their profile counts from the database.
+    """
+    categories = get_investor_categories()
+    total_profiles = sum(c["count"] for c in categories)
+    return {
+        "total_profiles": total_profiles,
+        "categories": categories,
     }
 
 

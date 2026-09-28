@@ -250,8 +250,12 @@ def get_all_investors(
             params.extend([pat, pat, pat, pat])
 
         if investor_type:
-            conditions.append("UPPER(investor_type) = ?")
-            params.append(investor_type.upper().strip())
+            inv_type = investor_type.upper().strip()
+            if inv_type in ("INSTITUTION", "INSTITUTIONAL"):
+                conditions.append("UPPER(investor_type) IN ('INSTITUTION', 'INSTITUTIONAL')")
+            else:
+                conditions.append("UPPER(investor_type) = ?")
+                params.append(inv_type)
 
         if category:
             cat_pat = f"%{category.strip()}%"
@@ -318,4 +322,19 @@ def get_investor_transactions(investor_id: str, limit: int = 50) -> List[Dict[st
             (investor_id, limit),
         )
         return [dict(r) for r in cursor.fetchall()]
+
+
+def get_investor_categories() -> List[Dict[str, Any]]:
+    """Fetch all distinct categories and their profile counts from the database."""
+    with get_db() as conn:
+        cursor = conn.cursor()
+        sql = """
+        SELECT category, COUNT(*) as count
+        FROM investor_profiles
+        WHERE category IS NOT NULL AND category != ''
+        GROUP BY category
+        ORDER BY count DESC;
+        """
+        rows = cursor.execute(sql).fetchall()
+        return [{"category": r["category"], "count": r["count"]} for r in rows]
 

@@ -9,6 +9,7 @@ from .routers.stocks_router import router as stocks_router
 from .routers.ticker_router import router as ticker_router
 from .agent.agent_router import router as agent_router
 from .routers.investors_router import router as investors_router
+from .routers.indices_router import router as indices_router
 
 app = FastAPI(
     title="Market Intelligence & Technicals API",
@@ -28,6 +29,7 @@ app.add_middleware(
 # Include Routers
 app.include_router(stocks_router)
 app.include_router(ticker_router)
+app.include_router(indices_router)
 app.include_router(agent_router)
 app.include_router(investors_router)
 

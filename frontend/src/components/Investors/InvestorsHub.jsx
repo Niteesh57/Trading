@@ -26,12 +26,37 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatCurrency, formatLargeNumber, formatPercent } from '../../utils/formatters';
-import { getInvestors, getInvestorProfile } from '../../services/api';
+import { getInvestors, getInvestorProfile, getInvestorCategories } from '../../services/api';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
 import InvestorAvatar from './InvestorAvatar';
 
-const CATEGORIES = [
+const FRIENDLY_CATEGORY_LABELS = {
+  'All': 'All Profiles',
+  'Trump Administration': 'Trump Administration',
+  'Trump Family': 'Trump Family',
+  'Trump-Linked Company': 'Trump-Linked Cos',
+  'Federal Reserve': 'Federal Reserve',
+  'Institutional Investor': 'Institutional Investors',
+  'Trump Inner Circle': 'Trump Inner Circle',
+  'US Politician': 'US Politicians & Congress',
+  'Politician': 'US Politicians & Congress',
+  'S&P 500 Executive': 'S&P 500 Executives',
+  'Corporate Insider': 'Corporate Insiders',
+  'White House': 'White House & Gov',
+  'Tech Titan': 'Tech Titans & Founders',
+  'Superinvestor': 'Superinvestors',
+  'Wall Street Leader': 'Wall Street Leaders',
+  'Financial Analyst': 'Financial Analysts',
+  'Executive': 'Key Executives',
+};
+
+const INITIAL_CATEGORIES = [
   { id: 'All', label: 'All Profiles' },
+  { id: 'Trump Administration', label: 'Trump Administration' },
+  { id: 'Trump Family', label: 'Trump Family' },
+  { id: 'Federal Reserve', label: 'Federal Reserve' },
+  { id: 'Institutional Investor', label: 'Institutional Investors' },
+  { id: 'Trump-Linked Company', label: 'Trump-Linked Cos' },
   { id: 'Politician', label: 'US Politicians & Congress' },
   { id: 'S&P 500 Executive', label: 'S&P 500 Executives' },
   { id: 'Corporate Insider', label: 'Corporate Insiders' },
@@ -56,6 +81,30 @@ export default function InvestorsHub({
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [investorTypeFilter, setInvestorTypeFilter] = useState('ALL'); // 'ALL', 'INDIVIDUAL', 'INSTITUTIONAL'
+  const [categoriesList, setCategoriesList] = useState(INITIAL_CATEGORIES);
+
+  // Load dynamic categories with profile counts from backend DB
+  useEffect(() => {
+    async function loadCategories() {
+      try {
+        const res = await getInvestorCategories();
+        if (res?.categories && Array.isArray(res.categories)) {
+          const dynamicCats = [
+            { id: 'All', label: 'All Profiles', count: res.total_profiles },
+            ...res.categories.map((c) => ({
+              id: c.category,
+              label: FRIENDLY_CATEGORY_LABELS[c.category] || c.category,
+              count: c.count,
+            })),
+          ];
+          setCategoriesList(dynamicCats);
+        }
+      } catch (err) {
+        console.warn('Failed to fetch dynamic investor categories:', err);
+      }
+    }
+    loadCategories();
+  }, []);
   
   // Pagination State
   const [pageSize, setPageSize] = useState(24);
@@ -624,7 +673,7 @@ export default function InvestorsHub({
           <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginRight: '4px' }}>
             Category:
           </span>
-          {CATEGORIES.map((cat) => (
+          {categoriesList.map((cat) => (
             <button
               key={cat.id}
               onClick={() => handleCategoryChange(cat.id)}
@@ -632,6 +681,11 @@ export default function InvestorsHub({
               style={{ fontSize: '0.74rem', padding: '4px 10px', borderRadius: '8px' }}
             >
               {cat.label}
+              {cat.count !== undefined && (
+                <span style={{ opacity: 0.65, fontSize: '0.68rem', marginLeft: '4px' }}>
+                  ({cat.count})
+                </span>
+              )}
             </button>
           ))}
 

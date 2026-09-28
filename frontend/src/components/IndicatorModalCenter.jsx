@@ -151,31 +151,92 @@ export default function IndicatorModalCenter({
       </DialogTitle>
 
       {/* Quick Strategy Presets Strip */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.6rem 1.5rem', backgroundColor: '#f8fafc', borderBottom: '1px solid #f1f5f9', overflowX: 'auto' }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontSize: '0.72rem', fontWeight: 700, color: '#475569', whiteSpace: 'nowrap' }}>
-          <Sparkles size={13} color="#2563eb" />
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.65rem',
+          padding: '0.85rem 1.5rem',
+          backgroundColor: '#f8fafc',
+          borderBottom: '1px solid #e2e8f0',
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
+        }}
+      >
+        <span
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.4rem',
+            fontSize: '0.76rem',
+            fontWeight: 700,
+            color: '#475569',
+            whiteSpace: 'nowrap',
+            marginRight: '0.2rem',
+          }}
+        >
+          <Sparkles size={14} color="#2563eb" />
           Quick Presets:
         </span>
         <Chip
           label="Classic Trend (SMA 20/50, RSI)"
           clickable
-          size="small"
           onClick={() => onApplyPreset('classic')}
-          sx={{ fontSize: '0.72rem', fontWeight: 600, backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}
+          sx={{
+            height: 30,
+            fontSize: '0.76rem',
+            fontWeight: 600,
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '9999px',
+            px: 0.5,
+            transition: 'all 0.15s ease',
+            '&:hover': {
+              backgroundColor: '#f1f5f9',
+              borderColor: '#cbd5e1',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+            },
+          }}
         />
         <Chip
           label="Volatility (Bollinger, ATR)"
           clickable
-          size="small"
           onClick={() => onApplyPreset('volatility')}
-          sx={{ fontSize: '0.72rem', fontWeight: 600, backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}
+          sx={{
+            height: 30,
+            fontSize: '0.76rem',
+            fontWeight: 600,
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '9999px',
+            px: 0.5,
+            transition: 'all 0.15s ease',
+            '&:hover': {
+              backgroundColor: '#f1f5f9',
+              borderColor: '#cbd5e1',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+            },
+          }}
         />
         <Chip
           label="Momentum (MACD, RSI, CCI)"
           clickable
-          size="small"
           onClick={() => onApplyPreset('momentum')}
-          sx={{ fontSize: '0.72rem', fontWeight: 600, backgroundColor: '#ffffff', border: '1px solid #e2e8f0' }}
+          sx={{
+            height: 30,
+            fontSize: '0.76rem',
+            fontWeight: 600,
+            backgroundColor: '#ffffff',
+            border: '1px solid #e2e8f0',
+            borderRadius: '9999px',
+            px: 0.5,
+            transition: 'all 0.15s ease',
+            '&:hover': {
+              backgroundColor: '#f1f5f9',
+              borderColor: '#cbd5e1',
+              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+            },
+          }}
         />
       </div>
 

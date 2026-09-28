@@ -3,6 +3,8 @@ import math
 import logging
 import re
 import urllib.parse
+from datetime import datetime, timezone
+import zoneinfo
 from typing import Dict, List, Any, Optional
 import requests
 import yfinance as yf
@@ -310,8 +312,8 @@ def get_ticker_options(symbol: str, expiration: Optional[str] = None) -> Dict[st
 
     try:
         t = yf.Ticker(sym)
-        expirations = list(t.options) if t.options else []
-        if not expirations:
+        all_expirations = list(t.options) if t.options else []
+        if not all_expirations:
             return {
                 "symbol": sym,
                 "has_options": False,
@@ -328,7 +330,29 @@ def get_ticker_options(symbol: str, expiration: Optional[str] = None) -> Dict[st
                 }
             }
 
-        selected_exp = expiration if expiration in expirations else expirations[0]
+        # Filter out past/expired dates based on US Eastern Time
+        try:
+            ny_tz = zoneinfo.ZoneInfo("America/New_York")
+        except Exception:
+            ny_tz = timezone.utc
+        now_ny = datetime.now(ny_tz)
+        today_ny_str = now_ny.strftime("%Y-%m-%d")
+
+        # An option expiring today is expired once regular market trading concludes (past 16:15 ET)
+        is_past_close = (now_ny.hour > 16) or (now_ny.hour == 16 and now_ny.minute >= 15)
+
+        expirations = []
+        for e in all_expirations:
+            if e > today_ny_str:
+                expirations.append(e)
+            elif e == today_ny_str and not is_past_close:
+                expirations.append(e)
+
+        if not expirations and all_expirations:
+            # If all were filtered out, keep the most forward-looking expiration
+            expirations = [all_expirations[-1]]
+
+        selected_exp = expiration if (expiration and expiration in expirations) else expirations[0]
         chain = t.option_chain(selected_exp)
 
         # Process Calls
@@ -351,8 +375,25 @@ def get_ticker_options(symbol: str, expiration: Optional[str] = None) -> Dict[st
         
         pc_ratio = round(total_put_vol / total_call_vol, 3) if total_call_vol > 0 else None
 
+        # Extract underlying real spot price for the option symbol
+        underlying_px = None
+        try:
+            fi = t.fast_info
+            underlying_px = clean_val(getattr(fi, "last_price", None)) or clean_val(getattr(fi, "previous_close", None))
+        except Exception:
+            underlying_px = None
+
+        if underlying_px is None:
+            try:
+                hist = t.history(period="1d")
+                if not hist.empty:
+                    underlying_px = round(float(hist["Close"].iloc[-1]), 2)
+            except Exception:
+                underlying_px = None
+
         result = {
             "symbol": sym,
+            "underlying_price": underlying_px,
             "has_options": True,
             "expirations": expirations,
             "selected_expiration": selected_exp,

@@ -6,6 +6,8 @@ import TradingChart from './components/TradingChart';
 import UniverseGrid from './components/UniverseGrid';
 import IndicatorModalCenter from './components/IndicatorModalCenter';
 import InvestorsHub from './components/Investors/InvestorsHub';
+import TopIndicesBar from './components/Indices/TopIndicesBar';
+import IndexStudio from './components/Indices/IndexStudio';
 import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 
 import OverviewTab from './components/Tabs/OverviewTab';
@@ -24,7 +26,9 @@ import {
   getTickerNews,
   getTickerHolders,
   getIndexConstituents,
-  getStocksByTier
+  getStocksByTier,
+  getIndicesSummary,
+  getMarketStatus
 } from './services/api';
 
 import {
@@ -73,18 +77,21 @@ function getInitialState() {
     }
   })();
 
-  // Determine initial view: if investor in URL or storedView is investors -> 'investors'; if ticker -> 'ticker'; else 'universe'
-  let defaultView = 'universe';
+  // Determine initial view: 'indices', 'universe', 'ticker', or 'investors'
+  let defaultView = 'indices';
   if (hasUrlInvestor || storedView === 'investors') {
     defaultView = 'investors';
   } else if (hasUrlSymbol || storedView === 'ticker') {
     defaultView = 'ticker';
+  } else if (storedView) {
+    defaultView = storedView;
   }
 
   return {
     symbol: (read('symbol', 'quantpulse_active_symbol', 'NVDA') || 'NVDA').toUpperCase(),
     view: read('view', 'quantpulse_current_view', defaultView),
     tab: read('tab', 'quantpulse_active_tab', 'overview'),
+    indexTab: read('indexTab', 'quantpulse_index_tab', 'overview'),
     index: read('index', 'quantpulse_selected_index', 'SP500'),
     tier: read('tier', 'quantpulse_selected_tier', 'MEGA'),
     sector: read('sector', 'quantpulse_selected_sector', 'All'),
@@ -125,6 +132,65 @@ export default function App() {
   // Active Tab in Stock Studio
   const [activeTab, setActiveTab] = useState(initial.tab);
 
+  // Active Tab in Index Studio ('overview', 'options', 'constituents')
+  const [indexStudioTab, setIndexStudioTab] = useState(initial.indexTab);
+
+  // Top Indices Data & 1-Minute Live Polling Engine
+  const [indicesSummary, setIndicesSummary] = useState([]);
+  const [marketStatus, setMarketStatus] = useState(null);
+  const [isRefreshingIndices, setIsRefreshingIndices] = useState(false);
+  const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
+  const [secondsUntilRefresh, setSecondsUntilRefresh] = useState(60);
+  const [indicesRefreshTrigger, setIndicesRefreshTrigger] = useState(0);
+
+  // Load summary and market status
+  const loadIndicesData = useCallback(async () => {
+    try {
+      const [summaryRes, statusRes] = await Promise.all([
+        getIndicesSummary(),
+        getMarketStatus(),
+      ]);
+      setIndicesSummary(summaryRes.indices || []);
+      setMarketStatus(statusRes);
+    } catch (err) {
+      console.error('Failed to load indices summary:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadIndicesData();
+  }, [loadIndicesData]);
+
+  const handleManualRefreshIndices = useCallback(async () => {
+    setIsRefreshingIndices(true);
+    try {
+      await loadIndicesData();
+      setIndicesRefreshTrigger((prev) => prev + 1);
+      setSecondsUntilRefresh(60);
+    } finally {
+      setIsRefreshingIndices(false);
+    }
+  }, [loadIndicesData]);
+
+  // 1-minute auto-refresh countdown
+  useEffect(() => {
+    if (!autoRefreshEnabled) return;
+    const timer = setInterval(() => {
+      setSecondsUntilRefresh((prev) => {
+        if (prev <= 1) {
+          handleManualRefreshIndices();
+          return 60;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [autoRefreshEnabled, handleManualRefreshIndices]);
+
+  const activeIndexMeta = useMemo(() => {
+    return indicesSummary.find((i) => i.index_id === selectedIndex) || null;
+  }, [indicesSummary, selectedIndex]);
+
   // Synchronize state changes to URL query string and localStorage so refresh restores everything
   useEffect(() => {
     try {
@@ -132,6 +198,7 @@ export default function App() {
       localStorage.setItem('quantpulse_active_symbol', activeSymbol);
       localStorage.setItem('quantpulse_current_view', currentView);
       localStorage.setItem('quantpulse_active_tab', activeTab);
+      localStorage.setItem('quantpulse_index_tab', indexStudioTab);
       localStorage.setItem('quantpulse_selected_index', selectedIndex);
       localStorage.setItem('quantpulse_selected_tier', selectedTier);
       localStorage.setItem('quantpulse_selected_sector', selectedSector);
@@ -149,6 +216,7 @@ export default function App() {
       if (activeSymbol) params.set('symbol', activeSymbol);
       if (currentView) params.set('view', currentView);
       if (currentView === 'ticker' && activeTab) params.set('tab', activeTab);
+      if (currentView === 'indices' && indexStudioTab) params.set('indexTab', indexStudioTab);
       if (currentView === 'investors' && selectedInvestorId) params.set('investor', selectedInvestorId);
       if (selectedIndex && selectedIndex !== 'SP500') params.set('index', selectedIndex);
       if (selectedTier && selectedTier !== 'MEGA') params.set('tier', selectedTier);
@@ -165,7 +233,7 @@ export default function App() {
     } catch (err) {
       console.warn('Failed to sync state to URL/localStorage:', err);
     }
-  }, [activeSymbol, currentView, activeTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, currentInterval, selectedInvestorId]);
+  }, [activeSymbol, currentView, activeTab, indexStudioTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, currentInterval, selectedInvestorId]);
 
   // Handle browser Back / Forward history navigation
   useEffect(() => {
@@ -175,6 +243,7 @@ export default function App() {
         const sym = params.get('symbol') || params.get('ticker');
         const view = params.get('view');
         const tab = params.get('tab');
+        const iTab = params.get('indexTab');
         const idx = params.get('index');
         const tier = params.get('tier');
         const sec = params.get('sector');
@@ -185,6 +254,7 @@ export default function App() {
         if (sym && sym.toUpperCase() !== activeSymbol) setActiveSymbol(sym.toUpperCase());
         if (view && view !== currentView) setCurrentView(view);
         if (tab && tab !== activeTab) setActiveTab(tab);
+        if (iTab && iTab !== indexStudioTab) setIndexStudioTab(iTab);
         if (idx && idx !== selectedIndex) setSelectedIndex(idx);
         if (tier && tier !== selectedTier) setSelectedTier(tier);
         if (sec && sec !== selectedSector) setSelectedSector(sec);
@@ -198,7 +268,7 @@ export default function App() {
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [activeSymbol, currentView, activeTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, selectedInvestorId]);
+  }, [activeSymbol, currentView, activeTab, indexStudioTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, selectedInvestorId]);
 
   // Universe Grid Stocks State
   const [universeStocks, setUniverseStocks] = useState([]);
@@ -471,7 +541,7 @@ export default function App() {
         onSelectIndex={(idx) => {
           setSelectedIndex(idx);
           setNavSection('indices');
-          setCurrentView('universe');
+          setCurrentView('indices');
         }}
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
@@ -499,7 +569,7 @@ export default function App() {
             setSelectedIndex(idx);
             setNavSection('indices');
             setSelectedSector('All');
-            setCurrentView('universe');
+            setCurrentView('indices');
           }}
           selectedTier={selectedTier}
           onSelectTier={(t) => {
@@ -533,6 +603,41 @@ export default function App() {
 
         {/* Content Workspace */}
         <main className="content-workspace">
+          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling */}
+          <TopIndicesBar
+            indices={indicesSummary}
+            marketStatus={marketStatus}
+            selectedIndex={selectedIndex}
+            onSelectIndex={(idxId) => {
+              setSelectedIndex(idxId);
+              setNavSection('indices');
+              setCurrentView('indices');
+            }}
+            onRefresh={handleManualRefreshIndices}
+            isRefreshing={isRefreshingIndices}
+            autoRefreshEnabled={autoRefreshEnabled}
+            onToggleAutoRefresh={() => setAutoRefreshEnabled(!autoRefreshEnabled)}
+            secondsUntilRefresh={secondsUntilRefresh}
+          />
+
+          {currentView === 'indices' && (
+            /* ================= VIEW 0: BENCHMARK INDICES COMMAND CENTER ================= */
+            <IndexStudio
+              indexId={selectedIndex}
+              indexMeta={activeIndexMeta}
+              activeTab={indexStudioTab}
+              onChangeTab={setIndexStudioTab}
+              onSelectStock={handleSelectStock}
+              onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
+              activeIndicators={activeIndicators}
+              onToggleIndicator={handleToggleIndicator}
+              marketStatus={marketStatus}
+              refreshTrigger={indicesRefreshTrigger}
+              secondsUntilRefresh={secondsUntilRefresh}
+              onManualRefresh={handleManualRefreshIndices}
+            />
+          )}
+
           {currentView === 'universe' && (
             /* ================= VIEW 1: UNIVERSE DISCOVERY BENTO GRID ================= */
             <UniverseGrid

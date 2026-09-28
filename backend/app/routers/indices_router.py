@@ -1,0 +1,112 @@
+from fastapi import APIRouter, Query, HTTPException
+from typing import Optional
+from ..services.indices_service import (
+    get_all_indices_summary,
+    get_market_status,
+    get_index_history,
+    get_index_options,
+    get_index_performance_analysis,
+    get_index_constituents_list,
+    INDEX_CONFIG
+)
+
+router = APIRouter(prefix="/api/indices", tags=["Benchmark Indices Intelligence"])
+
+
+@router.get("/summary")
+def get_indices_summary_endpoint():
+    """
+    Get live quote summary, 5-day sparklines, constituent counts, and market open/closed status
+    for all major benchmark indices (S&P 500, Nasdaq-100, Dow 30, MidCap 400, SmallCap 600, VIX).
+    Cached for 45 seconds to support high-frequency 1-minute auto-refresh.
+    """
+    summary = get_all_indices_summary()
+    return summary
+
+
+@router.get("/status")
+def get_market_status_endpoint():
+    """Get current US market status (REGULAR, PRE, POST, CLOSED) in US Eastern Time."""
+    status = get_market_status()
+    return status
+
+
+@router.get("/{index_id}/history")
+def get_index_history_endpoint(
+    index_id: str,
+    period: str = Query("6mo", description="Range: 1d, 5d, 1mo, 3mo, 6mo, 1y, 2y, 5y, max"),
+    interval: str = Query("1d", description="Bar interval: 1m, 5m, 15m, 1h, 1d, 1wk")
+):
+    """
+    Get historical OHLCV candlestick data and full technical indicators (RSI, MACD, Bollinger Bands, Moving Averages)
+    for a benchmark index (e.g. SP500, NASDAQ100, DJIA, SP400, SP600).
+    """
+    idx = index_id.upper()
+    data = get_index_history(idx, period=period, interval=interval)
+    if "error" in data:
+        raise HTTPException(status_code=404, detail=data["error"])
+    return data
+
+
+@router.get("/{index_id}/options")
+def get_index_options_endpoint(
+    index_id: str,
+    expiration: Optional[str] = Query(None, description="Expiration date (YYYY-MM-DD)"),
+    underlying: str = Query("index", description="'index' for cash-settled (^SPX, ^NDX, DIA) or 'etf' for proxy (SPY, QQQ, DIA)")
+):
+    """
+    Get option chain for a benchmark index.
+    Defaults to primary liquid index options (^SPX, ^NDX, DIA, IJH, IJR) with ETF proxy toggle.
+    """
+    idx = index_id.upper()
+    data = get_index_options(idx, expiration=expiration, underlying_type=underlying)
+    if "error" in data and not data.get("expirations"):
+        raise HTTPException(status_code=404, detail=data["error"])
+    return data
+
+
+@router.get("/{index_id}/analysis")
+def get_index_analysis_endpoint(index_id: str):
+    """
+    Comprehensive performance analysis:
+    - Market Breadth: Advancers, Decliners, Unchanged, A/D Ratio
+    - Top 10 Drag: Losers dragging index down with exact % loss and weighted contribution
+    - Top 10 Boost: Gainers lifting index up with exact % gain and weighted contribution
+    - Top 10 % Losers and % Gainers
+    - Sector Heatmap: Average return and advance/decline distribution per sector
+    - Automated Algorithmic Market Insights
+    """
+    idx = index_id.upper()
+    data = get_index_performance_analysis(idx)
+    if "error" in data and not data.get("is_volatility_index") and not data.get("total_constituents"):
+        raise HTTPException(status_code=404, detail=data["error"])
+    return data
+
+
+@router.get("/{index_id}/constituents")
+def get_index_constituents_endpoint(
+    index_id: str,
+    status: str = Query("all", description="Filter by status: 'all', 'losers', 'gainers'"),
+    sector: str = Query("All", description="Filter by sector or 'All'"),
+    sort_by: str = Query("drag", description="Sort: 'drag', 'boost', 'losers_pct', 'gainers_pct', 'weight', 'market_cap', 'symbol'"),
+    search: str = Query("", description="Keyword search in symbol or company name"),
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0)
+):
+    """
+    Get paginated, filterable constituent list showing exact % loss/gain today,
+    portfolio weight %, and weighted index contribution.
+    """
+    idx = index_id.upper()
+    data = get_index_constituents_list(
+        index_id=idx,
+        status_filter=status,
+        sector_filter=sector,
+        sort_by=sort_by,
+        search=search,
+        limit=limit,
+        offset=offset
+    )
+    if "error" in data:
+        raise HTTPException(status_code=404, detail=data["error"])
+    return data

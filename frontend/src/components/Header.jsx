@@ -8,11 +8,11 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   LayoutGrid,
-  LineChart,
   ArrowLeft,
   ChevronRight,
   Sparkles,
-  Users
+  Users,
+  Activity
 } from 'lucide-react';
 import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
@@ -112,7 +112,6 @@ export default function Header({
           <div>
             <div className="brand-title">
               QuantPulse
-              <span className="brand-badge">Market Intelligence</span>
             </div>
           </div>
         </div>
@@ -122,11 +121,11 @@ export default function Header({
           <div className="header-breadcrumbs">
             <button
               className="breadcrumb-back-btn"
-              onClick={() => onChangeView && onChangeView('universe')}
-              title={`Return to ${indexTitle} Universe Grid`}
+              onClick={() => onChangeView && onChangeView('indices')}
+              title={`Return to Indices Intelligence`}
             >
               <ArrowLeft size={14} />
-              <span>{indexTitle} Grid</span>
+              <span>Indices Hub</span>
             </button>
             <ChevronRight size={14} className="breadcrumb-divider" />
             <div className="breadcrumb-current-stock">
@@ -226,7 +225,7 @@ export default function Header({
 
       {/* Right Controls: View Switcher & Benchmark Shortcuts */}
       <div className="header-right-group">
-        {/* Dual View Mode Segmented Switcher using MUI ToggleButtonGroup */}
+        {/* Quad View Mode Segmented Switcher using MUI ToggleButtonGroup */}
         <ToggleButtonGroup
           value={currentView}
           exclusive
@@ -259,13 +258,13 @@ export default function Header({
             },
           }}
         >
+          <ToggleButton value="indices" title="Benchmark Indices & Option Chains">
+            <Activity size={15} />
+            <span>Indices</span>
+          </ToggleButton>
           <ToggleButton value="universe" title="Universe Bento Grid View">
             <LayoutGrid size={15} />
-            <span>Universe Grid</span>
-          </ToggleButton>
-          <ToggleButton value="ticker" title="Stock Analytics Studio">
-            <LineChart size={15} />
-            <span>Stock Studio</span>
+            <span>Universe</span>
           </ToggleButton>
           <ToggleButton value="investors" title="Individual Profiles & Portfolios">
             <Users size={15} />
@@ -285,7 +284,7 @@ export default function Header({
                 size="small"
                 onClick={() => {
                   onSelectIndex(idx.id);
-                  if (onChangeView) onChangeView('universe');
+                  if (onChangeView) onChangeView('indices');
                 }}
                 color={isSelected ? "primary" : "default"}
                 variant={isSelected ? "filled" : "outlined"}
