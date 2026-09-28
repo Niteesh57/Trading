@@ -17,6 +17,7 @@ import { GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
 import { getInvestors } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
 import InvestorAvatar from './Investors/InvestorAvatar';
+import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
 
 export default function WatchlistSidebar({
   isOpen = true,
@@ -176,42 +177,25 @@ export default function WatchlistSidebar({
 
   return (
     <aside className={`modern-sidebar ${isOpen ? '' : 'collapsed'}`}>
-      {/* 4-Option Segmented Navigation Bar - Crisp Untitled UI design with zero overlap */}
-      <div className="sidebar-nav-segmented">
-        <button
-          className={`sidebar-seg-btn ${navSection === 'indices' ? 'active' : ''}`}
-          onClick={() => {
-            onSetNavSection('indices');
-            if (onOpenUniverseView) onOpenUniverseView();
+      {/* Glacial Glass Segmented Navigation — GlacialSwitch (Image 1 tactile style) */}
+      <div className="sidebar-nav-segmented" style={{ display: 'flex', justifyContent: 'center', padding: '6px 8px' }}>
+        <GlacialSwitch
+          options={[
+            { value: 'indices',   label: 'Indices',  icon: Layers },
+            { value: 'tiers',     label: 'Cap/Sec',  icon: PieChart },
+            { value: 'investors', label: 'Profiles', icon: UserCheck },
+          ]}
+          value={navSection}
+          onChange={(section) => {
+            onSetNavSection(section);
+            if (section === 'investors' && onOpenInvestorsView) onOpenInvestorsView();
+            else if ((section === 'indices' || section === 'tiers') && onOpenUniverseView) onOpenUniverseView();
           }}
-        >
-          <Layers size={13} />
-          <span>Indices</span>
-        </button>
-
-        <button
-          className={`sidebar-seg-btn ${navSection === 'tiers' ? 'active' : ''}`}
-          onClick={() => {
-            onSetNavSection('tiers');
-            if (onOpenUniverseView) onOpenUniverseView();
-          }}
-        >
-          <PieChart size={13} />
-          <span>Cap/Sec</span>
-        </button>
-
-
-        <button
-          className={`sidebar-seg-btn ${navSection === 'investors' ? 'active' : ''}`}
-          onClick={() => {
-            onSetNavSection('investors');
-            if (onOpenInvestorsView) onOpenInvestorsView();
-          }}
-          title="Individual & Institutional Profiles"
-        >
-          <UserCheck size={13} />
-          <span>Profiles</span>
-        </button>
+          mode="segment"
+          size="xs"
+          accentColor="blue"
+          style={{ width: '100%', justifyContent: 'space-between' }}
+        />
       </div>
 
       {/* Pane Content based on 3 user options */}

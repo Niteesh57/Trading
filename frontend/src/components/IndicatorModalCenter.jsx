@@ -20,6 +20,7 @@ import {
 } from '@mui/material';
 import { INDICATORS_REGISTRY, INDICATOR_CATEGORIES } from '../data/indicatorsRegistry';
 import { calculateIndicator } from '../utils/indicatorsEngine';
+import { GlossyGlassButton } from './ui_layouts/GlossyGlassButton';
 
 export default function IndicatorModalCenter({
   isOpen = false,
@@ -66,23 +67,27 @@ export default function IndicatorModalCenter({
       slotProps={{
         backdrop: {
           sx: {
-            backdropFilter: 'blur(8px)',
-            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            backdropFilter: 'blur(16px) saturate(180%)',
+            backgroundColor: 'rgba(15, 23, 42, 0.30)',
           },
         },
       }}
       PaperProps={{
         sx: {
-          borderRadius: '16px',
-          boxShadow: '0 25px 50px -12px rgba(15, 23, 42, 0.25)',
-          maxHeight: '85vh',
+          borderRadius: '24px',
+          background: 'rgba(255, 255, 255, 0.97)',
+          backdropFilter: 'blur(32px) saturate(200%)',
+          WebkitBackdropFilter: 'blur(32px) saturate(200%)',
+          border: '1px solid rgba(226, 232, 240, 0.60)',
+          boxShadow: '0 40px 80px -20px rgba(15, 23, 42, 0.15), 0 16px 32px -8px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255,255,255,1)',
+          maxHeight: '88vh',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
         },
       }}
     >
-      {/* MUI Dialog Header */}
+      {/* Dialog Header — specular bevel at top (Image 3 style) */}
       <DialogTitle
         sx={{
           m: 0,
@@ -90,17 +95,20 @@ export default function IndicatorModalCenter({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          borderBottom: '1px solid #e2e8f0',
+          borderBottom: '1px solid rgba(226,232,240,0.55)',
+          background: 'linear-gradient(180deg, rgba(255,255,255,0.60) 0%, rgba(255,255,255,0) 100%)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
           <div
             style={{
-              width: 40,
-              height: 40,
-              borderRadius: '8px',
-              backgroundColor: '#eff6ff',
-              border: '1px solid #bfdbfe',
+              width: 42,
+              height: 42,
+              borderRadius: '13px',
+              background: 'rgba(219,234,254,0.80)',
+              backdropFilter: 'blur(12px)',
+              border: '1px solid rgba(147,197,253,0.55)',
+              boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.90)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -111,7 +119,7 @@ export default function IndicatorModalCenter({
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
               <span style={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
-                Indicators & Overlays
+                Indicators &amp; Overlays
               </span>
               <Chip
                 label={`${activeCount} Active`}
@@ -123,7 +131,13 @@ export default function IndicatorModalCenter({
                 label={symbol}
                 size="small"
                 variant="outlined"
-                sx={{ height: 22, fontSize: '0.68rem', fontWeight: 700 }}
+                sx={{
+                  height: 22,
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  borderColor: 'rgba(226,232,240,0.75)',
+                  background: 'rgba(241,245,249,0.70)',
+                }}
               />
             </div>
             <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px', fontWeight: 400 }}>
@@ -134,15 +148,14 @@ export default function IndicatorModalCenter({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           {activeCount > 0 && (
-            <Button
-              size="small"
-              variant="outlined"
+            <GlossyGlassButton
+              size="sm"
+              variant="neutral"
+              icon={RotateCcw}
               onClick={onResetIndicators}
-              startIcon={<RotateCcw size={13} />}
-              sx={{ textTransform: 'none', fontSize: '0.75rem', fontWeight: 600, color: '#64748b', borderColor: '#cbd5e1' }}
             >
               Reset All
-            </Button>
+            </GlossyGlassButton>
           )}
           <IconButton onClick={onClose} size="small" sx={{ color: '#94a3b8' }}>
             <X size={20} />
@@ -150,15 +163,17 @@ export default function IndicatorModalCenter({
         </div>
       </DialogTitle>
 
-      {/* Quick Strategy Presets Strip */}
+      {/* Quick Strategy Presets Strip — frosted glass tray */}
       <div
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: '0.65rem',
           padding: '0.85rem 1.5rem',
-          backgroundColor: '#f8fafc',
-          borderBottom: '1px solid #e2e8f0',
+          background: 'rgba(248,250,252,0.75)',
+          backdropFilter: 'blur(12px)',
+          WebkitBackdropFilter: 'blur(12px)',
+          borderBottom: '1px solid rgba(226,232,240,0.55)',
           overflowX: 'auto',
           scrollbarWidth: 'none',
         }}
@@ -186,15 +201,17 @@ export default function IndicatorModalCenter({
             height: 30,
             fontSize: '0.76rem',
             fontWeight: 600,
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0',
-            borderRadius: '9999px',
+            backgroundColor: 'var(--g-surface-card)',
+            backdropFilter: 'var(--g-blur-1)',
+            WebkitBackdropFilter: 'var(--g-blur-1)',
+            border: 'var(--g-rim)',
+            borderRadius: 'var(--g-r-pill)',
             px: 0.5,
             transition: 'all 0.15s ease',
             '&:hover': {
-              backgroundColor: '#f1f5f9',
-              borderColor: '#cbd5e1',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+              backgroundColor: 'var(--g-surface-float)',
+              borderColor: 'rgba(147, 197, 253, 0.55)',
+              boxShadow: 'var(--g-shadow-card)',
             },
           }}
         />
@@ -206,15 +223,17 @@ export default function IndicatorModalCenter({
             height: 30,
             fontSize: '0.76rem',
             fontWeight: 600,
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0',
-            borderRadius: '9999px',
+            backgroundColor: 'var(--g-surface-card)',
+            backdropFilter: 'var(--g-blur-1)',
+            WebkitBackdropFilter: 'var(--g-blur-1)',
+            border: 'var(--g-rim)',
+            borderRadius: 'var(--g-r-pill)',
             px: 0.5,
             transition: 'all 0.15s ease',
             '&:hover': {
-              backgroundColor: '#f1f5f9',
-              borderColor: '#cbd5e1',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+              backgroundColor: 'var(--g-surface-float)',
+              borderColor: 'rgba(147, 197, 253, 0.55)',
+              boxShadow: 'var(--g-shadow-card)',
             },
           }}
         />
@@ -226,23 +245,25 @@ export default function IndicatorModalCenter({
             height: 30,
             fontSize: '0.76rem',
             fontWeight: 600,
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0',
-            borderRadius: '9999px',
+            backgroundColor: 'var(--g-surface-card)',
+            backdropFilter: 'var(--g-blur-1)',
+            WebkitBackdropFilter: 'var(--g-blur-1)',
+            border: 'var(--g-rim)',
+            borderRadius: 'var(--g-r-pill)',
             px: 0.5,
             transition: 'all 0.15s ease',
             '&:hover': {
-              backgroundColor: '#f1f5f9',
-              borderColor: '#cbd5e1',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+              backgroundColor: 'var(--g-surface-float)',
+              borderColor: 'rgba(147, 197, 253, 0.55)',
+              boxShadow: 'var(--g-shadow-card)',
             },
           }}
         />
       </div>
 
-      {/* Search & Category Filter Toolbar */}
-      <div style={{ padding: '0.85rem 1.5rem', borderBottom: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '8px', padding: '0.45rem 0.85rem' }}>
+      {/* Search & Category Filter Toolbar — frosted glass panel */}
+      <div style={{ padding: '0.85rem 1.5rem', borderBottom: '1px solid rgba(226,232,240,0.55)', display: 'flex', flexDirection: 'column', gap: '0.6rem', background: 'rgba(255,255,255,0.60)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(241,245,249,0.75)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', border: '1px solid rgba(226,232,240,0.70)', borderRadius: '12px', padding: '0.5rem 0.85rem', boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.85)' }}>
           <Search size={15} color="#94a3b8" />
           <input
             type="text"
@@ -304,15 +325,25 @@ export default function IndicatorModalCenter({
                   key={ind.id}
                   onClick={() => onToggleIndicator(ind.id)}
                   style={{
-                    border: isActive ? '1px solid #2563eb' : '1px solid #e2e8f0',
-                    backgroundColor: isActive ? '#eff6ff' : '#ffffff',
-                    borderRadius: '10px',
+                    position: 'relative',
+                    border: isActive
+                      ? '1px solid rgba(59,130,246,0.50)'
+                      : '1px solid rgba(226,232,240,0.70)',
+                    background: isActive
+                      ? 'rgba(239,246,255,0.88)'
+                      : 'rgba(255,255,255,0.82)',
+                    backdropFilter: 'blur(14px)',
+                    WebkitBackdropFilter: 'blur(14px)',
+                    borderRadius: '14px',
                     padding: '0.85rem',
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease',
+                    transition: 'all 0.22s cubic-bezier(0.16,1,0.3,1)',
                     display: 'flex',
                     flexDirection: 'column',
                     justifyContent: 'space-between',
+                    boxShadow: isActive
+                      ? '0 4px 16px -2px rgba(37,99,235,0.12), inset 0 1px 0 rgba(255,255,255,0.95)'
+                      : '0 2px 8px -1px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.85)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between' }}>
@@ -389,8 +420,8 @@ export default function IndicatorModalCenter({
         )}
       </DialogContent>
 
-      {/* MUI Dialog Actions Footer */}
-      <DialogActions sx={{ p: '1rem 1.5rem', borderTop: '1px solid #e2e8f0', backgroundColor: '#f8fafc', display: 'flex', justifyContent: 'space-between' }}>
+      {/* Modal Footer — glass tray with GlossyGlassButton */}
+      <DialogActions sx={{ p: '1rem 1.5rem', borderTop: '1px solid rgba(226,232,240,0.55)', background: 'rgba(248,250,252,0.80)', backdropFilter: 'blur(12px)', WebkitBackdropFilter: 'blur(12px)', display: 'flex', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: '#475569' }}>
           <CheckCircle2 size={16} color="#2563eb" />
           <span>
@@ -398,13 +429,13 @@ export default function IndicatorModalCenter({
           </span>
         </div>
 
-        <Button
-          variant="contained"
+        <GlossyGlassButton
+          variant="blue"
+          size="md"
           onClick={onClose}
-          sx={{ textTransform: 'none', fontWeight: 700, backgroundColor: '#2563eb', '&:hover': { backgroundColor: '#1d4ed8' } }}
         >
-          Apply & Close
-        </Button>
+          Apply &amp; Close
+        </GlossyGlassButton>
       </DialogActions>
     </Dialog>
   );

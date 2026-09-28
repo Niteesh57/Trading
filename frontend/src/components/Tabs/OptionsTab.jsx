@@ -218,9 +218,6 @@ export default function OptionsTab({
     <div className="tab-content-panel">
       {/* 1. Options Summary & Master Controls Strip with Liquid Glass & iOS Icons */}
       <div className="glass-panel-elevated" style={{ padding: '1.25rem 1.4rem', marginBottom: '1.25rem', overflow: 'visible', position: 'relative', zIndex: 60 }}>
-        {/* Specular Highlight */}
-        <div className="liquid-glass-specular" style={{ pointerEvents: 'none' }} />
-
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1.25rem', position: 'relative', zIndex: 70 }}>
           {/* Expiration Selector with Apple iOS Glass Icon & GlassDropdown */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem', position: 'relative', zIndex: 100 }}>

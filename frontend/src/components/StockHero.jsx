@@ -31,21 +31,22 @@ export default function StockHero({ overview, loading }) {
 
   const symbol = overview.symbol || '';
 
+  // Safe fallback resolution for financial multiples
+  const ttmPe = overview.trailingPE ?? overview.peRatio;
+  const avgVol = overview.averageVolume ?? overview.avgVolume;
+
   return (
     <div className="modern-stock-hero glass-panel-elevated">
-      {/* Specular Highlight for Liquid Glass finish */}
-      <div className="liquid-glass-specular" />
-
-      {/* Top Banner: Logo, Symbol, Badges, and Price */}
+      {/* Top Banner: Balanced 3-Column Layout (Identity | Range Module | Price) */}
       <div className="hero-top-row">
-        {/* Left: Company Identity using Untitled UI AvatarLogo and MUI Chips */}
+        {/* 1. Left Column: Company Identity */}
         <div className="hero-identity-group">
           <AvatarLogo
             src={overview.logo_url}
             alt={overview.name}
             symbol={symbol}
-            size={56}
-            borderRadius={14}
+            size={60}
+            borderRadius={16}
           />
 
           <div className="hero-name-meta">
@@ -55,7 +56,14 @@ export default function StockHero({ overview, loading }) {
                 label={overview.exchange || 'US'}
                 size="small"
                 variant="outlined"
-                sx={{ height: 22, fontSize: '0.68rem', fontWeight: 700 }}
+                sx={{
+                  height: 22,
+                  fontSize: '0.68rem',
+                  fontWeight: 700,
+                  borderColor: 'rgba(226,232,240,0.80)',
+                  background: 'rgba(255,255,255,0.70)',
+                  backdropFilter: 'blur(8px)',
+                }}
               />
               {overview.marketCapTier && (
                 <Chip
@@ -63,7 +71,14 @@ export default function StockHero({ overview, loading }) {
                   size="small"
                   color="primary"
                   variant="outlined"
-                  sx={{ height: 22, fontSize: '0.68rem', fontWeight: 700 }}
+                  sx={{
+                    height: 22,
+                    fontSize: '0.68rem',
+                    fontWeight: 700,
+                    borderColor: 'rgba(59,130,246,0.35)',
+                    background: 'rgba(239,246,255,0.80)',
+                    backdropFilter: 'blur(8px)',
+                  }}
                 />
               )}
             </div>
@@ -75,28 +90,96 @@ export default function StockHero({ overview, loading }) {
                 <Chip
                   label={overview.sector}
                   size="small"
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, backgroundColor: 'rgba(241, 245, 249, 0.8)', color: '#475569' }}
+                  sx={{
+                    height: 22,
+                    fontSize: '0.7rem',
+                    fontWeight: 600,
+                    background: 'rgba(241, 245, 249, 0.85)',
+                    color: '#475569',
+                    border: '1px solid rgba(226,232,240,0.65)',
+                    backdropFilter: 'blur(8px)',
+                  }}
                 />
               )}
               {overview.industry && overview.industry !== 'N/A' && (
                 <Chip
                   label={overview.industry}
                   size="small"
-                  sx={{ height: 20, fontSize: '0.68rem', fontWeight: 600, backgroundColor: 'rgba(248, 250, 252, 0.8)', color: '#64748b' }}
+                  sx={{
+                    height: 22,
+                    fontSize: '0.7rem',
+                    fontWeight: 600,
+                    background: 'rgba(248,250,252,0.85)',
+                    backdropFilter: 'blur(8px)',
+                    color: '#64748b',
+                    border: '1px solid rgba(226,232,240,0.65)',
+                  }}
                 />
               )}
             </div>
           </div>
         </div>
 
-        {/* Right: Live Price & 52-Week Slider with Untitled UI TrendBadge */}
-        <div className="hero-pricing-group">
+        {/* 2. Center Column: Market Range & Intraday Position Module (fills center void) */}
+        {low52 && high52 && (
+          <div className="hero-center-range-module">
+            <div className="hero-range-glass-card">
+              {/* Range Card Header */}
+              <div className="range-card-header">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span className="range-indicator-beacon" />
+                  <span className="range-label-title">52-Week Market Position</span>
+                </div>
+                <span className="range-pct-badge">{rangePercent.toFixed(0)}% of 52W</span>
+              </div>
+
+              {/* Range Slider Track with Frosted Glass Disc */}
+              <div className="range-track-container">
+                <div className="range-track-bg" />
+                <div
+                  className="range-track-fill"
+                  style={{ width: `${rangePercent}%` }}
+                />
+                <div
+                  className="range-track-disc"
+                  style={{ left: `${rangePercent}%` }}
+                  title={`Current: ${formatCurrency(currPrice)}`}
+                />
+              </div>
+
+              {/* Endpoints & Context Row */}
+              <div className="range-endpoints-row">
+                <div className="range-endpoint-item low">
+                  <span className="range-endpoint-lbl">52W LOW</span>
+                  <span className="range-endpoint-val">{formatCurrency(low52)}</span>
+                </div>
+
+                {overview.dayLow && overview.dayHigh && (
+                  <div className="range-endpoint-item day-range-badge" title="Intraday session range">
+                    <span className="range-endpoint-lbl">DAY RANGE</span>
+                    <span className="range-endpoint-val-day">
+                      {formatCurrency(overview.dayLow)} – {formatCurrency(overview.dayHigh)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="range-endpoint-item high">
+                  <span className="range-endpoint-lbl">52W HIGH</span>
+                  <span className="range-endpoint-val">{formatCurrency(high52)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 3. Right Column: Real-Time Price & Momentum Badge */}
+        <div className="hero-pricing-column">
           <div className="hero-price-display">
-            <div className="hero-price-label">Real-Time Price (USD)</div>
+            <span className="hero-price-label">Real-Time Price (USD)</span>
             <div className="hero-current-price-val">
               {formatCurrency(overview.currentPrice)}
             </div>
-            {overview.priceChange !== null && (
+            {overview.priceChange !== null && overview.priceChange !== undefined && (
               <TrendBadge
                 value={priceChangeText}
                 isPositive={isPositive}
@@ -104,29 +187,6 @@ export default function StockHero({ overview, loading }) {
               />
             )}
           </div>
-
-          {/* Untitled UI 52-Week Range Slider */}
-          {low52 && high52 && (
-            <div className="hero-52w-slider-card">
-              <div className="range-slider-header">
-                <span className="range-label">52-Week Range</span>
-                <span className="range-percent-text">{rangePercent.toFixed(0)}% of range</span>
-              </div>
-
-              <div className="range-slider-track">
-                <div
-                  className="range-slider-thumb"
-                  style={{ left: `${rangePercent}%` }}
-                  title={`Current: ${formatCurrency(currPrice)}`}
-                />
-              </div>
-
-              <div className="range-slider-endpoints">
-                <span>Low: {formatCurrency(low52)}</span>
-                <span>High: {formatCurrency(high52)}</span>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 
@@ -141,7 +201,7 @@ export default function StockHero({ overview, loading }) {
 
         <MetricCard
           label="P/E Ratio (TTM)"
-          value={overview.peRatio ? overview.peRatio.toFixed(2) : '—'}
+          value={ttmPe ? ttmPe.toFixed(2) : '—'}
           icon={Activity}
           iconVariant="purple"
         />
@@ -162,7 +222,7 @@ export default function StockHero({ overview, loading }) {
 
         <MetricCard
           label="Average Volume (3M)"
-          value={overview.avgVolume ? formatVolume(overview.avgVolume) : '—'}
+          value={avgVol ? formatVolume(avgVol) : '—'}
           icon={BarChart2}
           iconVariant="cyan"
         />

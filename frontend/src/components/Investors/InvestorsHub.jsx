@@ -277,8 +277,6 @@ export default function InvestorsHub({
           <>
             {/* Investor Hero Profile Card */}
             <div className="glass-panel-elevated" style={{ padding: '1.75rem 2rem', marginBottom: '1.5rem', overflow: 'visible' }}>
-              <div className="liquid-glass-specular" />
-
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1.5rem' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '1.35rem', flex: 1, minWidth: '320px' }}>
                   {/* Photo / Avatar with DJT / Initials fallback */}
@@ -394,8 +392,6 @@ export default function InvestorsHub({
 
             {/* Sub-Tab Navigation Strip (Holdings vs Activity) */}
             <div className="glass-panel-elevated" style={{ padding: '0.85rem 1.25rem', marginBottom: '1.25rem' }}>
-              <div className="liquid-glass-specular" />
-
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
                 <div className="timeframe-button-group glass-segmented-control">
                   <button
@@ -432,8 +428,6 @@ export default function InvestorsHub({
             {/* Sub-Tab 1: Portfolio Holdings Table */}
             {detailTab === 'holdings' && (
               <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden' }}>
-                <div className="liquid-glass-specular" />
-
                 <div className="data-table-container" style={{ border: 'none', borderRadius: '0' }}>
                   {filteredHoldings.length === 0 ? (
                     <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -540,8 +534,6 @@ export default function InvestorsHub({
             {/* Sub-Tab 2: Recent Activity Table */}
             {detailTab === 'activity' && (
               <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden' }}>
-                <div className="liquid-glass-specular" />
-
                 <div className="data-table-container" style={{ border: 'none', borderRadius: '0' }}>
                   {activities.length === 0 ? (
                     <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -617,8 +609,6 @@ export default function InvestorsHub({
     <div className="tab-content-panel" style={{ paddingBottom: '3.5rem' }}>
       {/* 1. Header Banner & Filter Strip */}
       <div className="glass-panel-elevated" style={{ padding: '1.25rem 1.5rem', marginBottom: '1.25rem', overflow: 'visible' }}>
-        <div className="liquid-glass-specular" />
-
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1.25rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
             <IosGlassIcon icon={Users} variant="purple" size={40} />
@@ -810,8 +800,6 @@ export default function InvestorsHub({
       {/* 3. Pagination Controls (Bottom Bar) */}
       {totalCount > 0 && (
         <div className="glass-panel-elevated" style={{ padding: '0.85rem 1.25rem', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-          <div className="liquid-glass-specular" />
-
           {/* Showing X to Y of Z */}
           <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>
             Showing{' '}

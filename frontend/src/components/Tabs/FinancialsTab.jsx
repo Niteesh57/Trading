@@ -60,8 +60,6 @@ export default function FinancialsTab({ financials, loading }) {
     <div className="tab-content-panel">
       {/* 1. Statement Controls Strip with Liquid Glass & iOS Segmented Control */}
       <div className="glass-panel-elevated" style={{ padding: '1rem 1.25rem', marginBottom: '1.25rem' }}>
-        <div className="liquid-glass-specular" />
-
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
           {/* Statement Type Selector */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
@@ -139,8 +137,6 @@ export default function FinancialsTab({ financials, loading }) {
 
       {/* 2. Financial Statement Table with Smooth Staggered Animation & Glassy Finish */}
       <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden', marginBottom: '1.5rem' }}>
-        <div className="liquid-glass-specular" />
-
         <div style={{ padding: '1rem 1.4rem', borderBottom: '1px solid rgba(226, 232, 240, 0.8)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <IosGlassIcon icon={BarChart3} variant="blue" size={32} />
@@ -286,8 +282,6 @@ export default function FinancialsTab({ financials, loading }) {
       {/* 3. Quarterly Earnings History & EPS Surprises with iOS Glass Badges */}
       {earningsHistory && earningsHistory.length > 0 && (
         <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden' }}>
-          <div className="liquid-glass-specular" />
-
           <div style={{ padding: '1rem 1.4rem', borderBottom: '1px solid rgba(226, 232, 240, 0.8)', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <IosGlassIcon icon={Calendar} variant="purple" size={32} />
             <div>

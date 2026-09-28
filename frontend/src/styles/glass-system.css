@@ -1,0 +1,305 @@
+/* ==========================================================================
+   iPhone-Style Liquid Glass System
+   Canonical tokens + surface normalization — the single source of truth.
+   --------------------------------------------------------------------------
+   Loaded AFTER index.css (see main.jsx) so it wins the cascade and collapses
+   the ad-hoc blur / alpha / radius / shadow scatter into one coherent scale.
+   Nothing structural lives here — only the frosted-glass skin.
+   ========================================================================== */
+
+/* ── 1. Canonical token scale ─────────────────────────────────────────── */
+:root {
+  /* Surface opacity ramp — only these translucent whites */
+  --g-surface-nested: rgba(255, 255, 255, 0.70);
+  --g-surface-card:   rgba(255, 255, 255, 0.86);
+  --g-surface-raised: rgba(255, 255, 255, 0.94);
+  --g-surface-float:  rgba(255, 255, 255, 0.97);
+  --g-surface-chrome: rgba(255, 255, 255, 0.86);
+  --g-surface-tint:   rgba(248, 250, 252, 0.72);
+
+  /* Blur ramp — three tiers + chrome + icon glass */
+  --g-blur-1: blur(14px) saturate(160%);
+  --g-blur-2: blur(24px) saturate(180%);
+  --g-blur-3: blur(32px) saturate(200%);
+  --g-blur-chrome: blur(28px) saturate(190%);
+  --g-blur-icon: blur(12px) saturate(180%);
+
+  /* Rims */
+  --g-rim: 1px solid rgba(226, 232, 240, 0.65);
+  --g-rim-soft: 1px solid rgba(226, 232, 240, 0.50);
+  --g-rim-white: 1px solid rgba(255, 255, 255, 0.80);
+  --g-divider: 1px solid rgba(226, 232, 240, 0.55);
+
+  /* Radius scale */
+  --g-r-xs: 10px;
+  --g-r-sm: 14px;
+  --g-r-md: 18px;
+  --g-r-lg: 22px;
+  --g-r-xl: 26px;
+  --g-r-pill: 9999px;
+
+  /* Control track / thumb — segmented controls, switches */
+  --g-control-track: rgba(241, 245, 249, 0.82);
+  --g-control-thumb: rgba(255, 255, 255, 0.95);
+  --g-control-rim: 1px solid rgba(226, 232, 240, 0.80);
+
+  /* Shadows */
+  --g-shadow-nested: 0 2px 8px rgba(15, 23, 42, 0.03), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  --g-shadow-card: 0 8px 24px -6px rgba(15, 23, 42, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  --g-shadow-raised: 0 6px 20px -3px rgba(15, 23, 42, 0.035), 0 2px 6px -1px rgba(15, 23, 42, 0.015),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+  --g-shadow-float: 0 20px 48px -10px rgba(15, 23, 42, 0.08), 0 6px 16px -3px rgba(15, 23, 42, 0.04),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+
+  /* Specular highlights */
+  --g-specular-top: inset 0 1px 1px rgba(255, 255, 255, 0.95);
+  --g-specular: inset 0 1px 1.5px rgba(255, 255, 255, 0.96), inset 0 -1px 1px rgba(0, 0, 0, 0.025);
+  --g-specular-overlay: linear-gradient(180deg, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0) 100%);
+
+  /* Motion */
+  --g-ease: cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* ── Bridge: legacy --glass-* names → canonical scale ── */
+  --glass-bg: var(--g-surface-card);
+  --glass-bg-dense: var(--g-surface-raised);
+  --glass-bg-light: var(--g-surface-nested);
+  --glass-bg-ultra: var(--g-surface-float);
+  --glass-blur: var(--g-blur-2);
+  --glass-blur-light: var(--g-blur-1);
+  --glass-blur-heavy: var(--g-blur-3);
+  --glass-border: var(--g-rim-white);
+  --glass-border-soft: var(--g-rim);
+  --glass-border-rim: var(--g-rim-white);
+  --glass-specular: var(--g-specular);
+  --glass-specular-sm: var(--g-specular-top);
+  --glass-shadow: var(--g-shadow-nested);
+  --glass-shadow-md: var(--g-shadow-raised);
+  --glass-shadow-lg: var(--g-shadow-float);
+}
+
+/* ── 2. Ambient canvas — something for the frosted layers to refract ── */
+html, body, #root {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.025) 0%, transparent 65%),
+    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 60%, #eef3f8 100%) !important;
+  background-attachment: fixed !important;
+}
+
+/* ==========================================================================
+   3. SURFACE TIERS
+   ========================================================================== */
+
+/* ── Tier: Chrome — header, sidebars, toolbars ── */
+.top-header,
+.modern-sidebar,
+.watchlist-sidebar,
+.chart-toolbar,
+.indices-meta-strip,
+.top-indices-bar,
+.sidebar-nav-segmented {
+  background: var(--g-surface-chrome) !important;
+  backdrop-filter: var(--g-blur-chrome) !important;
+  -webkit-backdrop-filter: var(--g-blur-chrome) !important;
+}
+.sidebar-nav-segmented {
+  border-radius: 0 !important;
+  padding: 5px 8px !important;
+  border-bottom: var(--g-divider) !important;
+}
+
+/* ── Tier: Raised — hero panels & major sections ── */
+.index-hero-banner,
+.modern-stock-hero,
+.chart-card,
+.index-breadth-card,
+.index-insights-card,
+.movers-bento-card,
+.stats-card,
+.signal-verdict-card,
+.glass-panel-elevated,
+.constituents-table-container,
+.data-table-container,
+.top-indices-bar-container {
+  background: var(--g-surface-raised) !important;
+  backdrop-filter: var(--g-blur-3) !important;
+  -webkit-backdrop-filter: var(--g-blur-3) !important;
+  border: var(--g-rim) !important;
+  border-radius: var(--g-r-xl) !important;
+  box-shadow: var(--g-shadow-raised) !important;
+}
+.top-indices-bar-container {
+  overflow: hidden !important;
+}
+
+.index-hero-banner,
+.modern-stock-hero {
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  text-rendering: optimizeLegibility !important;
+}
+.index-hero-main,
+.hero-top-row {
+  position: relative !important;
+  z-index: 2 !important;
+}
+
+/* ── Tier: Floating — docks, floating menus, modal ── */
+.tabs-navigation-strip,
+.constituents-toolbar-glass {
+  background: var(--g-surface-raised) !important;
+  backdrop-filter: var(--g-blur-3) !important;
+  -webkit-backdrop-filter: var(--g-blur-3) !important;
+  border: var(--g-rim) !important;
+  border-radius: var(--g-r-lg) !important;
+  box-shadow: var(--g-shadow-card) !important;
+}
+.search-results-dropdown,
+.glass-dropdown-menu,
+.MuiDialog-paper {
+  background: var(--g-surface-float) !important;
+  backdrop-filter: var(--g-blur-3) !important;
+  -webkit-backdrop-filter: var(--g-blur-3) !important;
+  border: var(--g-rim) !important;
+  border-radius: var(--g-r-xl) !important;
+  box-shadow: var(--g-shadow-float) !important;
+}
+.MuiBackdrop-root {
+  background: rgba(15, 23, 42, 0.30) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+}
+
+/* ── Tier: Card — everyday frosted tiles ── */
+.pulse-metric-card,
+.index-ribbon-card,
+.glass-metric-card-elevated,
+.hero-range-glass-card,
+.hero-metrics-grid .quick-stat-item,
+.glass-bento-stock-card,
+.ui-layouts-spotlight-card,
+.news-card-item,
+.glass-metric-tile,
+.mover-row-item,
+.glass-panel {
+  background: var(--g-surface-card) !important;
+  backdrop-filter: var(--g-blur-2) !important;
+  -webkit-backdrop-filter: var(--g-blur-2) !important;
+  border: var(--g-rim) !important;
+  border-radius: var(--g-r-md) !important;
+  box-shadow: var(--g-shadow-card) !important;
+  transition: all 0.22s var(--g-ease) !important;
+}
+
+/* ── Tier: Small nav / list tiles ── */
+.index-nav-card,
+.index-ticker-card,
+.sidebar-stock-row,
+.glass-pill {
+  background: var(--g-surface-card) !important;
+  backdrop-filter: var(--g-blur-1) !important;
+  -webkit-backdrop-filter: var(--g-blur-1) !important;
+  border: var(--g-rim) !important;
+  border-radius: var(--g-r-sm) !important;
+  box-shadow: var(--g-shadow-nested) !important;
+  transition: all 0.22s var(--g-ease) !important;
+}
+.glass-pill {
+  border-radius: var(--g-r-pill) !important;
+}
+
+/* ── Tier: Nested — recessed wells inside glass ── */
+.search-input-wrapper,
+.universe-search-box-glass,
+.universe-sort-group-glass,
+.constituents-search-box,
+.timeframe-button-group,
+.index-tabs-group {
+  background: var(--g-surface-nested) !important;
+  backdrop-filter: var(--g-blur-1) !important;
+  -webkit-backdrop-filter: var(--g-blur-1) !important;
+  border: var(--g-rim) !important;
+  border-radius: var(--g-r-sm) !important;
+  box-shadow: var(--g-shadow-nested) !important;
+}
+
+/* ==========================================================================
+   4. INTERACTION — uniform lift / hover / selected
+   ========================================================================== */
+.pulse-metric-card:hover,
+.index-ribbon-card:hover,
+.glass-bento-stock-card:hover,
+.ui-layouts-spotlight-card:hover,
+.news-card-item:hover,
+.index-ticker-card:hover,
+.index-nav-card:hover,
+.mover-row-item:hover,
+.hero-range-glass-card:hover,
+.hero-metrics-grid .quick-stat-item:hover,
+.glass-metric-card-elevated:hover {
+  background: var(--g-surface-float) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: var(--g-shadow-raised) !important;
+  border-color: rgba(147, 197, 253, 0.55) !important;
+}
+
+/* Selected / active must win over hover */
+.glass-bento-stock-card.selected,
+.index-nav-card.active,
+.index-ribbon-card.selected,
+.index-ticker-card.selected {
+  background: rgba(239, 246, 255, 0.92) !important;
+  border-color: rgba(59, 130, 246, 0.45) !important;
+  box-shadow: 0 0 0 1.5px rgba(59, 130, 246, 0.28), var(--g-shadow-card) !important;
+}
+
+/* ==========================================================================
+   5. MICRO COMPONENTS — chips, segmented buttons, table chrome
+   ========================================================================== */
+.indicator-toggle-chip,
+.refresh-control-btn,
+.tab-nav-btn,
+.index-tab-btn,
+.timeframe-btn,
+.sidebar-seg-btn,
+.filter-btn-pill {
+  border-radius: var(--g-r-xs) !important;
+  transition: all 0.2s var(--g-ease) !important;
+}
+
+.tab-nav-btn.active,
+.index-tab-btn.active,
+.timeframe-btn.active,
+.sidebar-seg-btn.active,
+.filter-btn-pill.active {
+  background: #ffffff !important;
+  color: var(--primary) !important;
+  border-color: rgba(37, 99, 235, 0.30) !important;
+  box-shadow: var(--g-specular-top), 0 3px 12px rgba(37, 99, 235, 0.10) !important;
+}
+
+.constituents-table th,
+.styled-data-table th {
+  background: var(--g-surface-tint) !important;
+  backdrop-filter: var(--g-blur-1) !important;
+  -webkit-backdrop-filter: var(--g-blur-1) !important;
+}
+
+/* ==========================================================================
+   6. SPECULAR OVERLAY — disabled to eliminate blurriness and grey shading
+   ========================================================================== */
+.liquid-glass-specular,
+.glass-dropdown-specular {
+  display: none !important;
+}
+
+/* ==========================================================================
+   7. SCROLLBAR — glass-consistent
+   ========================================================================== */
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.40) !important;
+  border-radius: var(--g-r-pill) !important;
+  border: 2px solid rgba(255, 255, 255, 0.8) !important;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55) !important;
+}

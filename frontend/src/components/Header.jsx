@@ -16,7 +16,8 @@ import {
 } from 'lucide-react';
 import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
-import { ToggleButtonGroup, ToggleButton, Chip } from '@mui/material';
+import { Chip } from '@mui/material';
+import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
 
 export default function Header({
   activeSymbol,
@@ -43,6 +44,13 @@ export default function Header({
     { id: 'DJIA', label: 'Dow Jones' },
     { id: 'SP400', label: 'MidCap 400' },
     { id: 'SP600', label: 'SmallCap 600' },
+  ];
+
+  // View switcher options for GlacialSwitch
+  const viewOptions = [
+    { value: 'indices',   label: 'Indices',  icon: Activity },
+    { value: 'universe',  label: 'Universe', icon: LayoutGrid },
+    { value: 'investors', label: 'Profiles', icon: Users },
   ];
 
   // Debounced search
@@ -86,6 +94,9 @@ export default function Header({
     setShowDropdown(false);
     if (onChangeView) onChangeView('ticker');
   };
+
+  // Determine effective view for the switch (collapse 'ticker' into its parent context, highlight nothing)
+  const switchValue = ['indices', 'universe', 'investors'].includes(currentView) ? currentView : null;
 
   return (
     <header className="top-header">
@@ -155,7 +166,7 @@ export default function Header({
         )}
       </div>
 
-      {/* Global Search Bar (Untitled UI Command Palette Style) */}
+      {/* Global Search Bar (Glacial Frosted Command Palette Style) */}
       <div className="search-container" ref={searchRef}>
         <div className="search-input-wrapper">
           <Search size={15} color="var(--text-muted)" />
@@ -223,56 +234,21 @@ export default function Header({
         )}
       </div>
 
-      {/* Right Controls: View Switcher & Benchmark Shortcuts */}
+      {/* Right Controls: GlacialSwitch View Switcher + Benchmark Index Pills */}
       <div className="header-right-group">
-        {/* Quad View Mode Segmented Switcher using MUI ToggleButtonGroup */}
-        <ToggleButtonGroup
-          value={currentView}
-          exclusive
-          onChange={(e, newView) => {
-            if (newView && onChangeView) onChangeView(newView);
+        {/* ── Tactile Glass Sliding View Switcher (Image 1 style) ── */}
+        <GlacialSwitch
+          options={viewOptions}
+          value={switchValue}
+          onChange={(val) => {
+            if (val && onChangeView) onChangeView(val);
           }}
-          size="small"
-          sx={{
-            backgroundColor: '#f1f5f9',
-            borderRadius: '8px',
-            p: '2px',
-            '& .MuiToggleButton-root': {
-              border: 'none',
-              borderRadius: '6px',
-              px: 1.2,
-              py: 0.5,
-              fontSize: '0.78rem',
-              fontWeight: 600,
-              textTransform: 'none',
-              color: '#64748b',
-              gap: '6px',
-              '&.Mui-selected': {
-                backgroundColor: '#ffffff',
-                color: '#2563eb',
-                boxShadow: '0 1px 2px rgba(0,0,0,0.06)',
-                '&:hover': {
-                  backgroundColor: '#ffffff',
-                },
-              },
-            },
-          }}
-        >
-          <ToggleButton value="indices" title="Benchmark Indices & Option Chains">
-            <Activity size={15} />
-            <span>Indices</span>
-          </ToggleButton>
-          <ToggleButton value="universe" title="Universe Bento Grid View">
-            <LayoutGrid size={15} />
-            <span>Universe</span>
-          </ToggleButton>
-          <ToggleButton value="investors" title="Individual Profiles & Portfolios">
-            <Users size={15} />
-            <span>Profiles</span>
-          </ToggleButton>
-        </ToggleButtonGroup>
+          mode="segment"
+          size="sm"
+          accentColor="blue"
+        />
 
-        {/* Benchmark Index Shortcuts using MUI Chips */}
+        {/* Benchmark Index Shortcuts — glacial glass pills */}
         <div className="index-shortcuts">
           {benchmarkIndices.map((idx) => {
             const isSelected = selectedIndex === idx.id;
@@ -291,7 +267,12 @@ export default function Header({
                 sx={{
                   fontWeight: 600,
                   fontSize: '0.75rem',
-                  borderColor: isSelected ? 'transparent' : '#e2e8f0',
+                  borderColor: isSelected ? 'transparent' : 'rgba(226,232,240,0.75)',
+                  background: isSelected
+                    ? undefined
+                    : 'rgba(255,255,255,0.75)',
+                  backdropFilter: 'blur(10px)',
+                  transition: 'all 0.18s ease',
                 }}
               />
             );

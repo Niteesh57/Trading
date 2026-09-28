@@ -8,11 +8,13 @@ import {
   CrosshairMode,
   LineStyle
 } from 'lightweight-charts';
-import { Activity, Sliders, Eye, TrendingUp, X, Plus } from 'lucide-react';
+import { Activity, Sliders, Eye, TrendingUp, X, Plus, BarChart2, TrendingUp as LineIcon } from 'lucide-react';
 import { formatCurrency, formatVolume } from '../utils/formatters';
 import { INDICATORS_REGISTRY } from '../data/indicatorsRegistry';
 import { getIndicatorChartSeries } from '../utils/indicatorsEngine';
 import { ButtonCreativeTop } from './ui_layouts/ButtonCreativeTop';
+import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
+import { GlossyGlassButton } from './ui_layouts/GlossyGlassButton';
 
 const TIMEFRAMES = [
   { label: '1D', period: '1d', interval: '5m' },
@@ -24,6 +26,17 @@ const TIMEFRAMES = [
   { label: '2Y', period: '2y', interval: '1wk' },
   { label: '5Y', period: '5y', interval: '1wk' },
   { label: 'MAX', period: 'max', interval: '1mo' },
+];
+
+// GlacialSwitch options — convert TIMEFRAMES for tactile glass slider
+const TIMEFRAME_SWITCH_OPTIONS = TIMEFRAMES.map((tf) => ({
+  value: tf.period,
+  label: tf.label,
+}));
+
+const CHART_TYPE_OPTIONS = [
+  { value: 'candles', label: 'Candles' },
+  { value: 'line',    label: 'Line' },
 ];
 
 /**
@@ -589,49 +602,43 @@ export default function TradingChart({
 
   return (
     <div className="chart-card">
-      <div className="liquid-glass-specular" />
       {/* Chart Top Toolbar */}
       <div className="chart-toolbar">
-        {/* Timeframe Buttons */}
-        <div className="timeframe-button-group">
-          {TIMEFRAMES.map((tf) => (
-            <button
-              key={tf.label}
-              className={`timeframe-btn ${currentPeriod === tf.period ? 'active' : ''}`}
-              onClick={() => onPeriodChange(tf.period, tf.interval)}
-            >
-              {tf.label}
-            </button>
-          ))}
-        </div>
+        {/* ── Tactile Glass Timeframe Switcher (GlacialSwitch Image 1 style) ── */}
+        <GlacialSwitch
+          options={TIMEFRAME_SWITCH_OPTIONS}
+          value={currentPeriod}
+          onChange={(period) => {
+            const tf = TIMEFRAMES.find((t) => t.period === period);
+            if (tf && onPeriodChange) onPeriodChange(tf.period, tf.interval);
+          }}
+          mode="segment"
+          size="sm"
+          accentColor="blue"
+        />
 
-        {/* Chart Style (Candles / Line) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <button
-            className={`timeframe-btn ${chartType === 'candles' ? 'active' : ''}`}
-            onClick={() => setChartType('candles')}
-          >
-            Candles
-          </button>
-          <button
-            className={`timeframe-btn ${chartType === 'line' ? 'active' : ''}`}
-            onClick={() => setChartType('line')}
-          >
-            Line
-          </button>
-        </div>
+        {/* ── Chart Style Toggle: Candles vs Line ── */}
+        <GlacialSwitch
+          options={CHART_TYPE_OPTIONS}
+          value={chartType}
+          onChange={setChartType}
+          mode="segment"
+          size="sm"
+          accentColor="neutral"
+        />
 
-        {/* Indicators Action Button & Active Chips (Image 2) */}
+        {/* ── Indicators Toolbar: GlossyGlassButton + Active Chips ── */}
         <div className="indicators-toolbar">
-          {/* Main "Indicators (fx)" button using UI-Layouts ButtonCreativeTop */}
-          <ButtonCreativeTop
-            text={`Indicators (${activeChips.length})`}
-            hoverText="Explore 56 Indicators"
-            icon={Sliders}
+          {/* Main "Indicators (fx)" button — Image 2 glossy green pill style */}
+          <GlossyGlassButton
             variant="blue"
             size="sm"
+            icon={Sliders}
             onClick={onOpenIndicatorModal || onOpenIndicatorsColumn}
-          />
+            title="Open Indicator Library"
+          >
+            Indicators ({activeChips.length})
+          </GlossyGlassButton>
 
           {/* Active Indicator Pills from registry */}
           {activeChips.map((chip) => (
@@ -699,7 +706,7 @@ export default function TradingChart({
         )}
 
         {loading && (
-          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 20, background: 'rgba(255,255,255,0.85)', padding: '0.8rem 1.5rem', borderRadius: '8px', border: '1px solid #e2e8f0', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 20, background: 'var(--g-surface-float)', backdropFilter: 'var(--g-blur-1)', WebkitBackdropFilter: 'var(--g-blur-1)', padding: '0.8rem 1.5rem', borderRadius: 'var(--g-r-xs)', border: 'var(--g-rim)', boxShadow: 'var(--g-shadow-card)', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
             Updating historical data...
           </div>
         )}

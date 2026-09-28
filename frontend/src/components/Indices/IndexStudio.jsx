@@ -317,7 +317,7 @@ export default function IndexStudio({
   return (
     <div className="index-studio-container">
       {/* 1. Index Hero Command Header */}
-      <div className="index-hero-banner">
+      <div className="index-hero-banner glass-panel-elevated">
         <div className="index-hero-main">
           {/* Identity & Tags */}
           <div className="index-identity-row">
@@ -538,7 +538,7 @@ export default function IndexStudio({
         <div className="index-tab-content overview-tab-layout">
           {/* Market Breadth Bar */}
           {breadth.advancers !== undefined && (
-            <div className="index-breadth-card">
+            <div className="index-breadth-card glass-panel-elevated">
               <div className="breadth-header">
                 <div className="breadth-title-group">
                   <Compass size={16} color="#3b82f6" />
@@ -586,7 +586,7 @@ export default function IndexStudio({
 
           {/* AI Market Insights Strip */}
           {analysisData?.insights && analysisData.insights.length > 0 && (
-            <div className="index-insights-card">
+            <div className="index-insights-card glass-panel-elevated">
               <div className="insights-card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <div className="insights-spark-icon">
@@ -620,7 +620,7 @@ export default function IndexStudio({
           {/* Split Bento: Index Drag (Losers) vs Index Boost (Gainers) */}
           <div className="index-movers-bento-grid">
             {/* LEFT: Top Index Drag (Losers Dragging Index Down) */}
-            <div className="movers-bento-card drag-card">
+            <div className="movers-bento-card drag-card glass-panel-elevated">
               <div className="bento-card-header drag-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <div className="movers-icon-box drag">
@@ -693,7 +693,7 @@ export default function IndexStudio({
             </div>
 
             {/* RIGHT: Top Index Boost (Gainers Lifting Index Up) */}
-            <div className="movers-bento-card boost-card">
+            <div className="movers-bento-card boost-card glass-panel-elevated">
               <div className="bento-card-header boost-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <div className="movers-icon-box boost">

@@ -3,14 +3,14 @@
    ========================================================================== */
 
 :root {
-  --bg-app: #f8fafc;
-  --bg-card: #ffffff;
-  --bg-card-subtle: #f1f5f9;
+  --bg-app: #f4f7fb;
+  --bg-card: rgba(255,255,255,0.92);
+  --bg-card-subtle: rgba(241,245,249,0.85);
   --bg-hover: #f8fafc;
   --bg-active: #eff6ff;
 
-  --border-light: #e2e8f0;
-  --border-subtle: #edf2f7;
+  --border-light: rgba(226,232,240,0.80);
+  --border-subtle: rgba(237,242,247,0.75);
   --border-focus: #3b82f6;
 
   /* Typography Colors (Clean slate tones - no pure black) */
@@ -6464,3 +6464,1427 @@ body {
   border-color: #3b82f6;
   color: #2563eb;
 }
+
+/* ==========================================================================
+   GLACIAL GLASS DESIGN SYSTEM — Appended by Antigravity
+   iPhone-Quality Frosted Surface Tokens & Component Classes
+   ========================================================================== */
+
+:root {
+  --glass-bg:          rgba(255, 255, 255, 0.84);
+  --glass-bg-dense:    rgba(255, 255, 255, 0.92);
+  --glass-bg-light:    rgba(255, 255, 255, 0.68);
+  --glass-bg-ultra:    rgba(255, 255, 255, 0.97);
+  --glass-blur:        blur(22px) saturate(180%);
+  --glass-blur-light:  blur(14px) saturate(150%);
+  --glass-blur-heavy:  blur(32px) saturate(200%);
+  --glass-border:      1px solid rgba(255, 255, 255, 0.78);
+  --glass-border-soft: 1px solid rgba(226, 232, 240, 0.65);
+  --glass-border-rim:  1px solid rgba(255, 255, 255, 0.90);
+  --glass-specular:    inset 0 1px 1.5px rgba(255, 255, 255, 0.96), inset 0 -1px 1px rgba(0,0,0,0.025);
+  --glass-specular-sm: inset 0 0.5px 1px rgba(255, 255, 255, 0.90);
+  --glass-shadow:      0 12px 32px -4px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.025);
+  --glass-shadow-md:   0 20px 48px -8px rgba(15, 23, 42, 0.06), 0 8px 20px -4px rgba(15, 23, 42, 0.03);
+  --glass-shadow-lg:   0 32px 64px -12px rgba(15, 23, 42, 0.08), 0 12px 28px -6px rgba(15, 23, 42, 0.04);
+  --canvas-bg: linear-gradient(160deg, #f5f8fc 0%, #eef2f8 50%, #f1f5fb 100%);
+}
+
+/* Glacial App Background — ambient light canvas */
+html, body, #root {
+  background: var(--canvas-bg) !important;
+}
+
+/* =========================================================
+   TOP HEADER — Glacial Floating Glass Bar
+   ========================================================= */
+.top-header {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.55) !important;
+  box-shadow: 0 1px 0 rgba(255,255,255,0.9), 0 4px 16px -4px rgba(15,23,42,0.04) !important;
+}
+
+/* =========================================================
+   SEARCH BAR — Glacial Frosted Input
+   ========================================================= */
+.search-input-wrapper {
+  background: rgba(241, 245, 249, 0.72) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.70) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.85), 0 1px 4px rgba(0,0,0,0.03) !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+}
+.search-input-wrapper:focus-within {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: rgba(59, 130, 246, 0.5) !important;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.10), inset 0 1px 1px rgba(255,255,255,0.9) !important;
+}
+
+/* Search Autocomplete Dropdown — Image 3 floating card style */
+.search-results-dropdown {
+  background: rgba(255, 255, 255, 0.95) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.60) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 20px 48px -8px rgba(15,23,42,0.08), 0 8px 16px -4px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.95) !important;
+}
+.search-result-item:hover {
+  background: rgba(241, 245, 249, 0.7) !important;
+  border-radius: 10px !important;
+}
+
+/* =========================================================
+   WATCHLIST SIDEBAR — Glacial Frosted Drawer
+   ========================================================= */
+.watchlist-sidebar {
+  background: rgba(248, 250, 252, 0.88) !important;
+  backdrop-filter: blur(24px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  border-right: 1px solid rgba(226, 232, 240, 0.55) !important;
+  box-shadow: 2px 0 24px -4px rgba(15, 23, 42, 0.04) !important;
+}
+
+/* Sidebar Segmented Nav — Glacial pill track */
+.sidebar-nav-segmented {
+  background: rgba(241, 245, 249, 0.75) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.55) !important;
+  padding: 5px 8px !important;
+  border-radius: 0 !important;
+}
+.sidebar-seg-btn {
+  border-radius: 9px !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+}
+.sidebar-seg-btn.active {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #2563eb !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06), inset 0 1px 1px rgba(255,255,255,1) !important;
+  border: 1px solid rgba(226, 232, 240, 0.6) !important;
+}
+
+/* Sidebar Index Cards — frosted bento tiles */
+.index-nav-card {
+  background: rgba(255, 255, 255, 0.80) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 2px 8px -1px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.9) !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+}
+.index-nav-card:hover {
+  background: rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 8px 20px -4px rgba(37,99,235,0.10), inset 0 1px 0 rgba(255,255,255,1) !important;
+  border-color: rgba(147, 197, 253, 0.6) !important;
+  transform: translateY(-1px) !important;
+}
+.index-nav-card.active {
+  background: rgba(239, 246, 255, 0.92) !important;
+  border-color: rgba(59,130,246,0.45) !important;
+  box-shadow: 0 0 0 1px rgba(59,130,246,0.25), 0 4px 12px -2px rgba(37,99,235,0.12), inset 0 1px 0 rgba(255,255,255,0.95) !important;
+}
+
+/* Watchlist Stock Row — glassmorphic list items */
+.watchlist-stock-row:hover {
+  background: rgba(248, 250, 252, 0.85) !important;
+}
+.watchlist-stock-row.selected {
+  background: rgba(239, 246, 255, 0.88) !important;
+  border-left: 3px solid #3b82f6 !important;
+}
+
+/* =========================================================
+   CHART CARD — Enhanced Glacial Glass Panel
+   ========================================================= */
+.chart-card {
+  background: rgba(255, 255, 255, 0.92) !important;
+  backdrop-filter: blur(24px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.60) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--glass-shadow-md), inset 0 1px 0 rgba(255,255,255,0.96) !important;
+}
+
+/* Chart Toolbar — glacial frosted header */
+.chart-toolbar {
+  background: rgba(248, 250, 252, 0.82) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.55) !important;
+}
+
+/* Timeframe Button Group — glacial pill track */
+.timeframe-button-group {
+  background: rgba(241, 245, 249, 0.80) !important;
+  border: 1px solid rgba(226, 232, 240, 0.70) !important;
+  border-radius: 10px !important;
+  padding: 3px !important;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.04) !important;
+}
+.timeframe-btn {
+  border-radius: 7px !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+  font-weight: 600 !important;
+}
+.timeframe-btn.active {
+  background: rgba(255,255,255,0.97) !important;
+  color: #1d4ed8 !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07), inset 0 1px 0 rgba(255,255,255,1) !important;
+  border: 0.5px solid rgba(226,232,240,0.6) !important;
+}
+.timeframe-btn:hover:not(.active) {
+  color: #334155 !important;
+  background: rgba(255,255,255,0.5) !important;
+}
+
+/* Indicator Chips — glass pill style */
+.indicator-toggle-chip {
+  background: rgba(255,255,255,0.82) !important;
+  border: 1px solid rgba(226,232,240,0.70) !important;
+  border-radius: 9px !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  transition: all 0.18s ease !important;
+}
+.indicator-toggle-chip:hover {
+  background: rgba(255,255,255,0.96) !important;
+  box-shadow: 0 2px 8px rgba(15,23,42,0.06) !important;
+}
+.indicator-toggle-chip.active {
+  background: rgba(219,234,254,0.82) !important;
+  border-color: rgba(147,197,253,0.65) !important;
+  color: #1d4ed8 !important;
+}
+
+/* =========================================================
+   STATS CARDS — Glacial Frosted Tiles
+   ========================================================= */
+.stats-card,
+.signal-verdict-card {
+  background: rgba(255,255,255,0.88) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  border-radius: 16px !important;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,0.95) !important;
+}
+
+/* News Cards */
+.news-card-item {
+  background: rgba(255,255,255,0.86) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--glass-shadow) !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+}
+.news-card-item:hover {
+  background: rgba(255,255,255,0.97) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: var(--glass-shadow-md) !important;
+  border-color: rgba(147,197,253,0.45) !important;
+}
+
+/* =========================================================
+   GLACIAL SWITCH — GlacialSwitch.jsx CSS support
+   ========================================================= */
+.glacial-switch-root {
+  user-select: none;
+}
+.glacial-switch-root button:focus-visible {
+  outline: 2px solid rgba(59,130,246,0.6);
+  outline-offset: 1px;
+  border-radius: inherit;
+}
+
+/* =========================================================
+   GLOSSY GLASS BUTTON — GlossyGlassButton.jsx hover states
+   ========================================================= */
+.glossy-glass-btn:hover {
+  filter: brightness(0.97);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.08), inset 0 1px 0 rgba(255,255,255,0.85) !important;
+}
+
+/* =========================================================
+   GLASS CHART LEGEND OVERLAY — enhanced frosted tooltip
+   ========================================================= */
+.chart-legend-overlay {
+  background: rgba(255,255,255,0.92) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 4px 12px -2px rgba(15,23,42,0.08), inset 0 1px 0 rgba(255,255,255,0.9) !important;
+}
+
+/* =========================================================
+   TAB NAV STRIP — glacial floating tab bar
+   ========================================================= */
+.tabs-navigation-strip {
+  background: rgba(255,255,255,0.88) !important;
+  backdrop-filter: blur(18px) !important;
+  -webkit-backdrop-filter: blur(18px) !important;
+  border: 1px solid rgba(226,232,240,0.60) !important;
+  border-bottom: none !important;
+  border-radius: 14px 14px 0 0 !important;
+  box-shadow: 0 -2px 12px rgba(15,23,42,0.03), inset 0 1px 0 rgba(255,255,255,0.96) !important;
+}
+.tab-nav-btn:hover {
+  background: rgba(241,245,249,0.75) !important;
+}
+.tab-nav-btn.active {
+  background: rgba(239,246,255,0.82) !important;
+  color: #2563eb !important;
+}
+
+/* =========================================================
+   GLASS METRIC CARD — StockHero metric tiles
+   ========================================================= */
+.glass-metric-card-elevated {
+  background: rgba(255,255,255,0.86) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  border-radius: 14px !important;
+  box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,0.96) !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+}
+.glass-metric-card-elevated:hover {
+  background: rgba(255,255,255,0.97) !important;
+  box-shadow: var(--glass-shadow-md), inset 0 1px 0 rgba(255,255,255,1) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Modern Stock Hero — glacial elevated panel */
+.modern-stock-hero {
+  background: rgba(255,255,255,0.90) !important;
+  backdrop-filter: blur(24px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(200%) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  border-radius: 20px !important;
+  box-shadow: var(--glass-shadow-md), inset 0 1px 1.5px rgba(255,255,255,0.98) !important;
+}
+
+/* =========================================================
+   GLASS INDICATOR MODAL — Image 3 floating card style
+   ========================================================= */
+.MuiDialog-paper {
+  background: rgba(255,255,255,0.96) !important;
+  backdrop-filter: blur(32px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(200%) !important;
+  border: 1px solid rgba(226,232,240,0.60) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--glass-shadow-lg), inset 0 1px 0 rgba(255,255,255,1) !important;
+}
+
+/* =========================================================
+   GLASS BENTO STOCK CARDS — Universe Grid spotlight cards
+   ========================================================= */
+.glass-bento-stock-card {
+  background: rgba(255,255,255,0.82) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(226,232,240,0.70) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 16px -2px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.90) !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+}
+.glass-bento-stock-card:hover {
+  background: rgba(255,255,255,0.96) !important;
+  box-shadow: 0 12px 28px -4px rgba(37,99,235,0.10), inset 0 1px 0 rgba(255,255,255,1) !important;
+  border-color: rgba(147,197,253,0.55) !important;
+  transform: translateY(-2px) !important;
+}
+.glass-bento-stock-card.selected {
+  background: rgba(239,246,255,0.92) !important;
+  border-color: rgba(59,130,246,0.50) !important;
+  box-shadow: 0 0 0 1.5px rgba(59,130,246,0.30), 0 8px 20px -4px rgba(37,99,235,0.12), inset 0 1px 0 rgba(255,255,255,1) !important;
+}
+
+/* =========================================================
+   UI-LAYOUTS SPOTLIGHT CARD — cursor reactive glass tile
+   ========================================================= */
+.ui-layouts-spotlight-card {
+  background: rgba(255,255,255,0.82) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
+  border: 1px solid rgba(226,232,240,0.70) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 4px 16px -2px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.90) !important;
+  transition: box-shadow 0.22s cubic-bezier(0.16,1,0.3,1), border-color 0.22s ease !important;
+}
+
+/* =========================================================
+   TOP INDICES BAR — glacial ticker pills
+   ========================================================= */
+.top-indices-bar {
+  background: rgba(255,255,255,0.84) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+  border-bottom: 1px solid rgba(226,232,240,0.55) !important;
+  box-shadow: 0 2px 12px -4px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.95) !important;
+}
+.index-ticker-card {
+  background: rgba(255,255,255,0.80) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 2px 8px -1px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.85) !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+}
+.index-ticker-card.selected,
+.index-ticker-card:hover {
+  background: rgba(255,255,255,0.97) !important;
+  box-shadow: 0 6px 16px -3px rgba(37,99,235,0.09), inset 0 1px 0 rgba(255,255,255,1) !important;
+}
+
+/* =========================================================
+   GLASS DROPDOWN — liquid-glass menu panel enhancements
+   ========================================================= */
+.glass-dropdown-menu {
+  background: rgba(255,255,255,0.96) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226,232,240,0.60) !important;
+  border-radius: 16px !important;
+  box-shadow: 0 20px 48px -8px rgba(15,23,42,0.08), 0 8px 16px -4px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.96) !important;
+}
+
+/* =========================================================
+   GLASS PANEL UTILITY CLASSES
+   ========================================================= */
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border-soft);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+}
+.glass-panel-elevated {
+  background: var(--glass-bg-dense);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border-soft);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-shadow-md), var(--glass-specular);
+}
+.glass-pill {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur-light);
+  -webkit-backdrop-filter: var(--glass-blur-light);
+  border: var(--glass-border-soft);
+  border-radius: 9999px;
+  box-shadow: var(--glass-shadow), var(--glass-specular-sm);
+}
+
+/* =========================================================
+   LIQUID GLASS INTENSITY ENHANCEMENTS
+   ========================================================= */
+.ui-liquid-glass {
+  position: relative;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: var(--glass-border-soft);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--glass-shadow), var(--glass-specular);
+  overflow: hidden;
+}
+.ui-liquid-glass.subtle {
+  background: var(--glass-bg-light);
+  backdrop-filter: var(--glass-blur-light);
+  -webkit-backdrop-filter: var(--glass-blur-light);
+}
+.ui-liquid-glass.glacial {
+  background: var(--glass-bg-dense);
+  backdrop-filter: var(--glass-blur-heavy);
+  -webkit-backdrop-filter: var(--glass-blur-heavy);
+  box-shadow: var(--glass-shadow-md), var(--glass-specular);
+}
+.liquid-glass-specular {
+  display: none !important;
+}
+.liquid-glass-content {
+  position: relative;
+  z-index: 2;
+}
+
+/* =========================================================
+   TOP INDICES BAR — ribbon cards glacial glass
+   ========================================================= */
+.top-indices-bar-container {
+  background: rgba(255,255,255,0.86) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+}
+.indices-meta-strip {
+  background: rgba(248,250,252,0.80) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border-bottom: 1px solid rgba(226,232,240,0.55) !important;
+}
+.index-ribbon-card {
+  background: rgba(255,255,255,0.82) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  box-shadow: 0 2px 8px -1px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.85) !important;
+  border-radius: 14px !important;
+  transition: all 0.22s cubic-bezier(0.16,1,0.3,1) !important;
+}
+.index-ribbon-card:hover {
+  background: rgba(255,255,255,0.97) !important;
+  box-shadow: 0 6px 20px -3px rgba(37,99,235,0.10), inset 0 1px 0 rgba(255,255,255,1) !important;
+  transform: translateY(-1px) !important;
+  border-color: rgba(147,197,253,0.55) !important;
+}
+.index-ribbon-card.selected {
+  background: rgba(239,246,255,0.92) !important;
+  border-color: rgba(59,130,246,0.45) !important;
+  box-shadow: 0 0 0 1.5px rgba(59,130,246,0.25), 0 6px 16px -3px rgba(37,99,235,0.12), inset 0 1px 0 rgba(255,255,255,0.96) !important;
+}
+
+/* Tick flash animation for price changes */
+.index-ribbon-card.tick-up {
+  animation: tickUpFlash 1.5s ease-out forwards !important;
+}
+.index-ribbon-card.tick-down {
+  animation: tickDownFlash 1.5s ease-out forwards !important;
+}
+@keyframes tickUpFlash {
+  0%   { background: rgba(209,250,229,0.90); border-color: rgba(52,211,153,0.55); }
+  100% { background: rgba(255,255,255,0.82); border-color: rgba(226,232,240,0.65); }
+}
+@keyframes tickDownFlash {
+  0%   { background: rgba(254,226,226,0.90); border-color: rgba(252,165,165,0.55); }
+  100% { background: rgba(255,255,255,0.82); border-color: rgba(226,232,240,0.65); }
+}
+
+/* =========================================================
+   REFRESH CONTROL BUTTONS — glacial glass pills
+   ========================================================= */
+.refresh-control-btn {
+  background: rgba(255,255,255,0.82) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  border-radius: 9px !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.85) !important;
+  transition: all 0.18s ease !important;
+}
+.refresh-control-btn:hover {
+  background: rgba(255,255,255,0.97) !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06), inset 0 1px 0 rgba(255,255,255,1) !important;
+}
+
+/* =========================================================
+   GLASS SEARCH BOX — universe grid and other controls
+   ========================================================= */
+.universe-search-box-glass {
+  background: rgba(255,255,255,0.85) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 1px 1px rgba(255,255,255,0.85) !important;
+  transition: all 0.18s ease !important;
+}
+.universe-search-box-glass:focus-within {
+  border-color: rgba(59,130,246,0.45) !important;
+  box-shadow: 0 0 0 3px rgba(59,130,246,0.10), inset 0 1px 1px rgba(255,255,255,0.9) !important;
+}
+.universe-sort-group-glass {
+  background: rgba(255,255,255,0.85) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1px solid rgba(226,232,240,0.65) !important;
+  border-radius: 12px !important;
+}
+
+/* ================================================================
+   GLACIAL SPACING + APPLE IPHONE GLASS DESIGN SYSTEM
+   Elevated spacing, breathing room, and pure frosted glass depth
+   ================================================================ */
+
+/* ── App Canvas: Ambient Refractive Canvas (Apple iOS Glass Depth) ── */
+html, body, #root {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.025) 0%, transparent 65%),
+    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 60%, #eef3f8 100%) !important;
+  background-attachment: fixed !important;
+}
+
+/* ── Main Layout: Sleek Full Height ── */
+.main-layout {
+  gap: 0px;
+  background: transparent;
+  height: calc(100vh - 64px) !important;
+  max-height: calc(100vh - 64px) !important;
+}
+
+/* ── Content Workspace: Generous, Comfortable Breathing Room ── */
+.content-workspace {
+  padding: 1.85rem 2.5rem 4.5rem 2.5rem !important;
+  background: transparent !important;
+}
+@media (max-width: 1200px) {
+  .content-workspace {
+    padding: 1.5rem 1.8rem 3.5rem 1.8rem !important;
+  }
+}
+@media (max-width: 768px) {
+  .content-workspace {
+    padding: 1.1rem 1rem 3rem 1rem !important;
+  }
+}
+
+/* ── TopIndicesBar: Floating Glass Island with Clean Elevation ── */
+.top-indices-bar-container {
+  margin-bottom: 1.15rem !important;
+  border-radius: 22px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow:
+    0 4px 16px -2px rgba(15, 23, 42, 0.025),
+    inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+  overflow: hidden !important;
+}
+.indices-meta-strip {
+  padding: 0.8rem 1.6rem !important;
+  background: rgba(248, 250, 252, 0.70) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.55) !important;
+}
+.indices-cards-scroll-container {
+  padding: 1rem 1.4rem 1.25rem 1.4rem !important;
+  gap: 1rem !important;
+}
+.index-ribbon-card {
+  padding: 1rem 1.35rem !important;
+  min-width: 215px !important;
+  border-radius: 20px !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow:
+    0 4px 16px -2px rgba(15, 23, 42, 0.03),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.index-ribbon-card:hover {
+  background: rgba(255, 255, 255, 0.92) !important;
+  transform: translateY(-2px) !important;
+  box-shadow:
+    0 10px 24px -4px rgba(15, 23, 42, 0.08),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+}
+.index-ribbon-card.selected {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: rgba(37, 99, 235, 0.45) !important;
+  box-shadow:
+    0 8px 28px -4px rgba(37, 99, 235, 0.16),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+}
+
+/* ================================================================
+   INDEX VIEW (IndexStudio) — SPACIOUS GLACIAL ARCHITECTURE
+   ================================================================ */
+.index-studio-wrapper,
+.index-studio-container {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1.85rem !important;
+  width: 100% !important;
+  height: auto !important;
+  overflow: visible !important;
+  padding: 0 0 3.5rem 0 !important;
+  background: transparent !important;
+}
+
+/* ── Index Hero Banner ── */
+.index-hero-banner {
+  padding: 1.85rem 2.4rem !important;
+  border-radius: 24px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow:
+    0 6px 20px -3px rgba(15, 23, 42, 0.035),
+    0 2px 6px -1px rgba(15, 23, 42, 0.015),
+    inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+  margin-bottom: 0 !important;
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  text-rendering: optimizeLegibility !important;
+}
+.index-hero-main {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1.85rem !important;
+  margin-bottom: 1.6rem !important;
+}
+.index-identity-row {
+  display: flex !important;
+  align-items: center !important;
+  gap: 1.4rem !important;
+}
+.index-logo-badge {
+  width: 56px !important;
+  height: 56px !important;
+  border-radius: 16px !important;
+  background: rgba(255, 255, 255, 0.95) !important;
+  border: 1px solid rgba(226, 232, 240, 0.70) !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+  flex-shrink: 0 !important;
+}
+.index-hero-title {
+  font-size: 1.7rem !important;
+  letter-spacing: -0.03em !important;
+  font-weight: 800 !important;
+}
+.index-hero-desc {
+  margin-top: 0.35rem !important;
+  font-size: 0.86rem !important;
+  color: var(--text-secondary) !important;
+  line-height: 1.45 !important;
+}
+.index-hero-stats-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 1.6rem !important;
+  flex-wrap: wrap !important;
+}
+.index-hero-price-val {
+  font-size: 2.6rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  font-family: var(--font-mono) !important;
+}
+.index-hero-change-pill {
+  padding: 0.4rem 0.95rem !important;
+  border-radius: 9999px !important;
+  font-size: 0.85rem !important;
+  font-weight: 700 !important;
+  gap: 0.4rem !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8) !important;
+}
+
+/* ── Index Pulse Metrics Strip ── */
+.index-pulse-metrics-strip {
+  display: grid !important;
+  grid-template-columns: repeat(4, 1fr) !important;
+  gap: 1.25rem !important;
+  margin-top: 1.6rem !important;
+  padding-top: 1.6rem !important;
+  border-top: 1px solid rgba(226, 232, 240, 0.60) !important;
+}
+@media (max-width: 1024px) {
+  .index-pulse-metrics-strip { grid-template-columns: repeat(2, 1fr) !important; }
+}
+@media (max-width: 640px) {
+  .index-pulse-metrics-strip { grid-template-columns: 1fr !important; }
+}
+.pulse-metric-card {
+  padding: 1.25rem 1.4rem !important;
+  border-radius: 20px !important;
+  background: rgba(255, 255, 255, 0.70) !important;
+  backdrop-filter: blur(18px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.03), inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
+  min-height: 110px !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.pulse-metric-card:hover {
+  background: rgba(255, 255, 255, 0.92) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 10px 24px -4px rgba(15, 23, 42, 0.08), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+}
+
+/* ── Index Tabs Bar (iOS Segmented Dock) ── */
+.index-tabs-bar {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  border-top: 1px solid rgba(226, 232, 240, 0.60) !important;
+  padding: 1.1rem 0.25rem 0.25rem 0.25rem !important;
+  margin-top: 1.5rem !important;
+}
+.index-tabs-group {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.45rem !important;
+  background: rgba(241, 245, 249, 0.75) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  padding: 5px 6px !important;
+  border-radius: 16px !important;
+  border: 1px solid rgba(226, 232, 240, 0.60) !important;
+}
+.index-tab-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 0.65rem 1.25rem !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  color: #64748b !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 12px !important;
+  cursor: pointer !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.index-tab-btn:hover {
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.65) !important;
+}
+.index-tab-btn.active {
+  color: #2563eb !important;
+  background: #ffffff !important;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+  font-weight: 700 !important;
+}
+
+/* ── Index Overview Subtab Layout ── */
+.overview-tab-layout {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1.85rem !important;
+}
+.index-breadth-card {
+  padding: 1.6rem 2.2rem !important;
+  border-radius: 24px !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.04), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+  margin-bottom: 0 !important;
+}
+.breadth-progress-track {
+  height: 10px !important;
+  border-radius: 9999px !important;
+  margin-top: 0.85rem !important;
+}
+.index-chart-card {
+  margin-bottom: 0 !important;
+}
+.index-insights-card {
+  padding: 1.8rem 2.4rem !important;
+  border-radius: 26px !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.04), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+  margin-bottom: 0 !important;
+}
+.insights-grid {
+  gap: 1.35rem !important;
+}
+.insight-pill-item {
+  padding: 1.15rem 1.4rem !important;
+  border-radius: 18px !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+}
+.index-movers-bento-grid {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 1.85rem !important;
+  margin-bottom: 0 !important;
+}
+@media (max-width: 900px) {
+  .index-movers-bento-grid { grid-template-columns: 1fr !important; }
+}
+.movers-bento-card {
+  padding: 1.8rem 2.2rem !important;
+  border-radius: 26px !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.04), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+}
+.movers-list-body {
+  gap: 0.65rem !important;
+}
+.mover-row-item {
+  padding: 0.85rem 1.2rem !important;
+  border-radius: 16px !important;
+  background: rgba(248, 250, 252, 0.60) !important;
+  border: 1px solid rgba(226, 232, 240, 0.50) !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.mover-row-item:hover {
+  background: rgba(255, 255, 255, 0.95) !important;
+  border-color: rgba(226, 232, 240, 0.85) !important;
+  transform: translateX(3px) !important;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+}
+
+/* ================================================================
+   STOCK VIEW (Ticker Studio) — SPACIOUS GLACIAL ARCHITECTURE
+   ================================================================ */
+.ticker-studio-container {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1.85rem !important;
+  width: 100% !important;
+  padding-bottom: 4.5rem !important;
+}
+
+/* ── Stock Hero: Glacial iPhone Showcase ── */
+.modern-stock-hero {
+  padding: 1.85rem 2.4rem !important;
+  border-radius: 24px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow:
+    0 6px 20px -3px rgba(15, 23, 42, 0.035),
+    0 2px 6px -1px rgba(15, 23, 42, 0.015),
+    inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+  margin-bottom: 0 !important;
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  text-rendering: optimizeLegibility !important;
+}
+/* ── Stock Hero Top Row: Balanced 3-Column Glass Layout ── */
+.hero-top-row {
+  display: grid !important;
+  grid-template-columns: minmax(280px, 1.2fr) minmax(320px, 1.4fr) minmax(200px, auto) !important;
+  align-items: center !important;
+  gap: 2rem !important;
+  margin-bottom: 2rem !important;
+}
+@media (max-width: 1200px) {
+  .hero-top-row {
+    grid-template-columns: 1fr auto !important;
+    gap: 1.5rem !important;
+  }
+  .hero-center-range-module {
+    grid-column: 1 / -1 !important;
+    order: 3 !important;
+    max-width: 100% !important;
+  }
+}
+@media (max-width: 768px) {
+  .hero-top-row {
+    grid-template-columns: 1fr !important;
+  }
+  .hero-pricing-column {
+    align-items: flex-start !important;
+  }
+}
+
+.hero-identity-group {
+  display: flex !important;
+  align-items: center !important;
+  gap: 1.35rem !important;
+}
+.hero-symbol-title {
+  font-size: 2.2rem !important;
+  letter-spacing: -0.03em !important;
+  font-weight: 800 !important;
+}
+.hero-company-name {
+  margin-top: 0.25rem !important;
+  font-size: 0.98rem !important;
+  color: var(--text-secondary) !important;
+}
+.hero-chips-row {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 0.45rem !important;
+  margin-top: 0.6rem !important;
+}
+
+/* ── Center Module: 52-Week & Intraday Position Glass Card ── */
+.hero-center-range-module {
+  width: 100% !important;
+  max-width: 500px !important;
+  justify-self: center !important;
+}
+.hero-range-glass-card {
+  padding: 1.1rem 1.4rem !important;
+  background: rgba(248, 250, 252, 0.70) !important;
+  backdrop-filter: blur(20px) saturate(190%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(190%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  border-radius: 20px !important;
+  box-shadow:
+    0 4px 18px -2px rgba(15, 23, 42, 0.035),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.5) !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.hero-range-glass-card:hover {
+  background: rgba(255, 255, 255, 0.90) !important;
+  transform: translateY(-1px) !important;
+  box-shadow:
+    0 8px 24px -4px rgba(15, 23, 42, 0.06),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+}
+.range-card-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  margin-bottom: 0.85rem !important;
+}
+.range-indicator-beacon {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #3b82f6;
+  box-shadow: 0 0 8px #3b82f6;
+  display: inline-block;
+}
+.range-label-title {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+  color: var(--text-muted) !important;
+}
+.range-pct-badge {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  color: var(--primary) !important;
+  background: rgba(239, 246, 255, 0.85) !important;
+  border: 1px solid rgba(191, 219, 254, 0.70) !important;
+  padding: 2px 8px !important;
+  border-radius: 9999px !important;
+}
+.range-track-container {
+  position: relative !important;
+  width: 100% !important;
+  height: 7px !important;
+  border-radius: 9999px !important;
+  background: rgba(226, 232, 240, 0.80) !important;
+  margin-bottom: 0.75rem !important;
+  overflow: visible !important;
+}
+.range-track-fill {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  height: 100% !important;
+  border-radius: 9999px !important;
+  background: linear-gradient(90deg, rgba(59, 130, 246, 0.50) 0%, rgba(37, 99, 235, 0.85) 100%) !important;
+  transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.range-track-disc {
+  position: absolute !important;
+  top: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  width: 19px !important;
+  height: 19px !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.98) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1.5px solid rgba(59, 130, 246, 0.45) !important;
+  box-shadow:
+    0 2px 8px rgba(37, 99, 235, 0.25),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1),
+    0 0 0 3px rgba(59, 130, 246, 0.12) !important;
+  transition: left 0.6s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  z-index: 2 !important;
+  cursor: pointer !important;
+}
+.range-endpoints-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  font-size: 0.72rem !important;
+}
+.range-endpoint-item {
+  display: flex !important;
+  flex-direction: column !important;
+}
+.range-endpoint-lbl {
+  font-size: 0.64rem !important;
+  font-weight: 700 !important;
+  color: var(--text-subtle) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+}
+.range-endpoint-val {
+  font-family: var(--font-mono) !important;
+  font-weight: 700 !important;
+  color: var(--text-main) !important;
+  font-size: 0.78rem !important;
+}
+.range-endpoint-item.high {
+  align-items: flex-end !important;
+}
+.day-range-badge {
+  align-items: center !important;
+  background: rgba(255, 255, 255, 0.80) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  padding: 2px 10px !important;
+  border-radius: 9999px !important;
+}
+.endpoint-val-day {
+  font-family: var(--font-mono) !important;
+  font-weight: 700 !important;
+  color: #2563eb !important;
+  font-size: 0.74rem !important;
+}
+
+/* ── Right Column: Pricing Display ── */
+.hero-pricing-column {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  justify-content: center !important;
+}
+.hero-price-display {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 0.45rem !important;
+}
+.hero-price-label {
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  color: var(--text-subtle) !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+}
+.hero-current-price-val {
+  font-size: 2.85rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.03em !important;
+  font-family: var(--font-mono) !important;
+  line-height: 1 !important;
+  color: var(--text-main) !important;
+}
+.hero-metrics-grid {
+  display: grid !important;
+  grid-template-columns: repeat(5, 1fr) !important;
+  gap: 1.15rem !important;
+  border-top: 1px solid rgba(226, 232, 240, 0.60) !important;
+  padding-top: 1.85rem !important;
+  margin-top: 0.5rem !important;
+}
+@media (max-width: 1100px) {
+  .hero-metrics-grid { grid-template-columns: repeat(3, 1fr) !important; }
+}
+@media (max-width: 800px) {
+  .hero-metrics-grid { grid-template-columns: repeat(2, 1fr) !important; }
+}
+.hero-metrics-grid .quick-stat-item {
+  padding: 1rem 1.3rem !important;
+  border-radius: 18px !important;
+  background: rgba(255, 255, 255, 0.65) !important;
+  backdrop-filter: blur(14px) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  border: 1px solid rgba(226, 232, 240, 0.60) !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), 0 2px 8px rgba(15, 23, 42, 0.02) !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.hero-metrics-grid .quick-stat-item:hover {
+  background: rgba(255, 255, 255, 0.92) !important;
+  transform: translateY(-2px) !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06), inset 0 1px 1px rgba(255, 255, 255, 1) !important;
+}
+
+/* ── Chart Card: Pure Apple Glass ── */
+.chart-card {
+  border-radius: 26px !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: blur(32px) saturate(210%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(210%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow:
+    0 24px 56px -12px rgba(15, 23, 42, 0.05),
+    0 8px 24px -4px rgba(15, 23, 42, 0.025),
+    inset 0 1px 2px rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45) !important;
+  margin-bottom: 0 !important;
+  overflow: hidden !important;
+}
+.chart-toolbar {
+  padding: 1.1rem 1.6rem !important;
+  gap: 1rem !important;
+  background: rgba(248, 250, 252, 0.70) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.60) !important;
+}
+.timeframe-button-group {
+  padding: 4px 6px !important;
+  border-radius: 14px !important;
+  background: rgba(241, 245, 249, 0.75) !important;
+}
+.timeframe-btn {
+  padding: 0.45rem 0.85rem !important;
+  border-radius: 10px !important;
+  font-size: 0.78rem !important;
+}
+
+/* ── Tab Navigation Strip (iOS Glass Dock) ── */
+.tabs-navigation-strip {
+  padding: 0.55rem 0.85rem !important;
+  gap: 0.55rem !important;
+  border-radius: 22px !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow:
+    0 12px 32px -6px rgba(15, 23, 42, 0.06),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+  margin: 0.35rem 0 !important;
+  overflow-x: auto !important;
+}
+.tab-nav-btn {
+  border-radius: 14px !important;
+  padding: 0.75rem 1.3rem !important;
+  gap: 0.75rem !important;
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.tab-nav-btn:hover {
+  background: rgba(241, 245, 249, 0.85) !important;
+  transform: none !important;
+}
+.tab-nav-btn.active {
+  background: #ffffff !important;
+  color: #2563eb !important;
+  box-shadow: 0 3px 12px rgba(37, 99, 235, 0.12), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+}
+
+/* ── Tab Content Panels & Metrics ── */
+.tab-content-panel {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1.85rem !important;
+  margin-top: 0.35rem !important;
+}
+.stats-card,
+.signal-verdict-card,
+.glass-panel-elevated {
+  padding: 1.85rem 2.2rem !important;
+  border-radius: 26px !important;
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  box-shadow:
+    0 16px 40px -10px rgba(15, 23, 42, 0.04),
+    0 4px 16px -2px rgba(15, 23, 42, 0.02),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45) !important;
+  margin-bottom: 0 !important;
+}
+.card-title {
+  font-size: 1.1rem !important;
+  font-weight: 700 !important;
+  margin-bottom: 1.6rem !important;
+  gap: 0.75rem !important;
+}
+.metrics-table-grid {
+  gap: 1.85rem !important;
+}
+.metric-row {
+  padding: 0.75rem 0.35rem !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.55) !important;
+}
+
+/* ── Header: Luminous iOS Bar ── */
+.top-header {
+  height: 64px !important;
+  padding: 0 2rem !important;
+  background: rgba(255, 255, 255, 0.86) !important;
+  backdrop-filter: blur(32px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(32px) saturate(200%) !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.55) !important;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.95),
+    0 6px 20px -4px rgba(15, 23, 42, 0.04) !important;
+}
+.brand-icon-box {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 11px !important;
+  background: linear-gradient(135deg, rgba(37,99,235,0.92) 0%, rgba(59,130,246,0.82) 100%) !important;
+  backdrop-filter: blur(10px) !important;
+  box-shadow: 0 2px 10px rgba(37,99,235,0.28), inset 0 1px 0 rgba(255,255,255,0.3) !important;
+}
+
+/* ── Watchlist Sidebar: Apple Translucent Sidebar ── */
+.modern-sidebar {
+  background: rgba(248, 250, 252, 0.86) !important;
+  backdrop-filter: blur(28px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  border-right: 1px solid rgba(226, 232, 240, 0.55) !important;
+  box-shadow: 4px 0 28px -6px rgba(15, 23, 42, 0.05) !important;
+}
+.sidebar-stock-row {
+  padding: 0.85rem 1.15rem !important;
+  border-radius: 14px !important;
+  margin-bottom: 3px !important;
+}
+.sidebar-section-content {
+  padding: 0.95rem 1.15rem !important;
+}
+.sidebar-section-header {
+  margin-bottom: 0.85rem !important;
+}
+
+/* ── Glass Search Command Palette ── */
+.search-input-wrapper {
+  padding: 0.58rem 1.15rem !important;
+  border-radius: 16px !important;
+}
+.search-input {
+  font-size: 0.88rem !important;
+}
+
+/* ── News, Tables & Finishing Touches ── */
+.news-cards-grid {
+  gap: 1.35rem !important;
+}
+.news-card-item {
+  padding: 1.4rem 1.6rem !important;
+  border-radius: 20px !important;
+}
+.glass-bento-stock-card {
+  padding: 1rem !important;
+  border-radius: 20px !important;
+  box-shadow:
+    0 4px 16px -2px rgba(15, 23, 42, 0.04),
+    inset 0 1px 1px rgba(255, 255, 255, 0.92) !important;
+}
+.glacial-switch-root {
+  flex-shrink: 0;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.40) !important;
+  border-radius: 9999px !important;
+  border: 2px solid rgba(255, 255, 255, 0.8) !important;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.55) !important;
+}
+
+/* ── Constituents Tab: Apple Glassmorphism ── */
+.constituents-tab-layout {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 1.6rem !important;
+}
+.constituents-toolbar-glass {
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  border-radius: 22px !important;
+  padding: 1.15rem 1.6rem !important;
+  gap: 1.25rem !important;
+  box-shadow:
+    0 12px 32px -6px rgba(15, 23, 42, 0.04),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+}
+.constituents-search-box {
+  padding: 0.55rem 1rem !important;
+  border-radius: 14px !important;
+  background: rgba(248, 250, 252, 0.85) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+}
+.filter-btn-pill {
+  padding: 0.5rem 1rem !important;
+  border-radius: 12px !important;
+  font-size: 0.82rem !important;
+  gap: 0.5rem !important;
+  background: rgba(248, 250, 252, 0.85) !important;
+  border: 1px solid rgba(226, 232, 240, 0.60) !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+.filter-btn-pill.active {
+  background: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+  border-color: rgba(37, 99, 235, 0.35) !important;
+}
+.constituents-table-container {
+  background: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  border-radius: 26px !important;
+  box-shadow:
+    0 16px 40px -10px rgba(15, 23, 42, 0.04),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.45) !important;
+  overflow: hidden !important;
+}
+.constituents-table th {
+  padding: 1rem 1.4rem !important;
+  background: rgba(248, 250, 252, 0.75) !important;
+  backdrop-filter: blur(14px) !important;
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.04em !important;
+  text-transform: uppercase !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.60) !important;
+}
+.constituents-table td {
+  padding: 0.95rem 1.4rem !important;
+  border-bottom: 1px solid rgba(226, 232, 240, 0.45) !important;
+}
+.constituent-table-row {
+  transition: all 0.18s ease !important;
+}
+.constituent-table-row:hover {
+  background: rgba(239, 246, 255, 0.65) !important;
+}
+
+/* ── Options Chain Glass Polishing ── */
+.glass-metric-tile {
+  background: rgba(255, 255, 255, 0.75) !important;
+  backdrop-filter: blur(16px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  border-radius: 18px !important;
+  padding: 0.75rem 1.15rem !important;
+  gap: 0.85rem !important;
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9), 0 2px 8px rgba(15, 23, 42, 0.03) !important;
+}
+.data-table-container {
+  border-radius: 24px !important;
+  overflow: hidden !important;
+  border: 1px solid rgba(226, 232, 240, 0.65) !important;
+  background: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(28px) saturate(200%) !important;
+  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.04), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
+}
+.styled-data-table th {
+  padding: 0.95rem 1.25rem !important;
+  font-size: 0.75rem !important;
+}
+.styled-data-table td {
+  padding: 0.85rem 1.25rem !important;
+}
+
+
