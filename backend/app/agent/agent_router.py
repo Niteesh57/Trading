@@ -1,7 +1,10 @@
+import logging
 from fastapi import APIRouter, HTTPException, Body
 from typing import Dict, Any, Optional
 from pydantic import BaseModel
 from .options_agent import options_agent
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/agent", tags=["Gemini Options Intelligence Agent"])
 
@@ -26,8 +29,8 @@ def analyze_option_endpoint(payload: OptionAnalysisRequest):
     - capital_plan (can_buy, max_risk_amount, target_profit, stop_loss_plan)
     """
     try:
-        symbol = payload.symbol.upper()
-        contract = payload.contract
+        symbol = (payload.symbol or "STOCK").upper()
+        contract = payload.contract or {}
         current_price = payload.currentPrice or 100.0
 
         analysis = options_agent.analyze_option_contract(
@@ -37,4 +40,9 @@ def analyze_option_endpoint(payload: OptionAnalysisRequest):
         )
         return analysis
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Options Agent analysis failed: {str(e)}")
+        logger.exception(f"Options Agent analysis encountered an issue for {payload.symbol}: {e}")
+        return options_agent._generate_emergency_fallback(
+            symbol=payload.symbol or "STOCK",
+            contract=payload.contract or {},
+            current_price=payload.currentPrice or 100.0
+        )
