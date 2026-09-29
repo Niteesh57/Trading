@@ -601,7 +601,7 @@ export default function TradingChart({
     return INDICATORS_REGISTRY.filter((ind) => !!activeIndicators[ind.id]);
   }, [activeIndicators]);
 
-  if (loading && (!historyData || !historyData.candles || historyData.candles.length === 0)) {
+  if (!historyData || !historyData.candles || historyData.candles.length === 0) {
     return <ChartSkeleton />;
   }
 

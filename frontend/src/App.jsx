@@ -569,6 +569,7 @@ export default function App() {
           selectedIndex={selectedIndex}
           onSelectIndex={(idx) => {
             setSelectedIndex(idx);
+            setIndexStudioTab('overview');
             setNavSection('indices');
             setSelectedSector('All');
             setCurrentView('indices');
@@ -612,6 +613,7 @@ export default function App() {
             selectedIndex={selectedIndex}
             onSelectIndex={(idxId) => {
               setSelectedIndex(idxId);
+              setIndexStudioTab('overview');
               setNavSection('indices');
               setCurrentView('indices');
             }}

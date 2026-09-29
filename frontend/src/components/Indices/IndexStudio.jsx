@@ -386,6 +386,22 @@ export default function IndexStudio({
               <span className="chart-update-label">Chart Updated:</span>
               <span className="chart-update-time">{formattedChartUpdatedET}</span>
             </div>
+
+            {/* Quick-Scroll Direct Anchor to Chart */}
+            <button
+              type="button"
+              className="jump-to-chart-pill"
+              onClick={() => {
+                if (onChangeTab && activeTab !== 'overview') onChangeTab('overview');
+                setTimeout(() => {
+                  document.getElementById('index-candlestick-chart')?.scrollIntoView({ behavior: 'smooth' });
+                }, 50);
+              }}
+              title="View full interactive candlestick chart below"
+            >
+              <BarChart2 size={13} />
+              <span>Interactive Chart ↓</span>
+            </button>
           </div>
 
           {/* Executive Market Pulse Bento Strip (Day Range, 52W Range, Total Cap, Breadth A/D) */}
@@ -591,7 +607,7 @@ export default function IndexStudio({
           )}
 
           {/* Main Candlestick Chart */}
-          <div className="index-chart-card">
+          <div className="index-chart-card" id="index-candlestick-chart">
             <TradingChart
               symbol={indexMeta?.symbol || `^${indexId}`}
               historyData={historyData}
