@@ -26,7 +26,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { formatCurrency, formatLargeNumber, formatPercent } from '../../utils/formatters';
-import { getInvestors, getInvestorProfile, getInvestorCategories } from '../../services/api';
+import { getInvestors, getInvestorProfile, getInvestorCategories, syncInvestor } from '../../services/api';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
 import InvestorAvatar from './InvestorAvatar';
 import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
@@ -198,7 +198,7 @@ export default function InvestorsHub({
     setIsSyncing(true);
     setSyncMessage('Initiated live sync with SEC EDGAR & Wikipedia...');
     try {
-      await fetch(`/api/investors/sync/${selectedInvestorId}`, { method: 'POST' });
+      await syncInvestor(selectedInvestorId);
       setTimeout(async () => {
         const refreshed = await getInvestorProfile(selectedInvestorId);
         setDetailData(refreshed);

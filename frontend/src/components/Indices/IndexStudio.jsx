@@ -83,9 +83,13 @@ export default function IndexStudio({
 
   // 1. Fetch Index Performance Analysis (Breadth, Drag, Boost, Sectors, Insights)
   const fetchAnalysis = useCallback(async (force = false) => {
-    setLoadingAnalysis(true);
+    // Only show full skeleton on initial cold mount when data is empty
+    setAnalysisData((prev) => {
+      if (!prev) setLoadingAnalysis(true);
+      return prev;
+    });
     try {
-      const data = await getIndexAnalysis(indexId, force);
+      const data = await getIndexAnalysis(indexId, force, false);
       setAnalysisData(data);
     } catch (err) {
       console.error('Error fetching index analysis:', err);
@@ -345,6 +349,11 @@ export default function IndexStudio({
                     <Clock size={13} className="closed-clock-icon" />
                     <span className="closed-status-bold">MARKET CLOSED</span>
                     <span className="closed-hours-detail">(Hours: 9:30 AM – 4:00 PM ET)</span>
+                  </span>
+                )}
+                {analysisData?.is_syncing && (
+                  <span className="index-sync-beacon-pill" title="Live quotes updating asynchronously in background">
+                    <span className="sync-pulse-dot" /> LIVE SYNCING
                   </span>
                 )}
               </div>

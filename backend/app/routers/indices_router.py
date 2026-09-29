@@ -7,6 +7,7 @@ from ..services.indices_service import (
     get_index_options,
     get_index_performance_analysis,
     get_index_constituents_list,
+    warm_up_indices_cache,
     INDEX_CONFIG
 )
 
@@ -65,10 +66,21 @@ def get_index_options_endpoint(
     return data
 
 
+@router.get("/warmup")
+def warmup_indices_endpoint():
+    """
+    Warmup endpoint called by Google Cloud Scheduler or deployment hooks
+    to pre-warm indices cache and prevent cold-start latency on Cloud Run.
+    """
+    res = warm_up_indices_cache()
+    return {"status": "ok", "warmup": res}
+
+
 @router.get("/{index_id}/analysis")
 def get_index_analysis_endpoint(
     index_id: str,
-    refresh: bool = Query(False, description="Force refresh live quotes bypassing 5-minute cache")
+    refresh: bool = Query(False, description="Force refresh live quotes bypassing cache"),
+    include_all: bool = Query(False, description="Include full constituent objects array (default False for slim 12KB payload)")
 ):
     """
     Comprehensive performance analysis:
@@ -78,9 +90,10 @@ def get_index_analysis_endpoint(
     - Top 10 % Losers and % Gainers
     - Sector Heatmap: Average return and advance/decline distribution per sector
     - Automated Algorithmic Market Insights
+    - Zero blocking latency via Stale-While-Revalidate (SWR)
     """
     idx = index_id.upper()
-    data = get_index_performance_analysis(idx, force_refresh=refresh)
+    data = get_index_performance_analysis(idx, force_refresh=refresh, include_all=include_all)
     if "error" in data and not data.get("is_volatility_index") and not data.get("total_constituents"):
         raise HTTPException(status_code=404, detail=data["error"])
     return data
@@ -115,4 +128,5 @@ def get_index_constituents_endpoint(
     if "error" in data:
         raise HTTPException(status_code=404, detail=data["error"])
     return data
+
 

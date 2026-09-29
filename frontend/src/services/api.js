@@ -2,7 +2,7 @@
  * API Service for communicating with FastAPI Backend
  */
 
-const API_BASE = '/api';
+const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export async function searchStocks(query, limit = 25) {
   if (!query || !query.trim()) return [];
@@ -46,11 +46,12 @@ export async function getIndexOptions(indexId, expiration = null, underlying = '
   return await res.json();
 }
 
-export async function getIndexAnalysis(indexId, refresh = false) {
-  const url = refresh
-    ? `${API_BASE}/indices/${encodeURIComponent(indexId)}/analysis?refresh=true`
-    : `${API_BASE}/indices/${encodeURIComponent(indexId)}/analysis`;
-  const res = await fetch(url);
+export async function getIndexAnalysis(indexId, refresh = false, includeAll = false) {
+  const params = new URLSearchParams();
+  if (refresh) params.set('refresh', 'true');
+  if (includeAll) params.set('include_all', 'true');
+  const query = params.toString() ? `?${params.toString()}` : '';
+  const res = await fetch(`${API_BASE}/indices/${encodeURIComponent(indexId)}/analysis${query}`);
   if (!res.ok) throw new Error(`Failed to fetch performance analysis for index ${indexId}`);
   return await res.json();
 }
@@ -168,6 +169,27 @@ export async function getInvestorActivity(investorId, limit = 50) {
 export async function getInvestorCategories() {
   const res = await fetch(`${API_BASE}/investors/categories`);
   if (!res.ok) throw new Error('Failed to fetch investor categories');
+  return await res.json();
+}
+
+export async function syncInvestor(investorId) {
+  const res = await fetch(`${API_BASE}/investors/sync/${encodeURIComponent(investorId)}`, {
+    method: 'POST',
+  });
+  if (!res.ok) throw new Error(`Failed to sync investor ${investorId}`);
+  return await res.json();
+}
+
+export async function analyzeOptionContract(payload) {
+  const res = await fetch(`${API_BASE}/agent/analyze-option`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(errData.detail || `Agent API returned status ${res.status}`);
+  }
   return await res.json();
 }
 

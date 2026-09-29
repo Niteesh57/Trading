@@ -18,6 +18,7 @@ import {
   Compass
 } from 'lucide-react';
 import { formatCurrency, formatVolume } from '../../utils/formatters';
+import { analyzeOptionContract } from '../../services/api';
 
 export default function OptionsAgentModal({
   isOpen,
@@ -69,17 +70,7 @@ export default function OptionsAgentModal({
           currentPrice: currentPrice || 100,
         };
 
-        const res = await fetch('http://127.0.0.1:8000/api/agent/analyze-option', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
-        });
-
-        if (!res.ok) {
-          throw new Error(`Agent API returned status ${res.status}`);
-        }
-
-        const data = await res.json();
+        const data = await analyzeOptionContract(payload);
         if (isMounted) {
           setAnalysis(data);
           setLoading(false);

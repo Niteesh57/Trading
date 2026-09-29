@@ -4,17 +4,28 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
-from .config import CORS_ORIGINS, HOST, PORT, DATABASE_PATH
+from .config import CORS_ORIGINS, HOST, PORT, DATABASE_PATH, FRONTEND_DIST
 from .routers.stocks_router import router as stocks_router
 from .routers.ticker_router import router as ticker_router
 from .agent.agent_router import router as agent_router
 from .routers.investors_router import router as investors_router
 from .routers.indices_router import router as indices_router
 
+from contextlib import asynccontextmanager
+import threading
+from .services.indices_service import warm_up_indices_cache
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Pre-warm indices cache in background immediately on Cloud Run container startup
+    threading.Thread(target=warm_up_indices_cache, daemon=True, name="startup-warmup").start()
+    yield
+
 app = FastAPI(
     title="Market Intelligence & Technicals API",
     description="High-performance backend powered by SQLite universe and Yahoo Finance",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan
 )
 
 # CORS Middleware
@@ -49,8 +60,6 @@ def health_check():
 # ============================================================================
 # Frontend SPA & Static Assets Serving (Cloud Run Single-Container Deployment)
 # ============================================================================
-FRONTEND_DIST = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
-
 if FRONTEND_DIST.exists() and (FRONTEND_DIST / "index.html").exists():
     if (FRONTEND_DIST / "assets").exists():
         app.mount("/assets", StaticFiles(directory=str(FRONTEND_DIST / "assets")), name="assets")

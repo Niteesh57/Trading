@@ -3,10 +3,13 @@ Configuration for US Stock Universe & Index Scraper Pipeline
 """
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+load_dotenv(override=False)
 
 # Paths
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE_PATH = BASE_DIR / "trading.db"
+DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(BASE_DIR / "trading.db")))
 
 # Finnhub API Configuration
 # Reads from environment variable if present, otherwise uses default key provided in test.py

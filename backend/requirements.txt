@@ -13,3 +13,4 @@ tqdm>=4.66.0
 supabase
 pymssql>=2.2.8
 pyodbc>=5.0.0
+python-dotenv>=1.0.0

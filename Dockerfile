@@ -5,6 +5,10 @@ FROM node:20-alpine AS frontend-builder
 
 WORKDIR /build/frontend
 
+# Frontend build-time environment variables
+ENV VITE_API_BASE_URL=/api \
+    VITE_BACKEND_URL=http://127.0.0.1:8000
+
 # Copy dependency manifests first for layer caching
 COPY frontend/package*.json ./
 
@@ -23,10 +27,30 @@ RUN npm run build
 FROM python:3.11-slim
 
 # Prevent Python from writing .pyc files and buffer stdout/stderr
+# All environment variables directly embedded for private repository deployment
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PORT=8080 \
-    HOST=0.0.0.0
+    HOST=0.0.0.0 \
+    DB_TYPE=mssql \
+    DB_SERVER=trading1.database.windows.net \
+    DB_PORT=1433 \
+    DB_USER=trading1 \
+    DB_PASSWORD=nagi@123 \
+    DB_NAME=tradingdb \
+    DATABASE_PATH=/app/WorkAround/trading.db \
+    FRONTEND_DIST=/app/frontend/dist \
+    CORS_ORIGINS="*" \
+    GEMINI_API_KEY=AQ.Ab8RN6KgWA_JI7Fa0eCDzmxSYbxppOgya2CgeXZdQRBbYTtZfQ \
+    GOOGLE_CLOUD_PROJECT=jave-505605 \
+    GOOGLE_CLOUD_LOCATION=us-central1 \
+    GEMINI_FLASH_MODEL=gemini-3.8-flash \
+    FINNHUB_API_KEY=d3bm6f1r01qqg7bv6regd3bm6f1r01qqg7bv6rf0 \
+    CACHE_TTL_HISTORY=120 \
+    CACHE_TTL_OVERVIEW=300 \
+    CACHE_TTL_OPTIONS=300 \
+    CACHE_TTL_FINANCIALS=3600 \
+    CACHE_TTL_NEWS=600
 
 WORKDIR /app
 

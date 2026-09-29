@@ -1,4 +1,9 @@
 import os
+from pathlib import Path
+from dotenv import load_dotenv
+
+# Ensure environment variables are loaded
+load_dotenv(override=False)
 
 # User-provided Gemini & Google Cloud Project Config
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "AQ.Ab8RN6KgWA_JI7Fa0eCDzmxSYbxppOgya2CgeXZdQRBbYTtZfQ")
