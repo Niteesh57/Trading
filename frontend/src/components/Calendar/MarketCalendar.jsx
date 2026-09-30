@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -24,6 +24,52 @@ import { AvatarLogo } from '../untitledui/AvatarLogo';
 import { getMarketCalendarEvents } from '../../services/api';
 import { formatCurrency, formatLargeNumber } from '../../utils/formatters';
 import MarketNewsFeed from './MarketNewsFeed';
+
+export function getUSEasternTime() {
+  try {
+    const formatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+      hour12: false,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    });
+    const parts = formatter.formatToParts(new Date());
+    const val = {};
+    parts.forEach((p) => {
+      val[p.type] = p.value;
+    });
+    const hour = parseInt(val.hour, 10);
+    const minute = parseInt(val.minute, 10);
+    const second = parseInt(val.second, 10) || 0;
+    const dateStr = `${val.year}-${val.month}-${val.day}`;
+    return { hour, minute, second, dateStr };
+  } catch (e) {
+    // Robust fallback: UTC-4 for Washington, DC (EDT)
+    const now = new Date();
+    const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+    const dcDate = new Date(utcMs - 4 * 3600000);
+    const year = dcDate.getFullYear();
+    const month = String(dcDate.getMonth() + 1).padStart(2, '0');
+    const day = String(dcDate.getDate()).padStart(2, '0');
+    return {
+      hour: dcDate.getHours(),
+      minute: dcDate.getMinutes(),
+      second: dcDate.getSeconds(),
+      dateStr: `${year}-${month}-${day}`,
+    };
+  }
+}
+
+export function formatUSTimeLabel(hour, minute = 0) {
+  const ampm = hour >= 12 ? 'PM' : 'AM';
+  const h = hour % 12 || 12;
+  const m = String(minute).padStart(2, '0');
+  return `${h}:${m} ${ampm}`;
+}
 
 const CATEGORIES = [
   { id: 'all', label: 'All Events', icon: Layers, color: '#3b82f6' },
@@ -59,16 +105,36 @@ export function getCleanEventTitle(ev) {
 }
 
 export default function MarketCalendar({ onSelectStock }) {
-  // Current active date in YYYY-MM-DD format (Default: 2026-09-30)
-  const [selectedDate, setSelectedDate] = useState('2026-09-30');
+  // Always anchor to Washington, DC / US Eastern date
+  const [usTime, setUsTime] = useState(() => getUSEasternTime());
+  const [selectedDate, setSelectedDate] = useState(() => {
+    return getUSEasternTime().dateStr || '2026-09-30';
+  });
   const [activeCategory, setActiveCategory] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('day'); // 'day', 'week', '15day'
   const [isViewDropdownOpen, setIsViewDropdownOpen] = useState(false);
 
+  // US Eastern Time & Schedule Container Refs
+  const scheduleContainerRef = useRef(null);
+  const hasAutoScrolledRef = useRef(false);
+
+  // Keep live US Eastern time updated every 10 seconds
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setUsTime(getUSEasternTime());
+    }, 10000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const isToday = useMemo(() => {
+    return selectedDate === usTime.dateStr;
+  }, [selectedDate, usTime.dateStr]);
+
   // Mini Calendar Month Navigation (Year and Month index 0-11)
   const [calendarMonth, setCalendarMonth] = useState(() => {
-    const d = new Date('2026-09-30T12:00:00');
+    const initDateStr = getUSEasternTime().dateStr || '2026-09-30';
+    const d = new Date(`${initDateStr}T12:00:00`);
     return new Date(d.getFullYear(), d.getMonth(), 1);
   });
 
@@ -79,18 +145,63 @@ export default function MarketCalendar({ onSelectStock }) {
   const [selectedEventId, setSelectedEventId] = useState(null);
   const [copied, setCopied] = useState(false);
 
+  // Smooth scroll schedule container to current US time
+  const scrollToCurrentUSTime = useCallback((smooth = true) => {
+    const container = scheduleContainerRef.current;
+    if (!container) return;
+
+    const { hour } = getUSEasternTime();
+    // Clamp to timeline hours: 8 AM to 5 PM (17).
+    // If before 8 AM, scroll to 8 AM (Pre-Market session)
+    // If during market hours 8-17, scroll directly to current hour row
+    // If after 5 PM, scroll to 4 PM (16:00, After-Hours session)
+    const targetHour = Math.max(8, Math.min(17, hour));
+    const targetRow = document.getElementById(`hourly-row-${targetHour}`);
+
+    if (targetRow) {
+      const bannerOffset = 70;
+      const topOffset = targetRow.offsetTop - bannerOffset;
+      container.scrollTo({
+        top: Math.max(0, topOffset),
+        behavior: smooth ? 'smooth' : 'auto',
+      });
+    }
+  }, []);
+
+  // Auto-scroll on initial page load when data is ready
+  useEffect(() => {
+    if (!loading && viewMode === 'day' && !hasAutoScrolledRef.current) {
+      const timer = setTimeout(() => {
+        scrollToCurrentUSTime(true);
+        hasAutoScrolledRef.current = true;
+      }, 300);
+      return () => clearTimeout(timer);
+    }
+  }, [loading, viewMode, scrollToCurrentUSTime]);
+
   // Load calendar events (cached for 6 hours by backend)
   const loadEvents = async (forceRefresh = false) => {
     if (forceRefresh) setIsRefreshing(true);
     else setLoading(true);
     try {
-      const data = await getMarketCalendarEvents({ days: 15, refresh: forceRefresh });
+      const dcDate = getUSEasternTime().dateStr || '2026-09-30';
+      const data = await getMarketCalendarEvents({
+        days: 15,
+        startDate: dcDate,
+        refresh: forceRefresh,
+      });
       setCalendarData(data);
       if (data?.days && Object.keys(data.days).length > 0) {
-        // If current selectedDate has no events, keep it or pick first available
-        if (!data.days[selectedDate]) {
+        // ALWAYS prioritize Washington, DC current date if present in dataset
+        if (data.days[dcDate]) {
+          setSelectedDate(dcDate);
+          const d = new Date(`${dcDate}T12:00:00`);
+          setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+        } else if (!data.days[selectedDate]) {
           const firstDate = Object.keys(data.days)[0];
           setSelectedDate(firstDate);
+          const d = new Date(`${firstDate}T12:00:00`);
+          setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1));
         }
       }
     } catch (err) {
@@ -193,8 +304,14 @@ export default function MarketCalendar({ onSelectStock }) {
   };
 
   const handleToday = () => {
-    setSelectedDate('2026-09-30');
-    setCalendarMonth(new Date('2026-09-01T12:00:00'));
+    const { dateStr } = getUSEasternTime();
+    const targetDate = calendarData?.days?.[dateStr] ? dateStr : '2026-09-30';
+    setSelectedDate(targetDate);
+    const d = new Date(`${targetDate}T12:00:00`);
+    setCalendarMonth(new Date(d.getFullYear(), d.getMonth(), 1));
+    setTimeout(() => {
+      scrollToCurrentUSTime(true);
+    }, 150);
   };
 
   // Mini Calendar Calculations
@@ -443,14 +560,16 @@ export default function MarketCalendar({ onSelectStock }) {
 
         <div className="calendar-time-zone-tag">
           <Clock size={12} />
-          <span>US Eastern Time (EDT) · Market Hours 9:30 AM - 4:00 PM</span>
+          <span>
+            US Eastern Time ({formatUSTimeLabel(usTime.hour, usTime.minute)} EDT) · Market Hours 9:30 AM - 4:00 PM
+          </span>
         </div>
       </div>
 
       {/* ================= 3. TWO-COLUMN WORKSPACE ================= */}
       <div className="calendar-main-grid">
         {/* LEFT COLUMN: Hourly Schedule Grid / Day Timeline */}
-        <div className="calendar-schedule-container">
+        <div className="calendar-schedule-container" ref={scheduleContainerRef}>
           {loading ? (
             <div className="calendar-loading-state">
               <RotateCw size={28} className="spin-slow" color="var(--primary)" />
@@ -595,7 +714,7 @@ export default function MarketCalendar({ onSelectStock }) {
                   const eventsInHour = eventsByHour[hour] || [];
 
                   return (
-                    <div key={hour} className="hourly-grid-row">
+                    <div key={hour} id={`hourly-row-${hour}`} className="hourly-grid-row">
                       {/* Hour Label Column */}
                       <div className="hourly-time-col">
                         <span className="hourly-time-text">{hourLabel}</span>
@@ -603,6 +722,21 @@ export default function MarketCalendar({ onSelectStock }) {
 
                       {/* Content Column */}
                       <div className="hourly-events-col">
+                        {/* Live Current US Time Indicator Line */}
+                        {isToday && hour === usTime.hour && (
+                          <div
+                            className="live-current-time-line"
+                            style={{ top: `${Math.round((usTime.minute / 60) * 100)}%` }}
+                            title={`Current US Time: ${formatUSTimeLabel(usTime.hour, usTime.minute)} EDT`}
+                          >
+                            <div className="current-time-pill">
+                              <span className="current-time-pulse" />
+                              <span>{formatUSTimeLabel(usTime.hour, usTime.minute)} EDT</span>
+                            </div>
+                            <div className="current-time-bar" />
+                          </div>
+                        )}
+
                         <div className="hourly-divider-line" />
 
                         {eventsInHour.length > 0 ? (
@@ -792,7 +926,7 @@ export default function MarketCalendar({ onSelectStock }) {
             <div className="mini-cal-days-grid">
               {miniCalendarDays.map((item, idx) => {
                 const isSelected = item.dateStr === selectedDate;
-                const isToday = item.dateStr === '2026-09-30';
+                const isToday = item.dateStr === usTime.dateStr;
 
                 return (
                   <button

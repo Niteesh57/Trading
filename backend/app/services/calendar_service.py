@@ -150,12 +150,29 @@ class YahooClient:
         return r.json()
 
 
+def get_washington_dc_date() -> date:
+    """
+    Get the exact current date in Washington, DC (US Eastern Time: America/New_York / GMT-4).
+    Guarantees that regardless of where the server is hosted (UTC, Asia, Europe),
+    it follows Washington, DC USA market timing.
+    """
+    try:
+        import zoneinfo
+        us_tz = zoneinfo.ZoneInfo("America/New_York")
+        return datetime.now(us_tz).date()
+    except Exception:
+        # Fallback using UTC offset (EDT is UTC-4)
+        return (datetime.utcnow() - timedelta(hours=4)).date()
+
+
 def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 15, force_refresh: bool = False) -> Dict[str, Any]:
     """
     Fetch comprehensive market events for the next 15 days using Yahoo Visualization API.
     Caches results for 6 hours (21600 seconds).
+    Always anchors to Washington, DC (US Eastern Time) unless start_date is explicitly supplied.
     """
-    today = start_date or date.today()
+    us_today = get_washington_dc_date()
+    today = start_date or us_today
     end_date = today + timedelta(days=days)
     cache_key = f"market_calendar_vis_{today}_{end_date}"
 
@@ -424,6 +441,8 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
     payload = {
         "start_date": today.strftime('%Y-%m-%d'),
         "end_date": end_date.strftime('%Y-%m-%d'),
+        "washington_dc_today": us_today.strftime('%Y-%m-%d'),
+        "time_zone": "America/New_York (EDT, GMT-4)",
         "total_events": len(events),
         "days": days_map,
         "stocks_by_date": stocks_by_date,

@@ -193,9 +193,10 @@ export async function analyzeOptionContract(payload) {
   return await res.json();
 }
 
-export async function getMarketCalendarEvents({ days = 15, refresh = false } = {}) {
+export async function getMarketCalendarEvents({ days = 15, startDate = null, refresh = false } = {}) {
   const params = new URLSearchParams();
-  if (days) params.set('days', days);
+  if (days) params.set('days', String(days));
+  if (startDate) params.set('start_date', startDate);
   if (refresh) params.set('refresh', 'true');
   const res = await fetch(`${API_BASE}/calendar/events?${params.toString()}`);
   if (!res.ok) throw new Error('Failed to fetch market calendar events');

@@ -89,7 +89,12 @@ function getInitialState() {
   } else {
     // Once per day: load the market events calendar on initial load of the day
     try {
-      const todayStr = new Date().toISOString().slice(0, 10);
+      let todayStr;
+      try {
+        todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+      } catch (err) {
+        todayStr = new Date().toISOString().slice(0, 10);
+      }
       const lastSeenCalDate = localStorage.getItem('quantpulse_calendar_first_seen_date');
       if (lastSeenCalDate !== todayStr) {
         defaultView = 'calendar';
@@ -624,8 +629,8 @@ export default function App() {
 
         {/* Content Workspace */}
         <main className={`content-workspace ${currentView === 'calendar' ? 'calendar-workspace' : ''}`}>
-          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling (Indices view only) */}
-          {currentView === 'indices' && (
+          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling (Shown on Indices & Universe views) */}
+          {(currentView === 'indices' || currentView === 'universe') && (
             <TopIndicesBar
               indices={indicesSummary}
               marketStatus={marketStatus}
@@ -634,7 +639,10 @@ export default function App() {
                 setSelectedIndex(idxId);
                 setIndexStudioTab('overview');
                 setNavSection('indices');
-                setCurrentView('indices');
+                setSelectedSector('All');
+                if (currentView !== 'universe') {
+                  setCurrentView('indices');
+                }
               }}
               onRefresh={handleManualRefreshIndices}
               isRefreshing={isRefreshingIndices}

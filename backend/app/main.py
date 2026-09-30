@@ -16,9 +16,12 @@ from .routers.news_router import router as news_router
 from contextlib import asynccontextmanager
 import threading
 from .services.indices_service import warm_up_indices_cache
+from .db.database import check_db_health, trigger_cloud_connect
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Immediately trigger Azure SQL Serverless wake-up in background
+    trigger_cloud_connect()
     # Pre-warm indices cache in background immediately on Cloud Run container startup
     threading.Thread(target=warm_up_indices_cache, daemon=True, name="startup-warmup").start()
     yield
@@ -48,8 +51,6 @@ app.include_router(investors_router)
 app.include_router(calendar_router)
 app.include_router(news_router)
 
-from .db.database import check_db_health
-
 @app.get("/api/health")
 def health_check():
     db_health = check_db_health()
@@ -58,7 +59,10 @@ def health_check():
         "database_connected": db_health.get("connected", False),
         "database_type": "azure_sql" if db_health.get("is_azure_sql") else "sqlite",
         "database_driver": db_health.get("driver"),
-        "database_target": db_health.get("server")
+        "database_target": db_health.get("server"),
+        "cloud_available": db_health.get("cloud_available", False),
+        "cloud_warming_up": db_health.get("cloud_warming_up", False),
+        "mode": db_health.get("mode")
     }
 
 # ============================================================================

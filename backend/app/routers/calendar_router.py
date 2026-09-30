@@ -7,14 +7,23 @@ router = APIRouter(prefix="/api/calendar", tags=["Calendar"])
 @router.get("/events")
 def get_calendar_events(
     days: int = Query(15, ge=1, le=30, description="Number of days forward to fetch"),
+    start_date: Optional[str] = Query(None, description="Start date in YYYY-MM-DD format (Washington DC EDT)"),
     refresh: bool = Query(False, description="Bypass 6-hour cache and refresh immediately")
 ):
     """
     Fetch comprehensive market events (Earnings, Dividends, Economic Releases, IPOs, Splits)
     for the next N days. Caches response for 6 hours.
+    Always anchors to Washington, DC USA market date.
     """
     try:
-        data = fetch_market_calendar_events(days=days, force_refresh=refresh)
+        from datetime import date
+        parsed_start = None
+        if start_date:
+            try:
+                parsed_start = date.fromisoformat(start_date)
+            except Exception:
+                parsed_start = None
+        data = fetch_market_calendar_events(start_date=parsed_start, days=days, force_refresh=refresh)
         return data
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch market calendar events: {str(e)}")
