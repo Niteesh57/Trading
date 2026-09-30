@@ -9,13 +9,13 @@
 
 /* ── 1. Canonical token scale ─────────────────────────────────────────── */
 :root {
-  /* Surface opacity ramp — only these translucent whites */
-  --g-surface-nested: rgba(255, 255, 255, 0.70);
-  --g-surface-card:   rgba(255, 255, 255, 0.86);
-  --g-surface-raised: rgba(255, 255, 255, 0.94);
-  --g-surface-float:  rgba(255, 255, 255, 0.97);
-  --g-surface-chrome: rgba(255, 255, 255, 0.86);
-  --g-surface-tint:   rgba(248, 250, 252, 0.72);
+  /* Surface opacity ramp — translucent whites allowing rich dynamic wallpaper refraction */
+  --g-surface-nested: rgba(255, 255, 255, 0.65);
+  --g-surface-card:   rgba(255, 255, 255, 0.78);
+  --g-surface-raised: rgba(255, 255, 255, 0.84);
+  --g-surface-float:  rgba(255, 255, 255, 0.92);
+  --g-surface-chrome: rgba(255, 255, 255, 0.80);
+  --g-surface-tint:   rgba(248, 250, 252, 0.65);
 
   /* Blur ramp — three tiers + chrome + icon glass */
   --g-blur-1: blur(14px) saturate(160%);
@@ -77,12 +77,12 @@
   --glass-shadow-lg: var(--g-shadow-float);
 }
 
-/* ── 2. Ambient canvas — something for the frosted layers to refract ── */
+/* ── 2. Ambient canvas — dynamic Apple-style hourly light gradient ── */
 html, body, #root {
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(59, 130, 246, 0.025) 0%, transparent 65%),
-    linear-gradient(180deg, #f8fafc 0%, #f1f5f9 60%, #eef3f8 100%) !important;
+  background-color: var(--hourly-bg-base, #f1f5fa) !important;
+  background-image: var(--hourly-bg-gradient, linear-gradient(135deg, #f4f7fc 0%, #edf2f9 100%)) !important;
   background-attachment: fixed !important;
+  transition: background-color 2.2s cubic-bezier(0.16, 1, 0.3, 1), background-image 2.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 /* ==========================================================================
@@ -282,6 +282,21 @@ html, body, #root {
   background: var(--g-surface-tint) !important;
   backdrop-filter: var(--g-blur-1) !important;
   -webkit-backdrop-filter: var(--g-blur-1) !important;
+}
+
+/* Header sidebar toggle + brand — glass controls */
+.header-sidebar-toggle-btn {
+  background: var(--g-lit-card) !important;
+  border: var(--g-rim) !important;
+  border-radius: var(--g-r-xs) !important;
+  backdrop-filter: var(--g-blur-1) !important;
+  -webkit-backdrop-filter: var(--g-blur-1) !important;
+  box-shadow: var(--g-shadow-nested) !important;
+}
+.header-sidebar-toggle-btn:hover {
+  background: var(--g-lit-float) !important;
+  border-color: rgba(147, 197, 253, 0.55) !important;
+  color: var(--primary) !important;
 }
 
 /* ==========================================================================
@@ -564,10 +579,46 @@ html, body, #root {
   transition: transform 0.1s ease !important;
 }
 
-/* iOS-style focus ring — outline only, never disturbs card shadows */
-:where(button, a, [role="button"], input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.55) !important;
-  outline-offset: 2px !important;
+/* Focus ring — only for accessible keyboard navigation on buttons/links, NEVER on inputs */
+:where(button, a, [role="button"]):focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.45) !important;
+  outline-offset: 1px !important;
+  border-radius: inherit;
+}
+
+/* Explicitly disable default browser blue square focus outline on all inputs, search bars, and textareas */
+input,
+input:focus,
+input:focus-visible,
+textarea,
+textarea:focus,
+textarea:focus-visible,
+select,
+select:focus,
+select:focus-visible,
+.search-input,
+.search-input:focus,
+.search-input:focus-visible,
+.market-news-search-input,
+.market-news-search-input:focus,
+.market-news-search-input:focus-visible,
+.sidebar-search-input,
+.sidebar-search-input:focus,
+.sidebar-search-input:focus-visible {
+  outline: none !important;
+  outline-style: none !important;
+  box-shadow: none !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+
+/* Clean, subtle focus ring on search container wrapper instead of raw input */
+.market-news-search-bar:focus-within,
+.search-input-wrapper:focus-within,
+.sidebar-search-box:focus-within,
+.universe-search-box:focus-within {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15) !important;
+  outline: none !important;
 }
 
 /* ==========================================================================
@@ -1170,4 +1221,277 @@ html, body, #root {
 }
 .market-news-loadmore-btn:hover:not(:disabled) {
   background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%) !important;
+}
+
+/* ==========================================================================
+   15. RESPONSIVE — phone · tablet · desktop
+   Breakpoints: 1280 · 1024 · 900 · 768 · 640 · 420
+   ========================================================================== */
+
+/* ── Mobile viewport height (URL-bar aware) ── */
+@supports (height: 100dvh) {
+  .app-container {
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+  }
+  html, body, #root {
+    height: 100dvh !important;
+  }
+}
+
+/* ── Shell: flex instead of a hard-coded header height, so the layout
+      survives the header wrapping onto two rows on small screens. ── */
+.main-layout {
+  height: auto !important;
+  max-height: none !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+}
+
+/* ── Auto-fill grids: prevent sub-minimum overflow on narrow screens ── */
+.market-news-grid,
+.market-news-loading-wrap {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)) !important;
+}
+.fifteen-day-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)) !important;
+}
+
+/* ── Tap-outside scrim for the mobile drawer (inert on desktop) ── */
+.mobile-scrim {
+  display: none;
+}
+
+/* ═══ ≤1280px — small laptops ═══ */
+@media (max-width: 1280px) {
+  .content-workspace {
+    padding: 1.5rem 1.75rem 3.5rem 1.75rem !important;
+  }
+}
+
+/* ═══ ≤1024px — tablet: sidebar becomes an overlay drawer ═══ */
+@media (max-width: 1024px) {
+  .mobile-scrim {
+    display: block;
+    position: absolute;
+    inset: 0;
+    z-index: 55;
+    background: rgba(15, 23, 42, 0.30);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+
+  .modern-sidebar {
+    position: absolute !important;
+    top: 0 !important;
+    left: 0 !important;
+    bottom: 0 !important;
+    z-index: 60 !important;
+    width: min(320px, 86vw) !important;
+    min-width: min(320px, 86vw) !important;
+    max-width: min(320px, 86vw) !important;
+    height: 100% !important;
+    transform: translateX(0);
+    transition: transform 0.3s var(--g-ease), box-shadow 0.3s var(--g-ease) !important;
+    box-shadow: 10px 0 44px -10px rgba(15, 23, 42, 0.24) !important;
+  }
+  /* Collapse via transform, not width — keeps the drawer contents intact */
+  .modern-sidebar.collapsed {
+    width: min(320px, 86vw) !important;
+    min-width: min(320px, 86vw) !important;
+    max-width: min(320px, 86vw) !important;
+    transform: translateX(-100%) !important;
+    box-shadow: none !important;
+  }
+
+  .content-workspace {
+    padding: 1.25rem 1.35rem 3rem 1.35rem !important;
+  }
+}
+
+/* ═══ ≤900px — tablet portrait ═══ */
+@media (max-width: 900px) {
+  .calendar-main-grid {
+    grid-template-columns: 1fr !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  .calendar-schedule-container {
+    height: auto !important;
+    max-height: 70vh !important;
+  }
+  .calendar-side-panel {
+    height: auto !important;
+  }
+  .index-pulse-metrics-strip {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .hero-metrics-grid {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+  .index-movers-bento-grid,
+  .insights-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .hero-top-row {
+    grid-template-columns: 1fr !important;
+  }
+  .hero-pricing-column {
+    align-items: flex-start !important;
+  }
+}
+
+/* ═══ ≤768px — header wraps, tighter rhythm ═══ */
+@media (max-width: 768px) {
+  .top-header {
+    height: auto !important;
+    min-height: 60px !important;
+    flex-wrap: wrap !important;
+    padding: 0.5rem 0.9rem !important;
+    gap: 0.5rem 0.75rem !important;
+  }
+  .header-left-group {
+    gap: 0.5rem !important;
+  }
+  .brand-title {
+    font-size: 0.95rem !important;
+  }
+  /* Search drops to its own full-width row */
+  .search-container {
+    order: 3 !important;
+    flex: 1 1 100% !important;
+    width: 100% !important;
+  }
+  .search-input-wrapper,
+  .search-input {
+    width: 100% !important;
+  }
+  .header-right-group {
+    gap: 0.4rem !important;
+  }
+  .content-workspace {
+    padding: 1rem 1rem 2.5rem 1rem !important;
+  }
+
+  /* Calendar */
+  .untitledui-calendar-page {
+    padding: 1rem 0.9rem 0 0.9rem !important;
+  }
+  .calendar-top-header {
+    flex-wrap: wrap !important;
+    padding: 0.9rem 1rem !important;
+    gap: 0.65rem !important;
+  }
+  .calendar-header-left {
+    gap: 0.75rem !important;
+  }
+  .calendar-header-right {
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+    width: 100% !important;
+  }
+  .calendar-search-wrap {
+    width: 100% !important;
+  }
+  .calendar-category-strip {
+    flex-wrap: wrap !important;
+    row-gap: 0.5rem !important;
+    padding: 0.6rem 1rem !important;
+  }
+  .hourly-grid-container {
+    padding: 0.5rem 0.75rem 2rem 0.75rem !important;
+  }
+  .hourly-time-col {
+    width: 46px !important;
+    padding-right: 0.6rem !important;
+  }
+
+  /* News */
+  .market-news-section {
+    padding: 1.25rem 0 3rem 0 !important;
+  }
+  .market-news-header-card {
+    padding: 1rem 1.1rem !important;
+  }
+  .market-news-header-top {
+    margin-bottom: 1rem !important;
+    padding-bottom: 0.85rem !important;
+  }
+  .market-news-actions,
+  .market-news-search-bar {
+    width: 100% !important;
+  }
+
+  /* Wide tables scroll rather than clip */
+  .data-table-container,
+  .constituents-table-container {
+    overflow-x: auto !important;
+  }
+
+  /* Modals fit the viewport */
+  .MuiDialog-paper {
+    margin: 0.75rem !important;
+    width: auto !important;
+    max-width: calc(100vw - 1.5rem) !important;
+  }
+}
+
+/* ═══ ≤640px — phones ═══ */
+@media (max-width: 640px) {
+  /* Header: icon-only view switcher, drop index shortcuts */
+  .index-shortcuts {
+    display: none !important;
+  }
+  .glacial-switch-root button span {
+    display: none !important;
+  }
+  .glacial-switch-root button {
+    padding: 0 9px !important;
+  }
+  .header-breadcrumbs .breadcrumb-back-btn span {
+    display: none !important;
+  }
+
+  .hero-metrics-grid,
+  .index-pulse-metrics-strip {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .calendar-15day-overview {
+    padding: 1rem !important;
+  }
+  .fifteen-day-grid,
+  .market-news-grid,
+  .market-news-loading-wrap {
+    grid-template-columns: 1fr !important;
+  }
+  .about-stats-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .inspector-avatars-section,
+  .inspector-about-card {
+    padding: 0.7rem !important;
+  }
+}
+
+/* ═══ ≤420px — small phones ═══ */
+@media (max-width: 420px) {
+  .content-workspace {
+    padding: 0.75rem 0.7rem 2.25rem 0.7rem !important;
+  }
+  .untitledui-calendar-page {
+    padding: 0.75rem 0.65rem 0 0.65rem !important;
+  }
+  .brand-title {
+    display: none !important;
+  }
+  .calendar-date-badge {
+    width: 44px !important;
+    height: 44px !important;
+  }
+  .calendar-month-title {
+    font-size: 1.05rem !important;
+  }
+  .calendar-week-pill {
+    display: none !important;
+  }
 }

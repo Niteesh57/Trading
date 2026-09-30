@@ -49,11 +49,43 @@ def clean_val(v: Any) -> Any:
         return v
     return str(v)
 
+_DB_LOGOS_CACHE: Dict[str, str] = {}
+_DB_LOGOS_TIMESTAMP: float = 0.0
+
+def get_all_db_logos() -> Dict[str, str]:
+    """Retrieve mapping of symbol -> logo_url from database company_profiles, cached in memory."""
+    global _DB_LOGOS_CACHE, _DB_LOGOS_TIMESTAMP
+    now = time.time()
+    if _DB_LOGOS_CACHE and (now - _DB_LOGOS_TIMESTAMP < 3600):
+        return _DB_LOGOS_CACHE
+
+    logos = {}
+    try:
+        from ..db.database import get_db
+        with get_db() as conn:
+            cur = conn.execute("SELECT symbol, logo_url FROM company_profiles WHERE logo_url IS NOT NULL AND logo_url != ''")
+            for r in cur.fetchall():
+                sym = r["symbol"]
+                url = r["logo_url"]
+                if sym and url:
+                    logos[sym.strip().upper()] = url.strip()
+        _DB_LOGOS_CACHE = logos
+        _DB_LOGOS_TIMESTAMP = now
+        logger.info(f"Loaded {len(logos)} company logos from DB into calendar cache")
+    except Exception as e:
+        logger.warning(f"Error loading company logos from DB: {e}")
+        if _DB_LOGOS_CACHE:
+            return _DB_LOGOS_CACHE
+    return logos
+
 def get_stock_logo(symbol: str) -> str:
-    """Get stock logo URL from Parqet CDN for valid domestic tickers."""
+    """Get stock logo URL: First check our database company_profiles, then fallback to CDN."""
     if not symbol or symbol in ('US', 'EU', 'CN', 'FI', 'GB', 'DE', 'JP'):
         return ""
     s = symbol.strip().upper()
+    db_logos = get_all_db_logos()
+    if s in db_logos and db_logos[s]:
+        return db_logos[s]
     # Avoid 404s for foreign exchanges, indices, or OTC symbols with dots or special characters
     if "." in s or ":" in s or "-" in s or "/" in s or not s.isalpha() or len(s) > 5:
         return ""

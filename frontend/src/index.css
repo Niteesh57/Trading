@@ -74,12 +74,12 @@ html, body, #root {
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background-color: var(--bg-app);
+  background-color: var(--hourly-bg-base, var(--bg-app));
 }
 
 body {
   font-family: var(--font-sans);
-  background-color: var(--bg-app);
+  background-color: var(--hourly-bg-base, var(--bg-app));
   color: var(--text-main);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -104,6 +104,9 @@ body {
 
 /* Layout Utilities */
 .app-container {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
   display: flex;
   flex-direction: column;
   width: 100vw;

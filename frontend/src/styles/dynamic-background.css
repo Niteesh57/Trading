@@ -1,0 +1,286 @@
+/* ==========================================================================
+   Apple Light Dynamic Hourly Wallpaper & Canvas Styles
+   ========================================================================== */
+
+.dynamic-apple-background-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  user-select: none;
+}
+
+.dynamic-apple-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 2.2s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: opacity;
+}
+
+.dynamic-apple-orbs-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  filter: blur(54px);
+  -webkit-filter: blur(54px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.dynamic-apple-orb {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: appleOrbFloat 30s ease-in-out infinite alternate;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.dynamic-apple-orb.orb-1 {
+  animation-duration: 28s;
+  animation-delay: 0s;
+}
+
+.dynamic-apple-orb.orb-2 {
+  animation-duration: 34s;
+  animation-delay: -10s;
+}
+
+.dynamic-apple-orb.orb-3 {
+  animation-duration: 40s;
+  animation-delay: -18s;
+}
+
+@keyframes appleOrbFloat {
+  0% {
+    transform: translate(-50%, -50%) scale(1) translate(0, 0);
+  }
+  33% {
+    transform: translate(-50%, -50%) scale(1.08) translate(32px, -24px);
+  }
+  66% {
+    transform: translate(-50%, -50%) scale(0.94) translate(-28px, 28px);
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.05) translate(22px, 16px);
+  }
+}
+
+.dynamic-apple-sheen {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 0%, rgba(255, 255, 255, 0.25) 0%, transparent 80%);
+  pointer-events: none;
+  opacity: 0.15;
+}
+
+/* ── Apple Hourly Indicator Pill & Popover ── */
+.apple-hour-pill-container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.apple-hour-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  border-radius: 9999px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #334155;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+.apple-hour-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: rgba(186, 215, 248, 0.8);
+  box-shadow: 0 4px 12px -2px rgba(59, 130, 246, 0.12), inset 0 1px 0 #fff;
+  transform: translateY(-0.5px);
+}
+
+.apple-hour-pill-pulse {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: #10b981;
+  box-shadow: 0 0 6px rgba(16, 185, 129, 0.6);
+  flex-shrink: 0;
+  animation: appleHourLivePulse 2.4s ease-in-out infinite;
+}
+
+@keyframes appleHourLivePulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+.apple-hour-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 310px;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(28px) saturate(180%);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  border-radius: 16px;
+  box-shadow: 0 14px 34px -6px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
+  padding: 14px;
+  z-index: 100;
+  animation: applePopoverFadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes applePopoverFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.apple-popover-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(241, 245, 249, 0.9);
+}
+
+.apple-popover-title {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.apple-popover-live-tag {
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: #ecfdf5;
+  color: #047857;
+  border: 1px solid #a7f3d0;
+}
+
+.apple-popover-desc {
+  font-size: 0.72rem;
+  color: #64748b;
+  line-height: 1.45;
+  margin-bottom: 12px;
+}
+
+.apple-popover-current-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(241, 245, 249, 0.7);
+  border: 1px solid rgba(226, 232, 240, 0.7);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+}
+
+.apple-popover-current-name {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.apple-popover-current-time {
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.apple-popover-grid-title {
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.apple-popover-hour-chips {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-bottom: 10px;
+}
+
+.apple-popover-chip {
+  padding: 5px 4px;
+  font-size: 0.68rem;
+  font-weight: 500;
+  border-radius: 8px;
+  border: 1px solid rgba(226, 232, 240, 0.8);
+  background: #ffffff;
+  color: #334155;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.apple-popover-chip:hover {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+  color: #2563eb;
+}
+
+.apple-popover-chip.active {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 2px 6px -1px rgba(37, 99, 235, 0.35);
+}
+
+.apple-popover-sync-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 12px;
+  background: #f8fafc;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  border-radius: 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.apple-popover-sync-btn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}

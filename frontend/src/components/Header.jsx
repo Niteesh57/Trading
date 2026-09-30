@@ -19,6 +19,7 @@ import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
 import { Chip } from '@mui/material';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
+import AppleHourIndicator from './AppleHourIndicator';
 
 export default function Header({
   activeSymbol,
@@ -32,6 +33,9 @@ export default function Header({
   indexTitle = 'S&P 500',
   selectedInvestorId = null,
   onSelectInvestor,
+  onGoBack,
+  backTarget = null,
+  canGoBack = false,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -94,7 +98,6 @@ export default function Header({
     onSelectSymbol(symbol);
     setSearchQuery('');
     setShowDropdown(false);
-    if (onChangeView) onChangeView('ticker');
   };
 
   // Determine effective view for the switch (collapse 'ticker' into its parent context, highlight nothing)
@@ -134,11 +137,11 @@ export default function Header({
           <div className="header-breadcrumbs">
             <button
               className="breadcrumb-back-btn"
-              onClick={() => onChangeView && onChangeView('indices')}
-              title={`Return to Indices Intelligence`}
+              onClick={onGoBack}
+              title={backTarget?.label ? `Return to ${backTarget.label}` : 'Return to previous view'}
             >
               <ArrowLeft size={14} />
-              <span>Indices Hub</span>
+              <span>{backTarget?.label || 'Back'}</span>
             </button>
             <ChevronRight size={14} className="breadcrumb-divider" />
             <div className="breadcrumb-current-stock">
@@ -152,11 +155,11 @@ export default function Header({
           <div className="header-breadcrumbs">
             <button
               className="breadcrumb-back-btn"
-              onClick={() => onSelectInvestor && onSelectInvestor(null)}
-              title="Return to Profiles Directory"
+              onClick={onGoBack}
+              title={backTarget?.label ? `Return to ${backTarget.label}` : 'Return to Profiles Directory'}
             >
               <ArrowLeft size={14} />
-              <span>Profiles Hub</span>
+              <span>{backTarget?.label || 'Profiles Hub'}</span>
             </button>
             <ChevronRight size={14} className="breadcrumb-divider" />
             <div className="breadcrumb-current-stock">
@@ -164,6 +167,20 @@ export default function Header({
                 {selectedInvestorId.replace(/-/g, ' ')}
               </span>
             </div>
+          </div>
+        )}
+
+        {/* Breadcrumb Navigation when in other views and has history to go back to */}
+        {currentView !== 'ticker' && !(currentView === 'investors' && selectedInvestorId) && canGoBack && backTarget && (
+          <div className="header-breadcrumbs">
+            <button
+              className="breadcrumb-back-btn"
+              onClick={onGoBack}
+              title={`Return to ${backTarget.label}`}
+            >
+              <ArrowLeft size={14} />
+              <span>{backTarget.label}</span>
+            </button>
           </div>
         )}
       </div>
@@ -236,8 +253,11 @@ export default function Header({
         )}
       </div>
 
-      {/* Right Controls: GlacialSwitch View Switcher + Benchmark Index Pills */}
+      {/* Right Controls: AppleHourIndicator + GlacialSwitch View Switcher + Benchmark Index Pills */}
       <div className="header-right-group">
+        {/* Apple Dynamic Hourly Gradient Pill (Auto-cycles every hour) */}
+        <AppleHourIndicator />
+
         {/* ── Tactile Glass Sliding View Switcher (Image 1 style) ── */}
         <GlacialSwitch
           options={viewOptions}
@@ -253,7 +273,7 @@ export default function Header({
         {/* Benchmark Index Shortcuts — glacial glass pills */}
         <div className="index-shortcuts">
           {benchmarkIndices.map((idx) => {
-            const isSelected = selectedIndex === idx.id;
+            const isSelected = selectedIndex === idx.id && currentView === 'indices';
             return (
               <Chip
                 key={idx.id}

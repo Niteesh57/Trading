@@ -130,12 +130,13 @@ export default function InvestorsHub({
 
   // Reset page when category or type changes
   const handleCategoryChange = (cat) => {
-    setSelectedCategory(cat);
+    setSelectedCategory((prev) => (prev === cat ? 'All' : cat));
     setCurrentPage(1);
   };
 
   const handleTypeChange = (type) => {
     setInvestorTypeFilter(type);
+    setSelectedCategory('All');
     setCurrentPage(1);
   };
 
@@ -661,34 +662,66 @@ export default function InvestorsHub({
                 Institutions
               </button>
             </div>
+
+            {investorTypeFilter !== 'INDIVIDUAL' && (
+              <span className="ios-badge-capsule" style={{ fontSize: '0.72rem', whiteSpace: 'nowrap' }}>
+                {totalCount} {investorTypeFilter === 'INSTITUTIONAL' ? 'Institutions' : 'Profiles'}
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Category Pills Bar */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid rgba(226, 232, 240, 0.7)' }}>
-          <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginRight: '4px' }}>
-            Category:
-          </span>
-          {categoriesList.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => handleCategoryChange(cat.id)}
-              className={`timeframe-btn ${selectedCategory === cat.id ? 'active' : ''}`}
-              style={{ fontSize: '0.74rem', padding: '4px 10px', borderRadius: '8px' }}
-            >
-              {cat.label}
-              {cat.count !== undefined && (
-                <span style={{ opacity: 0.65, fontSize: '0.68rem', marginLeft: '4px' }}>
-                  ({cat.count})
-                </span>
-              )}
-            </button>
-          ))}
+        {/* Category Pills Bar - Displayed ONLY for 'Individuals', hidden for 'All' and 'Institutions' */}
+        {investorTypeFilter === 'INDIVIDUAL' && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.5rem', marginTop: '1rem', paddingTop: '0.85rem', borderTop: '1px solid rgba(226, 232, 240, 0.7)' }}>
+            <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em', marginRight: '4px' }}>
+              Category:
+            </span>
+            {categoriesList.filter((c) => c.id !== 'All').map((cat) => (
+              <button
+                key={cat.id}
+                onClick={() => handleCategoryChange(cat.id)}
+                className={`timeframe-btn ${selectedCategory === cat.id ? 'active' : ''}`}
+                style={{ fontSize: '0.74rem', padding: '4px 10px', borderRadius: '8px' }}
+              >
+                {cat.label}
+                {cat.count !== undefined && (
+                  <span style={{ opacity: 0.65, fontSize: '0.68rem', marginLeft: '4px' }}>
+                    ({cat.count})
+                  </span>
+                )}
+              </button>
+            ))}
 
-          <span className="ios-badge-capsule" style={{ marginLeft: 'auto' }}>
-            {totalCount} Total Profiles
-          </span>
-        </div>
+            {selectedCategory !== 'All' && (
+              <button
+                type="button"
+                onClick={() => handleCategoryChange('All')}
+                style={{
+                  fontSize: '0.72rem',
+                  padding: '3px 9px',
+                  borderRadius: '6px',
+                  background: 'rgba(239, 68, 68, 0.08)',
+                  border: '1px solid rgba(239, 68, 68, 0.25)',
+                  color: '#dc2626',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '4px',
+                  marginLeft: '4px'
+                }}
+                title="Clear selected category"
+              >
+                ✕ Clear filter
+              </button>
+            )}
+
+            <span className="ios-badge-capsule" style={{ marginLeft: 'auto' }}>
+              {totalCount} {selectedCategory !== 'All' ? 'Matching' : 'Total'} Individuals
+            </span>
+          </div>
+        )}
       </div>
 
       {/* 2. Grid of Investor Cards with Skeletons */}

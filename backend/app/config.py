@@ -19,8 +19,20 @@ load_dotenv(override=False)
 
 # Paths
 BASE_DIR = ROOT_DIR
-DEFAULT_DB_PATH = BASE_DIR / "WorkAround" / "trading.db"
-DATABASE_PATH = Path(os.getenv("DATABASE_PATH", str(DEFAULT_DB_PATH)))
+DEFAULT_DB_PATH = (ROOT_DIR / "WorkAround" / "trading.db").resolve()
+_env_db = os.getenv("DATABASE_PATH")
+if _env_db:
+    _p = Path(_env_db)
+    if _p.is_absolute() and _p.exists():
+        DATABASE_PATH = _p
+    elif (BACKEND_DIR / _p).exists():
+        DATABASE_PATH = (BACKEND_DIR / _p).resolve()
+    elif (ROOT_DIR / _p).exists():
+        DATABASE_PATH = (ROOT_DIR / _p).resolve()
+    else:
+        DATABASE_PATH = DEFAULT_DB_PATH
+else:
+    DATABASE_PATH = DEFAULT_DB_PATH
 
 # Database Config (Azure SQL / MSSQL with automatic fallback to SQLite)
 DB_TYPE = os.getenv("DB_TYPE", "mssql")  # 'mssql' or 'sqlite'

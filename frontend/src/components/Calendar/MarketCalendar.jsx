@@ -76,6 +76,7 @@ const CATEGORIES = [
   { id: 'earnings', label: 'Earnings', icon: TrendingUp, color: '#8b5cf6' },
   { id: 'dividend', label: 'Dividends', icon: DollarSign, color: '#10b981' },
   { id: 'economic', label: 'Economic', icon: Globe, color: '#f59e0b' },
+  { id: 'ipo', label: 'IPOs', icon: Sparkles, color: '#0891b2' },
   { id: 'split', label: 'Stock Splits', icon: Briefcase, color: '#2563eb' },
 ];
 export function getCleanEventTitle(ev) {
@@ -262,6 +263,34 @@ export default function MarketCalendar({ onSelectStock }) {
 
     return list;
   }, [calendarData, selectedDate, activeCategory, searchQuery]);
+
+  // Raw events for active view / selected date (unfiltered by category or search)
+  const activeDateEvents = useMemo(() => {
+    if (!calendarData?.days) return [];
+    if (viewMode === '15day') {
+      return calendarData.all_events || [];
+    }
+    return calendarData.days[selectedDate] || [];
+  }, [calendarData, selectedDate, viewMode]);
+
+  // Category counts strictly for the selected date
+  const categoryCounts = useMemo(() => {
+    const counts = {
+      all: activeDateEvents.length,
+      earnings: 0,
+      dividend: 0,
+      economic: 0,
+      ipo: 0,
+      split: 0,
+    };
+    activeDateEvents.forEach((ev) => {
+      const type = ev.event_type;
+      if (counts[type] !== undefined) {
+        counts[type] += 1;
+      }
+    });
+    return counts;
+  }, [activeDateEvents]);
 
   // Distinct stocks reporting/having events today (for the avatar stack)
   const stocksToday = useMemo(() => {
@@ -537,10 +566,7 @@ export default function MarketCalendar({ onSelectStock }) {
       <div className="calendar-category-strip">
         <div className="calendar-category-pills">
           {CATEGORIES.map((cat) => {
-            const count =
-              cat.id === 'all'
-                ? calendarData?.total_events || 0
-                : calendarData?.categories_count?.[cat.id] || 0;
+            const count = categoryCounts[cat.id] ?? 0;
             const IconComp = cat.icon;
             const isActive = activeCategory === cat.id;
 
@@ -552,7 +578,7 @@ export default function MarketCalendar({ onSelectStock }) {
               >
                 <IconComp size={13} style={{ color: isActive ? '#fff' : cat.color }} />
                 <span>{cat.label}</span>
-                {count > 0 && <span className="cat-count-pill">{count}</span>}
+                <span className="cat-count-pill">{count}</span>
               </button>
             );
           })}
@@ -652,6 +678,8 @@ export default function MarketCalendar({ onSelectStock }) {
                                     ? '#10b981'
                                     : ev.event_type === 'economic'
                                     ? '#f59e0b'
+                                    : ev.event_type === 'ipo'
+                                    ? '#0891b2'
                                     : '#3b82f6',
                               }}
                             />

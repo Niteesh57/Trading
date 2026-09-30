@@ -9,6 +9,7 @@ import InvestorsHub from './components/Investors/InvestorsHub';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
 import IndexStudio from './components/Indices/IndexStudio';
 import MarketCalendar from './components/Calendar/MarketCalendar';
+import DynamicAppleBackground from './components/DynamicAppleBackground';
 import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 
 import OverviewTab from './components/Tabs/OverviewTab';
@@ -120,9 +121,83 @@ function getInitialState() {
   };
 }
 
+// Friendly human-readable label generator for navigation breadcrumbs & back buttons
+function getLabelForState(state) {
+  if (!state) return 'Indices Hub';
+  const { view, symbol, selectedIndex, selectedTier, selectedInvestorId } = state;
+  if (view === 'calendar') return 'Market Calendar';
+  if (view === 'ticker') return symbol ? symbol.toUpperCase() : 'Stock Studio';
+  if (view === 'indices') {
+    const idxMap = {
+      SP500: 'S&P 500',
+      NASDAQ100: 'Nasdaq-100',
+      DJIA: 'Dow Jones',
+      SP400: 'MidCap 400',
+      SP600: 'SmallCap 600',
+    };
+    return idxMap[selectedIndex] || 'Indices Hub';
+  }
+  if (view === 'universe') {
+    const tierMap = {
+      MEGA: 'Mega-Cap',
+      LARGE: 'Large-Cap',
+      MID: 'Mid-Cap',
+      SMALL: 'Small-Cap',
+      MICRO: 'Micro-Cap',
+    };
+    return tierMap[selectedTier] || 'Market Universe';
+  }
+  if (view === 'investors') {
+    if (selectedInvestorId) {
+      return selectedInvestorId.replace(/-/g, ' ');
+    }
+    return 'Profiles Hub';
+  }
+  return 'Indices Hub';
+}
+
+function buildQueryString(state) {
+  const params = new URLSearchParams();
+  if (state.symbol) params.set('symbol', state.symbol);
+  if (state.view) params.set('view', state.view);
+  if (state.view === 'ticker' && state.activeTab) params.set('tab', state.activeTab);
+  if (state.view === 'indices' && state.indexStudioTab) params.set('indexTab', state.indexStudioTab);
+  if (state.view === 'investors' && state.selectedInvestorId) params.set('investor', state.selectedInvestorId);
+  if (state.selectedIndex && state.selectedIndex !== 'SP500') params.set('index', state.selectedIndex);
+  if (state.selectedTier && state.selectedTier !== 'MEGA') params.set('tier', state.selectedTier);
+  if (state.selectedSector && state.selectedSector !== 'All') params.set('sector', state.selectedSector);
+  if (state.navSection && state.navSection !== 'indices') params.set('section', state.navSection);
+  if (state.period && state.period !== '6mo') params.set('period', state.period);
+  if (state.interval && state.interval !== '1d') params.set('interval', state.interval);
+  return params.toString();
+}
+
 export default function App() {
   // Load initial persistent state
   const [initial] = useState(getInitialState);
+
+  // Content workspace reference for instant scroll resetting
+  const mainContentRef = React.useRef(null);
+  const currentDepthRef = React.useRef(0);
+  const isPopStateRef = React.useRef(false);
+
+  // In-app navigation history stack for back-to-back traversal
+  const [navHistoryStack, setNavHistoryStack] = useState([]);
+
+  // Scroll to top helper: immediately scrolls workspace container and window to 0,0
+  const scrollToTop = useCallback(() => {
+    if (mainContentRef.current) {
+      mainContentRef.current.scrollTop = 0;
+      try {
+        mainContentRef.current.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+      } catch (e) {
+        // fallback
+      }
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+  }, []);
 
   // Current view: 'universe' (Discovery grid), 'ticker' (Stock studio), or 'investors' (Profiles & portfolios)
   const [currentView, setCurrentView] = useState(initial.view);
@@ -136,6 +211,13 @@ export default function App() {
 
   // Selected Investor ID for Profiles deep-dive
   const [selectedInvestorId, setSelectedInvestorId] = useState(initial.investor);
+
+  // Automatically reset scroll position when active view or active ticker changes
+  useEffect(() => {
+    scrollToTop();
+    const timer = setTimeout(scrollToTop, 25);
+    return () => clearTimeout(timer);
+  }, [currentView, activeSymbol, scrollToTop]);
 
   // Indicator Center Modal (MUI / Untitled UI style centered dialog)
   const [isIndicatorModalOpen, setIsIndicatorModalOpen] = useState(false);
@@ -209,10 +291,153 @@ export default function App() {
     return indicesSummary.find((i) => i.index_id === selectedIndex) || null;
   }, [indicesSummary, selectedIndex]);
 
-  // Synchronize state changes to URL query string and localStorage so refresh restores everything
+  // Initialize initial history entry with full snapshot on first mount
+  useEffect(() => {
+    const initialSnapshot = {
+      view: initial.view,
+      symbol: initial.symbol,
+      selectedIndex: initial.index,
+      selectedTier: initial.tier,
+      selectedSector: initial.sector,
+      selectedInvestorId: initial.investor,
+      activeTab: initial.tab,
+      indexStudioTab: initial.indexTab,
+      navSection: initial.navSection,
+      period: initial.period,
+      interval: initial.interval,
+      label: getLabelForState({
+        view: initial.view,
+        symbol: initial.symbol,
+        selectedIndex: initial.index,
+        selectedTier: initial.tier,
+        selectedInvestorId: initial.investor,
+      }),
+      depth: 0,
+      backTarget: null,
+    };
+    const qs = buildQueryString(initialSnapshot);
+    const initialUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+    window.history.replaceState(initialSnapshot, '', initialUrl);
+    currentDepthRef.current = 0;
+  }, []);
+
+  // Centralized navigation router that pushes/replaces browser history and records state stack
+  const navigateTo = useCallback((updates, { push = true, replace = false } = {}) => {
+    const prevSnapshot = {
+      view: currentView,
+      symbol: activeSymbol,
+      selectedIndex,
+      selectedTier,
+      selectedSector,
+      selectedInvestorId,
+      activeTab,
+      indexStudioTab,
+      navSection,
+      period: currentPeriod,
+      interval: currentInterval,
+      label: getLabelForState({
+        view: currentView,
+        symbol: activeSymbol,
+        selectedIndex,
+        selectedTier,
+        selectedInvestorId,
+      }),
+    };
+
+    const nextView = updates.view !== undefined ? updates.view : currentView;
+    const nextSymbol = updates.symbol !== undefined ? updates.symbol.toUpperCase() : activeSymbol;
+    const nextIndex = updates.selectedIndex !== undefined ? updates.selectedIndex : selectedIndex;
+    const nextTier = updates.selectedTier !== undefined ? updates.selectedTier : selectedTier;
+    const nextSector = updates.selectedSector !== undefined ? updates.selectedSector : selectedSector;
+    const nextInvestorId = updates.selectedInvestorId !== undefined ? updates.selectedInvestorId : selectedInvestorId;
+    const nextActiveTab = updates.activeTab !== undefined ? updates.activeTab : activeTab;
+    const nextIndexTab = updates.indexStudioTab !== undefined ? updates.indexStudioTab : indexStudioTab;
+    const nextNavSection = updates.navSection !== undefined ? updates.navSection : navSection;
+    const nextPeriod = updates.period !== undefined ? updates.period : currentPeriod;
+    const nextInterval = updates.interval !== undefined ? updates.interval : currentInterval;
+
+    const isDifferent =
+      nextView !== currentView ||
+      (nextView === 'ticker' && nextSymbol !== activeSymbol) ||
+      (nextView === 'indices' && nextIndex !== selectedIndex) ||
+      (nextView === 'investors' && nextInvestorId !== selectedInvestorId) ||
+      (nextView === 'universe' && (nextTier !== selectedTier || nextSector !== selectedSector));
+
+    if (!isDifferent && !replace) {
+      return;
+    }
+
+    if (updates.view !== undefined) setCurrentView(nextView);
+    if (updates.symbol !== undefined) setActiveSymbol(nextSymbol);
+    if (updates.selectedIndex !== undefined) setSelectedIndex(nextIndex);
+    if (updates.selectedTier !== undefined) setSelectedTier(nextTier);
+    if (updates.selectedSector !== undefined) setSelectedSector(nextSector);
+    if (updates.selectedInvestorId !== undefined) setSelectedInvestorId(nextInvestorId);
+    if (updates.activeTab !== undefined) setActiveTab(nextActiveTab);
+    if (updates.indexStudioTab !== undefined) setIndexStudioTab(nextIndexTab);
+    if (updates.navSection !== undefined) setNavSection(nextNavSection);
+    if (updates.period !== undefined) setCurrentPeriod(nextPeriod);
+    if (updates.interval !== undefined) setCurrentInterval(nextInterval);
+
+    const nextSnapshot = {
+      view: nextView,
+      symbol: nextSymbol,
+      selectedIndex: nextIndex,
+      selectedTier: nextTier,
+      selectedSector: nextSector,
+      selectedInvestorId: nextInvestorId,
+      activeTab: nextActiveTab,
+      indexStudioTab: nextIndexTab,
+      navSection: nextNavSection,
+      period: nextPeriod,
+      interval: nextInterval,
+      label: getLabelForState({
+        view: nextView,
+        symbol: nextSymbol,
+        selectedIndex: nextIndex,
+        selectedTier: nextTier,
+        selectedInvestorId: nextInvestorId,
+      }),
+    };
+
+    const qs = buildQueryString(nextSnapshot);
+    const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+
+    if (push) {
+      const nextDepth = currentDepthRef.current + 1;
+      currentDepthRef.current = nextDepth;
+      const historyEntry = { ...nextSnapshot, backTarget: prevSnapshot, depth: nextDepth };
+      window.history.pushState(historyEntry, '', newUrl);
+      setNavHistoryStack((prev) => [...prev, prevSnapshot]);
+    } else if (replace) {
+      const historyEntry = {
+        ...nextSnapshot,
+        backTarget: navHistoryStack[navHistoryStack.length - 1] || null,
+        depth: currentDepthRef.current,
+      };
+      window.history.replaceState(historyEntry, '', newUrl);
+    }
+
+    scrollToTop();
+  }, [
+    currentView,
+    activeSymbol,
+    selectedIndex,
+    selectedTier,
+    selectedSector,
+    selectedInvestorId,
+    activeTab,
+    indexStudioTab,
+    navSection,
+    currentPeriod,
+    currentInterval,
+    navHistoryStack,
+    scrollToTop,
+  ]);
+
+  // Synchronize state changes to localStorage and update URL query params for non-routing changes
   useEffect(() => {
     try {
-      // 1. Save to localStorage for instant reload persistence
       localStorage.setItem('quantpulse_active_symbol', activeSymbol);
       localStorage.setItem('quantpulse_current_view', currentView);
       localStorage.setItem('quantpulse_active_tab', activeTab);
@@ -229,64 +454,137 @@ export default function App() {
         localStorage.removeItem('quantpulse_selected_investor');
       }
 
-      // 2. Reflect in URL parameters without causing page reload
-      const params = new URLSearchParams();
-      if (activeSymbol) params.set('symbol', activeSymbol);
-      if (currentView) params.set('view', currentView);
-      if (currentView === 'ticker' && activeTab) params.set('tab', activeTab);
-      if (currentView === 'indices' && indexStudioTab) params.set('indexTab', indexStudioTab);
-      if (currentView === 'investors' && selectedInvestorId) params.set('investor', selectedInvestorId);
-      if (selectedIndex && selectedIndex !== 'SP500') params.set('index', selectedIndex);
-      if (selectedTier && selectedTier !== 'MEGA') params.set('tier', selectedTier);
-      if (selectedSector && selectedSector !== 'All') params.set('sector', selectedSector);
-      if (navSection && navSection !== 'indices') params.set('section', navSection);
-      if (currentPeriod && currentPeriod !== '6mo') params.set('period', currentPeriod);
+      if (isPopStateRef.current) return;
 
-      const queryString = params.toString();
-      const newUrl = `${window.location.pathname}${queryString ? `?${queryString}` : ''}${window.location.hash}`;
+      const qs = buildQueryString({
+        symbol: activeSymbol,
+        view: currentView,
+        activeTab,
+        indexStudioTab,
+        selectedInvestorId,
+        selectedIndex,
+        selectedTier,
+        selectedSector,
+        navSection,
+        period: currentPeriod,
+        interval: currentInterval,
+      });
+      const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
 
-      if (window.location.search !== (queryString ? `?${queryString}` : '')) {
-        window.history.replaceState(null, '', newUrl);
+      if (window.location.search !== (qs ? `?${qs}` : '')) {
+        const curState = window.history.state || {};
+        window.history.replaceState({ ...curState, activeTab, indexStudioTab, period: currentPeriod, interval: currentInterval }, '', newUrl);
       }
     } catch (err) {
       console.warn('Failed to sync state to URL/localStorage:', err);
     }
   }, [activeSymbol, currentView, activeTab, indexStudioTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, currentInterval, selectedInvestorId]);
 
-  // Handle browser Back / Forward history navigation
+  // Handle browser Back / Forward history navigation (HTML5 popstate)
   useEffect(() => {
-    const handlePopState = () => {
+    const handlePopState = (event) => {
+      isPopStateRef.current = true;
       try {
-        const params = new URLSearchParams(window.location.search);
-        const sym = params.get('symbol') || params.get('ticker');
-        const view = params.get('view');
-        const tab = params.get('tab');
-        const iTab = params.get('indexTab');
-        const idx = params.get('index');
-        const tier = params.get('tier');
-        const sec = params.get('sector');
-        const navSec = params.get('section');
-        const per = params.get('period');
-        const inv = params.get('investor');
+        const state = event.state;
+        if (state && state.view) {
+          const newDepth = state.depth !== undefined ? state.depth : 0;
+          const oldDepth = currentDepthRef.current;
+          currentDepthRef.current = newDepth;
 
-        if (sym && sym.toUpperCase() !== activeSymbol) setActiveSymbol(sym.toUpperCase());
-        if (view && view !== currentView) setCurrentView(view);
-        if (tab && tab !== activeTab) setActiveTab(tab);
-        if (iTab && iTab !== indexStudioTab) setIndexStudioTab(iTab);
-        if (idx && idx !== selectedIndex) setSelectedIndex(idx);
-        if (tier && tier !== selectedTier) setSelectedTier(tier);
-        if (sec && sec !== selectedSector) setSelectedSector(sec);
-        if (navSec && navSec !== navSection) setNavSection(navSec);
-        if (per && per !== currentPeriod) setCurrentPeriod(per);
-        if (inv !== selectedInvestorId) setSelectedInvestorId(inv);
-      } catch (e) {
-        console.warn('Error handling popstate:', e);
+          if (newDepth < oldDepth) {
+            // Navigated backwards in history
+            setNavHistoryStack((prev) => prev.slice(0, newDepth));
+          } else if (newDepth > oldDepth) {
+            // Navigated forward in history
+            if (state.backTarget) {
+              setNavHistoryStack((prev) => {
+                const updated = prev.slice(0, newDepth - 1);
+                updated.push(state.backTarget);
+                return updated;
+              });
+            }
+          }
+
+          setCurrentView(state.view);
+          if (state.symbol) setActiveSymbol(state.symbol);
+          if (state.selectedIndex) setSelectedIndex(state.selectedIndex);
+          if (state.selectedTier) setSelectedTier(state.selectedTier);
+          if (state.selectedSector) setSelectedSector(state.selectedSector);
+          setSelectedInvestorId(state.selectedInvestorId !== undefined ? state.selectedInvestorId : null);
+          if (state.activeTab) setActiveTab(state.activeTab);
+          if (state.indexStudioTab) setIndexStudioTab(state.indexStudioTab);
+          if (state.navSection) setNavSection(state.navSection);
+          if (state.period) setCurrentPeriod(state.period);
+          if (state.interval) setCurrentInterval(state.interval);
+        } else {
+          const params = new URLSearchParams(window.location.search);
+          const sym = params.get('symbol') || params.get('ticker');
+          const vw = params.get('view');
+          const tab = params.get('tab');
+          const iTab = params.get('indexTab');
+          const idx = params.get('index');
+          const tier = params.get('tier');
+          const sec = params.get('sector');
+          const navSec = params.get('section');
+          const per = params.get('period');
+          const inv = params.get('investor');
+
+          currentDepthRef.current = 0;
+          setNavHistoryStack([]);
+          if (sym) setActiveSymbol(sym.toUpperCase());
+          if (vw) setCurrentView(vw);
+          if (tab) setActiveTab(tab);
+          if (iTab) setIndexStudioTab(iTab);
+          if (idx) setSelectedIndex(idx);
+          if (tier) setSelectedTier(tier);
+          if (sec) setSelectedSector(sec);
+          if (navSec) setNavSection(navSec);
+          if (per) setCurrentPeriod(per);
+          setSelectedInvestorId(inv || null);
+        }
+      } catch (err) {
+        console.warn('Error handling popstate:', err);
+      } finally {
+        scrollToTop();
+        setTimeout(() => {
+          isPopStateRef.current = false;
+          scrollToTop();
+        }, 50);
       }
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
-  }, [activeSymbol, currentView, activeTab, indexStudioTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, selectedInvestorId]);
+  }, [scrollToTop]);
+
+  // Back target metadata computation
+  const backTarget = useMemo(() => {
+    if (navHistoryStack.length > 0) {
+      return navHistoryStack[navHistoryStack.length - 1];
+    }
+    if (currentView === 'ticker') {
+      return { view: 'indices', label: 'Indices Hub' };
+    }
+    if (currentView === 'investors' && selectedInvestorId) {
+      return { view: 'investors', selectedInvestorId: null, label: 'Profiles Hub' };
+    }
+    return null;
+  }, [navHistoryStack, currentView, selectedInvestorId]);
+
+  // Back navigation handler: operates seamlessly with browser history
+  const handleGoBack = useCallback(() => {
+    if (navHistoryStack.length > 0) {
+      window.history.back();
+    } else {
+      if (currentView === 'ticker') {
+        navigateTo({ view: 'indices' }, { push: false, replace: true });
+      } else if (currentView === 'investors' && selectedInvestorId) {
+        navigateTo({ selectedInvestorId: null }, { push: false, replace: true });
+      } else {
+        navigateTo({ view: 'indices' }, { push: false, replace: true });
+      }
+    }
+  }, [navHistoryStack.length, currentView, selectedInvestorId, navigateTo]);
 
   // Universe Grid Stocks State
   const [universeStocks, setUniverseStocks] = useState([]);
@@ -507,16 +805,70 @@ export default function App() {
     }
   };
 
-  // Stock selection handler: selects stock & switches to deep-dive studio
-  const handleSelectStock = (sym) => {
-    if (sym) {
-      const upper = sym.toUpperCase();
-      if (upper !== activeSymbol) {
-        setActiveSymbol(upper);
-      }
-      setCurrentView('ticker');
+  // Unified memoized navigation handlers that update history stack and scroll to top
+  const handleSelectStock = useCallback((sym) => {
+    if (!sym) return;
+    const upper = sym.toUpperCase();
+    navigateTo({
+      view: 'ticker',
+      symbol: upper,
+    }, { push: true });
+  }, [navigateTo]);
+
+  const handleSelectIndex = useCallback((idx) => {
+    if (!idx) return;
+    navigateTo({
+      view: 'indices',
+      selectedIndex: idx,
+      indexStudioTab: 'overview',
+      navSection: 'indices',
+      selectedSector: 'All',
+    }, { push: true });
+  }, [navigateTo]);
+
+  const handleSelectTier = useCallback((tier) => {
+    if (!tier) return;
+    navigateTo({
+      view: 'universe',
+      selectedTier: tier,
+      navSection: 'tiers',
+      selectedSector: 'All',
+    }, { push: true });
+  }, [navigateTo]);
+
+  const handleChangeView = useCallback((view) => {
+    if (!view) return;
+    navigateTo({
+      view,
+      selectedInvestorId: view === 'investors' ? null : selectedInvestorId,
+      navSection: view === 'calendar' ? 'indices' : navSection,
+    }, { push: true });
+  }, [navigateTo, selectedInvestorId, navSection]);
+
+  const handleSelectInvestor = useCallback((id) => {
+    if (id === null && navHistoryStack.length > 0 && navHistoryStack[navHistoryStack.length - 1].view === 'investors' && !navHistoryStack[navHistoryStack.length - 1].selectedInvestorId) {
+      window.history.back();
+      return;
     }
-  };
+    navigateTo({
+      view: 'investors',
+      selectedInvestorId: id,
+    }, { push: id !== null });
+  }, [navigateTo, navHistoryStack]);
+
+  const handleOpenUniverseView = useCallback((sec) => {
+    navigateTo({
+      view: 'universe',
+      selectedSector: sec || selectedSector,
+    }, { push: true });
+  }, [navigateTo, selectedSector]);
+
+  const handleOpenCalendarView = useCallback(() => {
+    navigateTo({
+      view: 'calendar',
+      navSection: 'indices',
+    }, { push: true });
+  }, [navigateTo]);
 
   // Universe titles
   const universeTitle = useMemo(() => {
@@ -553,97 +905,67 @@ export default function App() {
 
   return (
     <div className="app-container">
+      {/* Dynamic Apple Light Hourly Background Canvas */}
+      <DynamicAppleBackground />
+
       {/* Top Header */}
       <Header
         activeSymbol={activeSymbol}
         onSelectSymbol={handleSelectStock}
         selectedIndex={selectedIndex}
-        onSelectIndex={(idx) => {
-          setSelectedIndex(idx);
-          setNavSection('indices');
-          setCurrentView('indices');
-        }}
+        onSelectIndex={handleSelectIndex}
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
         currentView={currentView}
-        onChangeView={(view) => {
-          if (view === 'investors') {
-            setSelectedInvestorId(null);
-          }
-          setCurrentView(view);
-        }}
+        onChangeView={handleChangeView}
         indexTitle={selectedIndex}
         selectedInvestorId={selectedInvestorId}
-        onSelectInvestor={setSelectedInvestorId}
+        onSelectInvestor={handleSelectInvestor}
+        onGoBack={handleGoBack}
+        backTarget={backTarget}
+        canGoBack={navHistoryStack.length > 0}
       />
 
       {/* Main Layout Area */}
       <div className="main-layout">
+        {/* Mobile only: tap the scrim to dismiss the navigation drawer */}
+        {isSidebarOpen && (
+          <div className="mobile-scrim" onClick={() => setIsSidebarOpen(false)} />
+        )}
         {/* 4-Option Navigation Sidebar (Indices, Cap/Sec, Stocks, Profiles) */}
         <WatchlistSidebar
           isOpen={isSidebarOpen}
           activeSymbol={activeSymbol}
           onSelectSymbol={handleSelectStock}
           selectedIndex={selectedIndex}
-          onSelectIndex={(idx) => {
-            setSelectedIndex(idx);
-            setIndexStudioTab('overview');
-            setNavSection('indices');
-            setSelectedSector('All');
-            setCurrentView('indices');
-          }}
+          onSelectIndex={handleSelectIndex}
           selectedTier={selectedTier}
-          onSelectTier={(t) => {
-            setSelectedTier(t);
-            setNavSection('tiers');
-            setSelectedSector('All');
-            setCurrentView('universe');
-          }}
+          onSelectTier={handleSelectTier}
           selectedSector={selectedSector}
           onSelectSector={setSelectedSector}
           navSection={navSection}
           onSetNavSection={setNavSection}
-          onOpenUniverseView={(sec) => {
-            if (sec) setSelectedSector(sec);
-            setCurrentView('universe');
-          }}
+          onOpenUniverseView={handleOpenUniverseView}
           selectedInvestorId={selectedInvestorId}
-          onSelectInvestor={(id) => {
-            setSelectedInvestorId(id);
-            setCurrentView('investors');
-          }}
-          onOpenInvestorsView={() => {
-            setSelectedInvestorId(null);
-            setCurrentView('investors');
-          }}
+          onSelectInvestor={handleSelectInvestor}
+          onOpenInvestorsView={() => handleSelectInvestor(null)}
           stockSignals={historyData?.signals || {}}
           onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
           activeIndicatorsCount={activeIndicatorsCount}
           universeStocks={universeStocks}
           currentView={currentView}
-          onOpenCalendarView={() => {
-            setNavSection('indices');
-            setCurrentView('calendar');
-          }}
+          onOpenCalendarView={handleOpenCalendarView}
         />
 
         {/* Content Workspace */}
-        <main className={`content-workspace ${currentView === 'calendar' ? 'calendar-workspace' : ''}`}>
-          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling (Shown on Indices & Universe views) */}
-          {(currentView === 'indices' || currentView === 'universe') && (
+        <main ref={mainContentRef} className={`content-workspace ${currentView === 'calendar' ? 'calendar-workspace' : ''}`}>
+          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling (Shown on Indices, Universe, & Stocks views) */}
+          {(currentView === 'indices' || currentView === 'universe' || currentView === 'ticker') && (
             <TopIndicesBar
               indices={indicesSummary}
               marketStatus={marketStatus}
               selectedIndex={selectedIndex}
-              onSelectIndex={(idxId) => {
-                setSelectedIndex(idxId);
-                setIndexStudioTab('overview');
-                setNavSection('indices');
-                setSelectedSector('All');
-                if (currentView !== 'universe') {
-                  setCurrentView('indices');
-                }
-              }}
+              onSelectIndex={handleSelectIndex}
               onRefresh={handleManualRefreshIndices}
               isRefreshing={isRefreshingIndices}
               autoRefreshEnabled={autoRefreshEnabled}
@@ -693,13 +1015,8 @@ export default function App() {
             /* ================= VIEW 3: INDIVIDUAL & INSTITUTIONAL PROFILES ================= */
             <InvestorsHub
               selectedInvestorId={selectedInvestorId}
-              onSelectInvestor={(id) => {
-                setSelectedInvestorId(id);
-                if (id) setCurrentView('investors');
-              }}
-              onSelectStock={(sym) => {
-                handleSelectStock(sym);
-              }}
+              onSelectInvestor={handleSelectInvestor}
+              onSelectStock={handleSelectStock}
             />
           )}
 

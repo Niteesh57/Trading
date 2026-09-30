@@ -31,6 +31,10 @@ export function AvatarLogo({
   const [hasError, setHasError] = useState(false);
   const initials = (symbol || alt || 'US').slice(0, 2).toUpperCase();
 
+  React.useEffect(() => {
+    setHasError(false);
+  }, [src]);
+
   return (
     <div
       className={`untitledui-avatar-squircle ${className}`}

@@ -508,7 +508,7 @@ export default function WatchlistSidebar({
             <div
               className="sidebar-stock-rows"
               onScroll={handleSidebarInvestorScroll}
-              style={{ maxHeight: 'calc(100vh - 290px)', overflowY: 'auto' }}
+              style={{ maxHeight: (currentView === 'calendar' || currentView === 'investors' || navSection === 'investors') ? 'calc(100vh - 195px)' : 'calc(100vh - 290px)', overflowY: 'auto' }}
             >
               {loadingSidebarInvestors ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -582,8 +582,8 @@ export default function WatchlistSidebar({
         )}
       </div>
 
-      {/* Bottom Indicator Quick Access Card (Hidden in Calendar Mode) */}
-      {currentView !== 'calendar' && (
+      {/* Bottom Indicator Quick Access Card (Hidden in Calendar and Profiles/Investors Mode) */}
+      {currentView !== 'calendar' && currentView !== 'investors' && navSection !== 'investors' && (
         <div className="sidebar-bottom-indicator-card">
           <div className="bottom-ind-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>

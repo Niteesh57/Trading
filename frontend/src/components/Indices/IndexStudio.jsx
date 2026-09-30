@@ -563,6 +563,20 @@ export default function IndexStudio({
       {/* 2. Sub-Tab 1: Overview & Graph */}
       {activeTab === 'overview' && (
         <div className="index-tab-content overview-tab-layout">
+          {/* Main Index Candlestick / Area Chart — Placed Prominently at Top */}
+          <div className="index-chart-card" id="index-candlestick-chart">
+            <TradingChart
+              symbol={indexMeta?.symbol || `^${indexId}`}
+              historyData={historyData}
+              currentPeriod={period}
+              onPeriodChange={handlePeriodChange}
+              loading={loadingHistory}
+              activeIndicators={activeIndicators}
+              onToggleIndicator={onToggleIndicator}
+              onOpenIndicatorModal={onOpenIndicatorModal}
+            />
+          </div>
+
           {/* Market Breadth Bar */}
           {loadingAnalysis && !analysisData && (
             <div className="index-breadth-card glass-panel-elevated" style={{ padding: '1.25rem 1.6rem' }}>
@@ -605,20 +619,6 @@ export default function IndexStudio({
               </div>
             </div>
           )}
-
-          {/* Main Candlestick Chart */}
-          <div className="index-chart-card" id="index-candlestick-chart">
-            <TradingChart
-              symbol={indexMeta?.symbol || `^${indexId}`}
-              historyData={historyData}
-              currentPeriod={period}
-              onPeriodChange={handlePeriodChange}
-              loading={loadingHistory}
-              activeIndicators={activeIndicators}
-              onToggleIndicator={onToggleIndicator}
-              onOpenIndicatorModal={onOpenIndicatorModal}
-            />
-          </div>
 
           {/* AI Market Insights Strip */}
           {analysisData?.insights && analysisData.insights.length > 0 && (
