@@ -14,12 +14,11 @@ import {
   RotateCw,
   Copy,
   Check,
-  Filter,
   Sparkles,
   ExternalLink,
-  ChevronDown,
   Newspaper
 } from 'lucide-react';
+import { GlassTickSlider } from '../ui_layouts/GlassSlider';
 import { AvatarLogo } from '../untitledui/AvatarLogo';
 import { getMarketCalendarEvents } from '../../services/api';
 import { formatCurrency, formatLargeNumber } from '../../utils/formatters';
@@ -79,6 +78,22 @@ const CATEGORIES = [
   { id: 'ipo', label: 'IPOs', icon: Sparkles, color: '#0891b2' },
   { id: 'split', label: 'Stock Splits', icon: Briefcase, color: '#2563eb' },
 ];
+
+// Trading session windows — the same three colours the session banner uses,
+// applied to the events that fall inside each window.
+const SESSION_META = {
+  pre: { label: 'Pre-Market', className: 'session-pre' },
+  regular: { label: 'Market Hours', className: 'session-reg' },
+  post: { label: 'After-Hours', className: 'session-post' },
+};
+
+export function getEventSession(hour) {
+  if (typeof hour !== 'number' || Number.isNaN(hour)) return 'regular';
+  if (hour <= 9) return 'pre'; // 8:00 – 9:30 AM pre-market
+  if (hour >= 16) return 'post'; // 4:00 PM onward
+  return 'regular'; // 9:30 AM – 4:00 PM
+}
+
 export function getCleanEventTitle(ev) {
   if (!ev) return '';
   let title = (ev.title || '').trim();
@@ -111,10 +126,9 @@ export default function MarketCalendar({ onSelectStock }) {
   const [selectedDate, setSelectedDate] = useState(() => {
     return getUSEasternTime().dateStr || '2026-09-30';
   });
-  const [activeCategory, setActiveCategory] = useState('all');
+  const [activeCategories, setActiveCategories] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [viewMode, setViewMode] = useState('day'); // 'day', 'week', '15day'
-  const [isViewDropdownOpen, setIsViewDropdownOpen] = useState(false);
+  const [viewMode, setViewMode] = useState('day'); // 'day' | '15day' (labelled "Group")
 
   // US Eastern Time & Schedule Container Refs
   const scheduleContainerRef = useRef(null);
@@ -239,30 +253,33 @@ export default function MarketCalendar({ onSelectStock }) {
     return Math.ceil((parsedDate.getDate() + dayOfWeek) / 7);
   }, [parsedDate]);
 
+  // Shared category + search filter used by the day and week views
+  const applyFilters = useCallback(
+    (list) => {
+      let out = list;
+      if (activeCategories.length > 0) {
+        out = out.filter((ev) => activeCategories.includes(ev.event_type));
+      }
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase().trim();
+        out = out.filter(
+          (ev) =>
+            ev.ticker?.toLowerCase().includes(q) ||
+            ev.company_name?.toLowerCase().includes(q) ||
+            ev.title?.toLowerCase().includes(q) ||
+            ev.description?.toLowerCase().includes(q)
+        );
+      }
+      return out;
+    },
+    [activeCategories, searchQuery]
+  );
+
   // Events on active selected date
   const dayEvents = useMemo(() => {
     if (!calendarData?.days) return [];
-    let list = calendarData.days[selectedDate] || [];
-
-    // Filter by Category
-    if (activeCategory !== 'all') {
-      list = list.filter((ev) => ev.event_type === activeCategory);
-    }
-
-    // Filter by Search Query
-    if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase().trim();
-      list = list.filter(
-        (ev) =>
-          ev.ticker?.toLowerCase().includes(q) ||
-          ev.company_name?.toLowerCase().includes(q) ||
-          ev.title?.toLowerCase().includes(q) ||
-          ev.description?.toLowerCase().includes(q)
-      );
-    }
-
-    return list;
-  }, [calendarData, selectedDate, activeCategory, searchQuery]);
+    return applyFilters(calendarData.days[selectedDate] || []);
+  }, [calendarData, selectedDate, applyFilters]);
 
   // Raw events for active view / selected date (unfiltered by category or search)
   const activeDateEvents = useMemo(() => {
@@ -493,48 +510,17 @@ export default function MarketCalendar({ onSelectStock }) {
             </button>
           </div>
 
-          {/* View Dropdown (Day view / Week view / 15-day view) */}
-          <div className="calendar-view-dropdown-wrap">
-            <button
-              className="calendar-view-selector-btn"
-              onClick={() => setIsViewDropdownOpen(!isViewDropdownOpen)}
-            >
-              <span>{viewMode === 'day' ? 'Day view' : viewMode === 'week' ? 'Week view' : '15-Day view'}</span>
-              <ChevronDown size={14} />
-            </button>
-
-            {isViewDropdownOpen && (
-              <div className="calendar-view-dropdown-menu">
-                <button
-                  className={`calendar-view-option ${viewMode === 'day' ? 'active' : ''}`}
-                  onClick={() => {
-                    setViewMode('day');
-                    setIsViewDropdownOpen(false);
-                  }}
-                >
-                  Day view
-                </button>
-                <button
-                  className={`calendar-view-option ${viewMode === 'week' ? 'active' : ''}`}
-                  onClick={() => {
-                    setViewMode('week');
-                    setIsViewDropdownOpen(false);
-                  }}
-                >
-                  Week view
-                </button>
-                <button
-                  className={`calendar-view-option ${viewMode === '15day' ? 'active' : ''}`}
-                  onClick={() => {
-                    setViewMode('15day');
-                    setIsViewDropdownOpen(false);
-                  }}
-                >
-                  15-Day Overview
-                </button>
-              </div>
-            )}
-          </div>
+          {/* View Slider (Day / Group) */}
+          <GlassTickSlider
+            className="calendar-view-slider"
+            options={[
+              { value: 'day', label: 'Day' },
+              { value: '15day', label: 'Group' },
+            ]}
+            value={viewMode}
+            onChange={setViewMode}
+            ariaLabel="Calendar view"
+          />
 
           {/* Jump to Live Market News Button */}
           <button
@@ -564,19 +550,35 @@ export default function MarketCalendar({ onSelectStock }) {
 
       {/* ================= 2. CATEGORY FILTER CHIPS ================= */}
       <div className="calendar-category-strip">
-        <div className="calendar-category-pills">
-          {CATEGORIES.map((cat) => {
+        <div className="gslider-chip-row">
+          <button
+            type="button"
+            className={`gslider-chip ${activeCategories.length === 0 ? 'is-active' : ''}`}
+            aria-pressed={activeCategories.length === 0}
+            onClick={() => setActiveCategories([])}
+          >
+            <Layers size={12} strokeWidth={2} />
+            <span>All Events</span>
+            <span className="cat-count-pill">{categoryCounts.all}</span>
+          </button>
+          {CATEGORIES.filter((cat) => cat.id !== 'all').map((cat) => {
             const count = categoryCounts[cat.id] ?? 0;
             const IconComp = cat.icon;
-            const isActive = activeCategory === cat.id;
+            const isActive = activeCategories.includes(cat.id);
 
             return (
               <button
                 key={cat.id}
-                className={`category-pill-btn ${isActive ? 'active' : ''}`}
-                onClick={() => setActiveCategory(cat.id)}
+                type="button"
+                className={`gslider-chip ${isActive ? 'is-active' : ''}`}
+                aria-pressed={isActive}
+                onClick={() =>
+                  setActiveCategories((prev) =>
+                    prev.includes(cat.id) ? prev.filter((c) => c !== cat.id) : [...prev, cat.id],
+                  )
+                }
               >
-                <IconComp size={13} style={{ color: isActive ? '#fff' : cat.color }} />
+                <IconComp size={12} strokeWidth={2} />
                 <span>{cat.label}</span>
                 <span className="cat-count-pill">{count}</span>
               </button>
@@ -605,12 +607,12 @@ export default function MarketCalendar({ onSelectStock }) {
               </span>
             </div>
           ) : viewMode === '15day' ? (
-            /* 15-Day Overview Mode */
+            /* Grouped view — events grouped by day across the next 15 days */
             <div className="calendar-15day-overview">
               <div className="fifteen-day-header">
-                <h3>Upcoming Market Events (Next 15 Days)</h3>
+                <h3>Grouped market events</h3>
                 <span className="fifteen-day-sub">
-                  Total {calendarData?.total_events || 0} scheduled events across US markets
+                  Grouped by day · next 15 days · {calendarData?.total_events || 0} scheduled events
                 </span>
               </div>
 
@@ -666,27 +668,16 @@ export default function MarketCalendar({ onSelectStock }) {
 
                       {/* Event highlights */}
                       <div className="fifteen-card-events-list">
-                        {evs.slice(0, 3).map((ev, evIdx) => (
-                          <div key={`${ev.event_id || 'ev'}-${evIdx}`} className="fifteen-event-item">
-                            <span
-                              className="fifteen-dot"
-                              style={{
-                                backgroundColor:
-                                  ev.event_type === 'earnings'
-                                    ? '#8b5cf6'
-                                    : ev.event_type === 'dividend'
-                                    ? '#10b981'
-                                    : ev.event_type === 'economic'
-                                    ? '#f59e0b'
-                                    : ev.event_type === 'ipo'
-                                    ? '#0891b2'
-                                    : '#3b82f6',
-                              }}
-                            />
-                            <span className="fifteen-ev-sym">{ev.ticker}</span>
-                            <span className="fifteen-ev-title">{getCleanEventTitle(ev)}</span>
-                          </div>
-                        ))}
+                        {evs.slice(0, 3).map((ev, evIdx) => {
+                          const session = SESSION_META[getEventSession(ev.hour)];
+                          return (
+                            <div key={`${ev.event_id || 'ev'}-${evIdx}`} className="fifteen-event-item">
+                              <span className={`fifteen-dot ${session.className}`} />
+                              <span className="fifteen-ev-sym">{ev.ticker}</span>
+                              <span className="fifteen-ev-title">{getCleanEventTitle(ev)}</span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   );
@@ -776,26 +767,13 @@ export default function MarketCalendar({ onSelectStock }) {
                               const isEconomic = ev.event_type === 'economic';
                               const isIpo = ev.event_type === 'ipo';
 
-                              const accentColor = isEarnings
-                                ? '#7c3aed'
-                                : isDividend
-                                ? '#10b981'
-                                : isEconomic
-                                ? '#d97706'
-                                : isIpo
-                                ? '#0891b2'
-                                : '#2563eb';
-
+                              const session = SESSION_META[getEventSession(ev.hour)];
                               const cleanTitle = getCleanEventTitle(ev);
 
                               return (
                                 <div
                                   key={`${ev.event_id || 'ev'}-${evIdx}`}
-                                  className={`untitledui-event-card ${isSelected ? 'selected' : ''}`}
-                                  style={{
-                                    borderLeftColor: accentColor,
-                                    borderLeftWidth: '4px',
-                                  }}
+                                  className={`untitledui-event-card ${session.className} ${isSelected ? 'selected' : ''}`}
                                   onClick={() => setSelectedEventId(ev.event_id)}
                                 >
                                   <div className="card-event-top">
@@ -828,15 +806,10 @@ export default function MarketCalendar({ onSelectStock }) {
                                       </div>
                                     </div>
 
-                                    {/* Timing & Type Badge */}
+                                    {/* Session + Timing */}
                                     <div className="card-timing-pills">
-                                      <span
-                                        className="timing-badge"
-                                        style={{
-                                          color: accentColor,
-                                          backgroundColor: `${accentColor}12`,
-                                        }}
-                                      >
+                                      <span className={`session-tag ${session.className}`}>{session.label}</span>
+                                      <span className="timing-badge">
                                         {ev.details?.timing || ev.event_time}
                                       </span>
                                     </div>
@@ -907,8 +880,8 @@ export default function MarketCalendar({ onSelectStock }) {
               {dayEvents.length === 0 && (
                 <div className="no-events-banner">
                   <CalendarIcon size={24} color="var(--text-subtle)" />
-                  <h4>No {activeCategory !== 'all' ? activeCategory : ''} events scheduled for {selectedDate}</h4>
-                  <p>Check the mini calendar on the right for days with scheduled events (marked with purple dots).</p>
+                  <h4>No {activeCategories.length > 0 ? activeCategories.join(', ') : ''} events scheduled for {selectedDate}</h4>
+                  <p>Check the mini calendar on the right for days with scheduled events (marked with dots).</p>
                 </div>
               )}
             </div>

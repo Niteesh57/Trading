@@ -1,0 +1,744 @@
+/* ==========================================================================
+   Minimal Glass Layer
+   --------------------------------------------------------------------------
+   Loaded LAST (see main.jsx). Two jobs:
+     1. Skin the new GlassSlider family + GlassToggle.
+     2. Pull the decorative colour out of the interface — the brief calls for a
+        monochromatic palette of soft whites and greys. Semantic gain / loss
+        colour is deliberately preserved.
+   Nothing structural lives here — layout stays where it was.
+   ========================================================================== */
+
+/* ── 1. Neutral tokens ─────────────────────────────────────────────────── */
+:root {
+  --g-ink-900: #2b3440;
+  --g-ink-700: #46505f;
+  --g-ink-600: #5b6675;
+  --g-ink-500: #6b7482;
+  --g-ink-400: #8b94a3;
+  --g-ink-300: #aab2be;
+  --g-ink-200: #c9d0da;
+  --g-ink-100: #e3e8ef;
+
+  --g-fill-ink: linear-gradient(180deg, var(--g-ink-600) 0%, var(--g-ink-900) 100%);
+  --g-frost-white: rgba(255, 255, 255, 0.96);
+  --g-track-groove: linear-gradient(180deg, rgba(226, 232, 240, 0.92) 0%, rgba(241, 245, 249, 0.92) 100%);
+  --g-ring-ink: rgba(43, 52, 64, 0.42);
+  --g-hover-edge: rgba(170, 178, 190, 0.55);
+}
+
+/* ── 2. GlassSlider family ─────────────────────────────────────────────── */
+.gslider {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.gslider.is-disabled {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.gslider-track {
+  position: relative;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--g-track-groove);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(255, 255, 255, 0.5);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.gslider-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 9999px;
+  background: var(--g-fill-ink);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.28);
+}
+
+.gslider-mark {
+  position: absolute;
+  top: 50%;
+  width: 2px;
+  height: 2px;
+  margin-left: -1px;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: rgba(107, 116, 130, 0.45);
+  pointer-events: none;
+}
+
+.gslider-handle {
+  position: absolute;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--g-control-thumb);
+  backdrop-filter: var(--g-blur-icon);
+  -webkit-backdrop-filter: var(--g-blur-icon);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.22), 0 0 0 0.5px rgba(15, 23, 42, 0.06),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1);
+  cursor: grab;
+  touch-action: none;
+  transition: transform 0.16s var(--g-ease), box-shadow 0.2s var(--g-ease);
+  z-index: 2;
+}
+.gslider-handle::before {
+  content: '';
+  position: absolute;
+  inset: -13px;
+  border-radius: 50%;
+}
+.gslider-handle:hover {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+.gslider-handle:active,
+.gslider-handle.is-dragging {
+  cursor: grabbing;
+  transform: translate(-50%, -50%) scale(1.12);
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.28), 0 0 0 0.5px rgba(15, 23, 42, 0.08),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1);
+}
+.gslider-handle-grip {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, var(--g-ink-400) 0%, var(--g-ink-600) 100%);
+  opacity: 0.85;
+}
+.gslider-handle:focus-visible {
+  outline: 2px solid var(--g-ring-ink);
+  outline-offset: 1px;
+}
+
+.gslider-ticks {
+  position: relative;
+  height: 14px;
+  margin-top: 2px;
+}
+.gslider-tick {
+  position: absolute;
+  transform: translateX(-50%);
+  font-family: var(--font-mono, monospace);
+  font-size: 0.66rem;
+  letter-spacing: 0.01em;
+  color: var(--g-ink-500);
+  white-space: nowrap;
+}
+.gslider-endpoints {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.68rem;
+  color: var(--g-ink-400);
+}
+
+/* ── Discrete tick slider ── */
+.gslider-tick-slider {
+  width: auto;
+}
+.gslider-tick-row {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  align-items: center;
+  min-height: 38px;
+  height: 38px;
+  padding: 3px;
+  border-radius: 9999px;
+  background: var(--g-track-groove);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.gslider-tick-rail {
+  display: none !important;
+}
+.gslider-tick-thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  border-radius: 9999px;
+  background: var(--g-control-thumb, #ffffff);
+  backdrop-filter: var(--g-blur-icon);
+  -webkit-backdrop-filter: var(--g-blur-icon);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.05),
+    inset 0 1px 1.5px rgba(255, 255, 255, 1);
+  transition: left 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.22s ease;
+  pointer-events: none;
+}
+.gslider-tick-opt {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 32px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  border-radius: 9999px;
+  cursor: pointer;
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--g-ink-500);
+  white-space: nowrap;
+  transition: color 0.18s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.gslider-tick-opt.is-active {
+  color: var(--g-ink-900);
+  font-weight: 600;
+}
+.gslider-tick-opt:focus-visible {
+  outline: 2px solid var(--g-ring-ink);
+  outline-offset: 1px;
+  border-radius: 9999px;
+}
+
+/* ── Multi-select band slider ── */
+.gslider-band-row {
+  display: flex;
+  gap: 5px;
+  width: 100%;
+  padding: 4px;
+  border-radius: var(--g-r-sm);
+  background: var(--g-track-groove);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+.gslider-band {
+  min-width: 0;
+  height: 34px;
+  padding: 0 6px;
+  border: 1px solid rgba(226, 232, 240, 0.7);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.72);
+  cursor: pointer;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--g-ink-500);
+  overflow: hidden;
+  transition: background 0.22s var(--g-ease), color 0.22s var(--g-ease),
+    box-shadow 0.22s var(--g-ease), transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.gslider-band:hover {
+  background: var(--g-frost-white);
+  color: var(--g-ink-700);
+}
+.gslider-band:active {
+  transform: scale(0.97);
+}
+.gslider-band.is-active {
+  background: var(--g-fill-ink);
+  border-color: var(--g-ink-700);
+  color: #ffffff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 8px rgba(15, 23, 42, 0.16);
+}
+.gslider-band:focus-visible {
+  outline: 2px solid var(--g-ring-ink);
+  outline-offset: 1px;
+}
+.gslider-band-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── Multi slider (option chips + range) ── */
+.gslider-multi {
+  gap: 10px;
+}
+.gslider-multi-head {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.gslider-multi-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--g-ink-600);
+}
+.gslider-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.gslider-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: var(--g-blur-icon);
+  -webkit-backdrop-filter: var(--g-blur-icon);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--g-ink-500);
+  transition: background 0.2s var(--g-ease), color 0.2s var(--g-ease), transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.gslider-chip:hover {
+  background: var(--g-frost-white);
+  color: var(--g-ink-700);
+}
+.gslider-chip:active {
+  transform: scale(0.96);
+}
+.gslider-chip.is-active {
+  background: var(--g-fill-ink);
+  border-color: var(--g-ink-700);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+.gslider-chip:focus-visible {
+  outline: 2px solid var(--g-ring-ink);
+  outline-offset: 1px;
+}
+
+/* ── 3. GlassToggle ────────────────────────────────────────────────────── */
+.gtoggle-root {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--g-ink-600);
+}
+.gtoggle-label {
+  line-height: 1.2;
+}
+.gtoggle-track:focus-visible {
+  outline: 2px solid var(--g-ring-ink);
+  outline-offset: 2px;
+}
+
+/* ── 4. Monochrome neutralisation ──────────────────────────────────────── */
+/* The brief asks for soft whites and greys with no bright colour. These
+   overrides replace the decorative blue / purple / cyan / amber gradients and
+   the blue hover edges with a neutral ink + slate ramp. Gain / loss colour is
+   intentionally left untouched. */
+
+/* Active pills, selected states → ink, not gradients */
+.category-pill-btn.active,
+.market-news-pill.active {
+  background: var(--g-fill-ink) !important;
+  border-color: var(--g-ink-700) !important;
+  color: #ffffff !important;
+  box-shadow: 0 4px 12px -3px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+.mini-day-cell.selected {
+  background: var(--g-fill-ink) !important;
+  color: #ffffff !important;
+  box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+/* Primary CTA buttons → ink */
+.open-stock-studio-btn,
+.market-news-loadmore-btn {
+  background: var(--g-fill-ink) !important;
+  border-color: var(--g-ink-700) !important;
+  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+.open-stock-studio-btn:hover,
+.market-news-loadmore-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, var(--g-ink-900) 0%, #1f2731 100%) !important;
+}
+.inspector-action-btn.primary {
+  background: rgba(241, 245, 249, 0.9) !important;
+  border-color: rgba(201, 208, 218, 0.9) !important;
+  color: var(--g-ink-700) !important;
+}
+.inspector-action-btn.primary:hover {
+  background: var(--g-ink-900) !important;
+  color: #ffffff !important;
+}
+.calendar-news-jump-btn {
+  background: rgba(244, 246, 249, 0.85) !important;
+  border-color: rgba(226, 232, 240, 0.9) !important;
+  color: var(--g-ink-600) !important;
+}
+.calendar-news-jump-btn:hover {
+  background: var(--g-ink-900) !important;
+  border-color: var(--g-ink-900) !important;
+  color: #ffffff !important;
+}
+
+/* Active tab / segment text → ink */
+.tab-nav-btn.active,
+.index-tab-btn.active,
+.timeframe-btn.active,
+.sidebar-seg-btn.active,
+.filter-btn-pill.active {
+  background: #ffffff !important;
+  color: var(--g-ink-900) !important;
+  border-color: rgba(201, 208, 218, 0.85) !important;
+  box-shadow: var(--g-specular-top), 0 3px 12px rgba(15, 23, 42, 0.08) !important;
+}
+.calendar-view-option.active {
+  background: rgba(241, 245, 249, 0.95) !important;
+  color: var(--g-ink-900) !important;
+}
+
+/* Selected cards / rows → neutral ring, not blue or purple */
+.fifteen-day-card.active {
+  background: rgba(248, 250, 252, 0.96) !important;
+  border-color: rgba(170, 178, 190, 0.75) !important;
+  box-shadow: 0 0 0 2px rgba(43, 52, 64, 0.16), var(--g-shadow-card) !important;
+}
+/* Keep the session left rail on a selected event card */
+.untitledui-event-card.selected {
+  background: rgba(248, 250, 252, 0.96) !important;
+  border-top-color: rgba(170, 178, 190, 0.75) !important;
+  border-right-color: rgba(170, 178, 190, 0.75) !important;
+  border-bottom-color: rgba(170, 178, 190, 0.75) !important;
+  box-shadow: 0 0 0 2px rgba(43, 52, 64, 0.16), var(--g-shadow-card) !important;
+}
+.index-nav-card.active,
+.index-ribbon-card.selected,
+.index-ticker-card.selected,
+.glass-bento-stock-card.selected {
+  background: rgba(248, 250, 252, 0.94) !important;
+  border-color: rgba(170, 178, 190, 0.7) !important;
+  box-shadow: 0 0 0 1.5px rgba(43, 52, 64, 0.16), var(--g-shadow-card) !important;
+}
+
+/* Blue hover edges across the card fleet → neutral slate */
+.pulse-metric-card:hover,
+.index-ribbon-card:hover,
+.glass-bento-stock-card:hover,
+.ui-layouts-spotlight-card:hover,
+.news-card-item:hover,
+.index-ticker-card:hover,
+.index-nav-card:hover,
+.mover-row-item:hover,
+.hero-range-glass-card:hover,
+.hero-metrics-grid .quick-stat-item:hover,
+.glass-metric-card-elevated:hover,
+.fifteen-day-card:hover,
+.untitledui-news-card:hover,
+.category-pill-btn:hover,
+.market-news-pill:hover,
+.header-sidebar-toggle-btn:hover {
+  border-color: var(--g-hover-edge) !important;
+}
+.glass-bento-stock-card:hover {
+  box-shadow: 0 12px 28px -4px rgba(15, 23, 42, 0.1), inset 0 1px 0 rgba(255, 255, 255, 1) !important;
+}
+
+/* ── Session colour coding ───────────────────────────────────────────────
+   The session banner (Pre-Market / Market Hours / After-Hours) and the events
+   that fall inside each window share one colour per session:
+     pre   → violet   regular → emerald   post → amber
+   Colour is never the only cue — every tinted event also carries a text label. */
+
+/* Event card: coloured left rail by session (overrides nothing else) */
+.untitledui-event-card.session-pre,
+.untitledui-event-card.session-reg,
+.untitledui-event-card.session-post {
+  border-left-width: 4px !important;
+  border-left-style: solid !important;
+}
+.untitledui-event-card.session-pre { border-left-color: #8b5cf6 !important; }
+.untitledui-event-card.session-reg { border-left-color: #10b981 !important; }
+.untitledui-event-card.session-post { border-left-color: #f59e0b !important; }
+
+/* Timing badge picks up the session hue */
+.session-pre .timing-badge {
+  color: #6d28d9 !important;
+  background-color: rgba(139, 92, 246, 0.10) !important;
+}
+.session-reg .timing-badge {
+  color: #047857 !important;
+  background-color: rgba(16, 185, 129, 0.12) !important;
+}
+.session-post .timing-badge {
+  color: #b45309 !important;
+  background-color: rgba(245, 158, 11, 0.14) !important;
+}
+
+/* Session label chip */
+.session-tag {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  white-space: nowrap;
+}
+.session-tag.session-pre {
+  color: #6d28d9;
+  background: rgba(139, 92, 246, 0.12);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+}
+.session-tag.session-reg {
+  color: #047857;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+}
+.session-tag.session-post {
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.30);
+}
+
+/* Overview dots + legend swatches */
+.fifteen-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.fifteen-dot.session-pre { background-color: #8b5cf6 !important; }
+.fifteen-dot.session-reg { background-color: #10b981 !important; }
+.fifteen-dot.session-post { background-color: #f59e0b !important; }
+
+/* Mini calendar dot stays neutral — a day either has events or it doesn't */
+.mini-event-dot {
+  background-color: var(--g-ink-400) !important;
+  box-shadow: none !important;
+}
+.cat-count-pill {
+  background: rgba(107, 116, 130, 0.12) !important;
+  color: var(--g-ink-600) !important;
+}
+.gslider-chip.is-active .cat-count-pill {
+  background: rgba(255, 255, 255, 0.22) !important;
+  color: #ffffff !important;
+}
+
+/* Search / input focus glow → neutral */
+.calendar-search-input:focus,
+.market-news-search-bar:focus-within,
+.search-input-wrapper:focus-within,
+.sidebar-search-box:focus-within,
+.universe-search-box:focus-within {
+  border-color: var(--g-ink-400) !important;
+  box-shadow: 0 0 0 2px rgba(43, 52, 64, 0.12) !important;
+}
+
+/* GlacialSwitch focus ring → ink */
+.glacial-switch-root button:focus-visible {
+  outline: 2px solid var(--g-ring-ink) !important;
+  outline-offset: 1px;
+}
+
+/* ── 5. Reduce hard edges — the brief lists "sharp edges" as a negative ── */
+.tab-nav-btn,
+.index-tab-btn,
+.timeframe-btn,
+.sidebar-seg-btn,
+.filter-btn-pill,
+.category-pill-btn,
+.market-news-pill {
+  border-radius: var(--g-r-pill) !important;
+}
+
+/* ── 5b. Calendar command bar ──────────────────────────────────────────── */
+.calendar-top-header {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: wrap !important;
+  gap: 0.75rem 0.9rem !important;
+  padding: 1rem 1.5rem !important;
+}
+.calendar-header-right {
+  display: flex !important;
+  align-items: center !important;
+  flex-wrap: wrap !important;
+  gap: 0.6rem !important;
+  margin-left: auto !important;
+  justify-content: flex-end !important;
+}
+
+/* Search — a proper frosted pill */
+.calendar-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: clamp(210px, 22vw, 290px);
+}
+.calendar-search-icon {
+  top: 50% !important;
+  left: 14px !important;
+  transform: translateY(-50%) !important;
+  color: var(--g-ink-400) !important;
+  z-index: 1 !important;
+}
+.calendar-search-input {
+  width: 100% !important;
+  height: 40px !important;
+  padding: 0 38px 0 40px !important;
+  border-radius: 9999px !important;
+  border: 1px solid rgba(203, 213, 225, 0.9) !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  backdrop-filter: var(--g-blur-icon) !important;
+  -webkit-backdrop-filter: var(--g-blur-icon) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  font-size: 0.82rem !important;
+  color: var(--g-ink-900) !important;
+  transition: border-color 0.2s var(--g-ease), box-shadow 0.2s var(--g-ease),
+    background 0.2s var(--g-ease) !important;
+}
+.calendar-search-input::placeholder {
+  color: var(--g-ink-400) !important;
+}
+.calendar-search-input:hover {
+  border-color: rgba(170, 178, 190, 0.95) !important;
+}
+.calendar-search-input:focus {
+  background: #ffffff !important;
+  border-color: var(--g-ink-500) !important;
+  box-shadow: 0 0 0 3px rgba(43, 52, 64, 0.12) !important;
+}
+.calendar-search-clear {
+  top: 50% !important;
+  transform: translateY(-50%) !important;
+  right: 10px !important;
+  left: auto !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 20px !important;
+  height: 20px !important;
+  border-radius: 50% !important;
+  border: none !important;
+  background: rgba(148, 163, 184, 0.22) !important;
+  color: var(--g-ink-700) !important;
+  font-size: 0.66rem !important;
+  line-height: 1 !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease !important;
+}
+.calendar-search-clear:hover {
+  background: rgba(100, 116, 139, 0.32) !important;
+}
+
+/* < Today > segmented control */
+.calendar-nav-controls {
+  display: inline-flex !important;
+  align-items: center !important;
+  height: 40px !important;
+  border-radius: 9999px !important;
+  overflow: hidden !important;
+  background: rgba(255, 255, 255, 0.85) !important;
+  border: 1px solid rgba(203, 213, 225, 0.9) !important;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+.calendar-nav-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 38px !important;
+  height: 100% !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--g-ink-600) !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+.calendar-nav-btn:hover {
+  background: rgba(241, 245, 249, 0.9) !important;
+  color: var(--g-ink-900) !important;
+}
+.calendar-today-btn {
+  height: 100% !important;
+  padding: 0 0.85rem !important;
+  border: none !important;
+  border-left: 1px solid rgba(226, 232, 240, 0.9) !important;
+  border-right: 1px solid rgba(226, 232, 240, 0.9) !important;
+  background: transparent !important;
+  color: var(--g-ink-700) !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  cursor: pointer !important;
+  transition: background 0.15s ease, color 0.15s ease !important;
+}
+.calendar-today-btn:hover {
+  background: rgba(241, 245, 249, 0.9) !important;
+  color: var(--g-ink-900) !important;
+}
+
+/* View slider + action buttons share the 40px height */
+.calendar-header-right .gslider-tick-slider,
+.calendar-view-slider {
+  flex: 0 0 148px !important;
+  width: 148px !important;
+  min-width: 148px !important;
+  max-width: 154px !important;
+}
+.calendar-header-right .gslider-tick-row {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 3px !important;
+}
+.calendar-header-right .gslider-tick-opt {
+  height: 34px !important;
+}
+.calendar-news-jump-btn,
+.calendar-refresh-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 0.4rem !important;
+  height: 40px !important;
+  padding: 0 0.9rem !important;
+  border-radius: 9999px !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+/* Category strip — roomier, wraps instead of squeezing */
+.calendar-category-strip {
+  flex-wrap: wrap !important;
+  gap: 0.6rem 1rem !important;
+  padding: 0.7rem 1.5rem !important;
+}
+.calendar-time-zone-tag {
+  font-size: 0.72rem !important;
+  color: var(--g-ink-500) !important;
+  white-space: nowrap !important;
+}
+
+@media (max-width: 768px) {
+  .calendar-header-right {
+    width: 100% !important;
+    justify-content: flex-start !important;
+  }
+  .calendar-header-right .gslider-tick-slider {
+    flex: 0 0 auto !important;
+    width: 144px !important;
+    min-width: 144px !important;
+  }
+}
+
+/* ── 6. Motion preference ──────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .gslider-handle,
+  .gslider-tick-thumb,
+  .gslider-band,
+  .gslider-chip,
+  .gtoggle-track {
+    transition: none !important;
+  }
+}

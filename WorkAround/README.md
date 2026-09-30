@@ -227,3 +227,32 @@ python bulk_people_scraper.py --vips-only
 python bulk_people_scraper.py --ceos-only
 python bulk_people_scraper.py --insiders-only
 ```
+
+---
+
+## Stock Synchronization from JSON via Yahoo Finance ([sync_stocks_from_json.py](file:///c:/Users/venka/Trading/WorkAround/sync_stocks_from_json.py))
+
+Ingests symbols from `WorkAround/stock.json` (~5,625 stocks) and fetches rich market data and company fundamentals from Yahoo Finance (`yfinance`) to satisfy all columns in the database.
+
+- **Insert or Update**: If the stock already exists in the database, its fundamental fields (market cap, tier, shares, float, price, change, sector, industry, HQ, website, phone, exchange) are updated. If it does not exist, it is newly inserted into both `stocks` and `company_profiles`.
+- **High Concurrency**: Multi-threaded with `ThreadPoolExecutor` for fast ingestion and batch transaction commits in SQLite WAL mode.
+- **Database Schema Fulfillment**: Satisfies all columns in `stocks` and `company_profiles`.
+
+### Usage Commands
+```bash
+# Run complete synchronization of all symbols in stock.json
+python WorkAround/sync_stocks_from_json.py
+
+# Run with custom concurrency and batch size
+python WorkAround/sync_stocks_from_json.py --workers 12 --batch-size 50
+
+# Test run on the first 20 symbols
+python WorkAround/sync_stocks_from_json.py --limit 20
+
+# Sync specific symbols
+python WorkAround/sync_stocks_from_json.py --symbols AAPL,MSFT,NVDA,A,AA
+
+# Or trigger via the main CLI
+python WorkAround/cli.py --sync-json --limit 50
+```
+

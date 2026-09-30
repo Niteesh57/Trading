@@ -6,6 +6,7 @@ import sys
 import sqlite3
 import time
 from pathlib import Path
+from typing import Optional, List, Dict
 
 # Credentials
 SERVER = os.getenv("AZURE_SQL_SERVER", "trading1.database.windows.net")
@@ -405,7 +406,7 @@ def get_mssql_connection():
     raise RuntimeError("Neither pyodbc nor pymssql could establish a connection.")
 
 
-def migrate():
+def migrate(overwrite: bool = False, filter_table: Optional[str] = None):
     print(f"Checking SQLite source database at: {SQLITE_DB_PATH}")
     if not SQLITE_DB_PATH.exists():
         print(f"Error: {SQLITE_DB_PATH} not found!")
@@ -445,6 +446,20 @@ def migrate():
     # Tables with IDENTITY column that need SET IDENTITY_INSERT
     identity_tables = {"index_constituents", "index_changes_log", "investor_holdings", "investor_activity"}
 
+    table_primary_keys = {
+        "exchanges": ["mic"],
+        "market_cap_tiers": ["tier_code"],
+        "stocks": ["symbol"],
+        "indices": ["index_id"],
+        "company_profiles": ["symbol"],
+        "index_constituents": ["id"],
+        "index_changes_log": ["change_id"],
+        "investor_profiles": ["investor_id"],
+        "investor_holdings": ["holding_id"],
+        "investor_activity": ["activity_id"],
+        "index_analytics_cache": ["cache_key"],
+    }
+
     # 3. Migrate Data
     table_order = [
         "exchanges",
@@ -459,74 +474,171 @@ def migrate():
         "investor_activity"
     ]
 
-    print("\n--- Migrating Data ---")
+    if filter_table:
+        if filter_table in table_order:
+            table_order = [filter_table]
+        else:
+            print(f"Table '{filter_table}' is not in the migration list: {table_order}")
+            return
+
+    print("\n--- Synchronizing Schema & Migrating Data ---")
     for table in table_order:
-        # Check existing row count in Azure SQL
+        sqlite_cur = sqlite_conn.cursor()
+
+        # Step A: Dynamic Column Sync (ALTER TABLE ADD missing columns)
+        print(f"\nChecking table [{table}] schema...")
+        mssql_cur.execute(f"SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = '{table}'")
+        azure_cols = {row[0].lower() for row in mssql_cur.fetchall()}
+
+        sqlite_cur.execute(f"PRAGMA table_info([{table}])")
+        sqlite_col_infos = sqlite_cur.fetchall()
+
+        for col_info in sqlite_col_infos:
+            col_name = col_info["name"]
+            col_type = (col_info["type"] or "").upper()
+            if col_name.lower() not in azure_cols:
+                # Map SQLite type to T-SQL
+                cn = col_name.lower()
+                if "INT" in col_type:
+                    tsql_type = "BIGINT" if any(k in cn for k in ["id", "cap", "share", "volume"]) else "INT"
+                elif any(k in col_type for k in ["REAL", "FLOA", "DOUB", "NUMERIC"]):
+                    tsql_type = "FLOAT"
+                elif "BOOL" in col_type or col_type == "BIT":
+                    tsql_type = "BIT"
+                elif any(k in col_type for k in ["DATE", "TIME"]):
+                    tsql_type = "DATETIME2"
+                elif any(k in cn for k in ["url", "desc", "bio", "notes", "summary"]):
+                    tsql_type = "NVARCHAR(MAX)"
+                else:
+                    tsql_type = "NVARCHAR(255)"
+
+                print(f"  -> Adding new column [{col_name}] ({tsql_type}) to Azure SQL [{table}]...")
+                mssql_cur.execute(f"ALTER TABLE [{table}] ADD [{col_name}] {tsql_type} NULL")
+                if driver_type == "pyodbc":
+                    mssql_conn.commit()
+                azure_cols.add(col_name.lower())
+
+        # Step B: Check Row Counts
         mssql_cur.execute(f"SELECT COUNT(*) FROM [{table}]")
         existing_cnt = mssql_cur.fetchone()[0]
-        
-        sqlite_cur = sqlite_conn.cursor()
+
         sqlite_cur.execute(f"SELECT COUNT(*) FROM [{table}]")
         sqlite_cnt = sqlite_cur.fetchone()[0]
 
-        print(f"Table {table}: SQLite has {sqlite_cnt} rows, Azure SQL has {existing_cnt} rows.")
-        if existing_cnt >= sqlite_cnt and sqlite_cnt > 0:
-            print(f"  -> Skipping {table} (already populated).")
+        print(f"Table [{table}]: SQLite has {sqlite_cnt} rows, Azure SQL has {existing_cnt} rows.")
+        if not overwrite and existing_cnt >= sqlite_cnt and sqlite_cnt > 0:
+            print(f"  -> Skipping [{table}] (already populated with {existing_cnt} rows). Use --overwrite to sync/update.")
             continue
-
-        if existing_cnt > 0:
-            print(f"  -> Table {table} partially populated ({existing_cnt}/{sqlite_cnt}). Cleaning for fresh insert...")
-            mssql_cur.execute(f"DELETE FROM [{table}]")
-            if driver_type == "pyodbc":
-                mssql_conn.commit()
 
         sqlite_cur.execute(f"SELECT * FROM [{table}]")
         rows = sqlite_cur.fetchall()
         if not rows:
-            print(f"  -> No rows to migrate for {table}.")
+            print(f"  -> No rows to migrate for [{table}].")
             continue
 
         col_names = [col[0] for col in sqlite_cur.description]
         col_list_str = ", ".join([f"[{c}]" for c in col_names])
-
-        has_identity = table in identity_tables
-        if has_identity:
-            mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] ON;")
-
-        # Fast, memory-safe multi-row VALUES insert respecting 2100 parameter limit
         num_cols = len(col_names)
         chunk_size = max(1, min(500, 2000 // num_cols))
         total = len(rows)
+        has_identity = table in identity_tables
+        pks = table_primary_keys.get(table, [])
 
-        if driver_type == "pyodbc":
-            one_row_placeholder = "(" + ", ".join(["?"] * num_cols) + ")"
+        # If Azure SQL has 0 rows, use fast direct INSERT
+        if existing_cnt == 0:
+            print(f"  -> Direct batch inserting {total} rows into [{table}]...")
+            if has_identity:
+                mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] ON;")
+
+            placeholder_char = "?" if driver_type == "pyodbc" else "%s"
+            one_row_placeholder = "(" + ", ".join([placeholder_char] * num_cols) + ")"
+
             for i in range(0, total, chunk_size):
                 chunk = [tuple(r) for r in rows[i:i + chunk_size]]
                 all_placeholders = ", ".join([one_row_placeholder] * len(chunk))
                 insert_sql = f"INSERT INTO [{table}] ({col_list_str}) VALUES {all_placeholders}"
                 flat_params = [val for row in chunk for val in row]
                 mssql_cur.execute(insert_sql, flat_params)
-                mssql_conn.commit()
-                print(f"  -> {table}: inserted {min(i + chunk_size, total)} / {total} rows")
-        else:
-            # pymssql
-            one_row_placeholder = "(" + ", ".join(["%s"] * num_cols) + ")"
-            for i in range(0, total, chunk_size):
-                chunk = [tuple(r) for r in rows[i:i + chunk_size]]
-                all_placeholders = ", ".join([one_row_placeholder] * len(chunk))
-                insert_sql = f"INSERT INTO [{table}] ({col_list_str}) VALUES {all_placeholders}"
-                flat_params = [val for row in chunk for val in row]
-                mssql_cur.execute(insert_sql, flat_params)
-                if hasattr(mssql_conn, 'commit'):
+                if driver_type == "pyodbc" or hasattr(mssql_conn, 'commit'):
                     mssql_conn.commit()
-                print(f"  -> {table}: inserted {min(i + chunk_size, total)} / {total} rows")
+                print(f"  -> [{table}]: inserted {min(i + chunk_size, total)} / {total} rows")
 
-        if has_identity:
-            mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] OFF;")
+            if has_identity:
+                mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] OFF;")
+                if driver_type == "pyodbc":
+                    mssql_conn.commit()
+
+        else:
+            # Overwrite / Upsert mode using Staging Table + T-SQL MERGE
+            print(f"  -> Overwrite/Upsert mode for [{table}]: Using staging table and MERGE on PK ({', '.join(pks)})...")
+            staging_table = f"#staging_{table}"
+
+            # Clean any old staging table
+            try:
+                mssql_cur.execute(f"IF OBJECT_ID('tempdb..{staging_table}') IS NOT NULL DROP TABLE [{staging_table}];")
+            except Exception:
+                pass
+
+            # Create temporary staging table with identical columns
+            mssql_cur.execute(f"SELECT TOP 0 {col_list_str} INTO [{staging_table}] FROM [{table}];")
             if driver_type == "pyodbc":
                 mssql_conn.commit()
 
-        print(f"Successfully migrated {table} ({total} rows)!")
+            placeholder_char = "?" if driver_type == "pyodbc" else "%s"
+            one_row_placeholder = "(" + ", ".join([placeholder_char] * num_cols) + ")"
+
+            # Populate staging table
+            for i in range(0, total, chunk_size):
+                chunk = [tuple(r) for r in rows[i:i + chunk_size]]
+                all_placeholders = ", ".join([one_row_placeholder] * len(chunk))
+                insert_sql = f"INSERT INTO [{staging_table}] ({col_list_str}) VALUES {all_placeholders}"
+                flat_params = [val for row in chunk for val in row]
+                mssql_cur.execute(insert_sql, flat_params)
+                if driver_type == "pyodbc" or hasattr(mssql_conn, 'commit'):
+                    mssql_conn.commit()
+                print(f"  -> Staging [{table}]: loaded {min(i + chunk_size, total)} / {total} rows")
+
+            # Execute MERGE
+            if pks:
+                join_clause = " AND ".join([f"target.[{pk}] = source.[{pk}]" for pk in pks])
+                non_pks = [c for c in col_names if c not in pks]
+                update_clause = ", ".join([f"target.[{c}] = source.[{c}]" for c in non_pks])
+                source_cols = ", ".join([f"source.[{c}]" for c in col_names])
+
+                merge_sql = f"""
+                MERGE INTO [{table}] AS target
+                USING [{staging_table}] AS source
+                ON ({join_clause})
+                WHEN MATCHED THEN
+                    UPDATE SET {update_clause}
+                WHEN NOT MATCHED BY TARGET THEN
+                    INSERT ({col_list_str}) VALUES ({source_cols});
+                """
+            else:
+                # Fallback if no PK: clean and re-insert
+                merge_sql = f"""
+                DELETE FROM [{table}];
+                INSERT INTO [{table}] ({col_list_str}) SELECT {col_list_str} FROM [{staging_table}];
+                """
+
+            if has_identity:
+                mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] ON;")
+
+            mssql_cur.execute(merge_sql)
+
+            if has_identity:
+                mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] OFF;")
+
+            # Drop staging table
+            try:
+                mssql_cur.execute(f"DROP TABLE [{staging_table}];")
+            except Exception:
+                pass
+
+            if driver_type == "pyodbc" or hasattr(mssql_conn, 'commit'):
+                mssql_conn.commit()
+
+        print(f"Successfully synchronized [{table}] ({total} rows)!")
 
     # Verify Counts
     print("\n--- Migration Verification ---")
@@ -541,4 +653,10 @@ def migrate():
 
 
 if __name__ == "__main__":
-    migrate()
+    import argparse
+    parser = argparse.ArgumentParser(description="Migrate and synchronize SQLite database to Azure SQL")
+    parser.add_argument("--overwrite", "-f", action="store_true", help="Overwrite and update existing rows in Azure SQL with latest SQLite data (MERGE)")
+    parser.add_argument("--table", "-t", type=str, default=None, help="Sync specific table only, e.g. 'company_profiles' or 'stocks'")
+    args = parser.parse_args()
+
+    migrate(overwrite=args.overwrite, filter_table=args.table)

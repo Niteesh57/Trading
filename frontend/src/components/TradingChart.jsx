@@ -14,6 +14,7 @@ import { INDICATORS_REGISTRY } from '../data/indicatorsRegistry';
 import { getIndicatorChartSeries } from '../utils/indicatorsEngine';
 import { ButtonCreativeTop } from './ui_layouts/ButtonCreativeTop';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
+import { GlassToggle } from './ui_layouts/GlassToggle';
 import { GlossyGlassButton } from './ui_layouts/GlossyGlassButton';
 import { ChartSkeleton } from './ui_layouts/GlassSkeleton';
 
@@ -34,11 +35,6 @@ const TIMEFRAME_SWITCH_OPTIONS = TIMEFRAMES.map((tf) => ({
   value: tf.period,
   label: tf.label,
 }));
-
-const CHART_TYPE_OPTIONS = [
-  { value: 'candles', label: 'Candles' },
-  { value: 'line',    label: 'Line' },
-];
 
 /**
  * Dynamic Sub-Chart Component for any standard Oscillator (Chaikin Osc, ATR, ADR, AO, CCI, etc.)
@@ -623,13 +619,16 @@ export default function TradingChart({
         />
 
         {/* ── Chart Style Toggle: Candles vs Line ── */}
-        <GlacialSwitch
-          options={CHART_TYPE_OPTIONS}
-          value={chartType}
-          onChange={setChartType}
-          mode="segment"
+        <GlassToggle
+          checked={chartType === 'candles'}
+          onChange={(on) => setChartType(on ? 'candles' : 'line')}
           size="sm"
-          accentColor="neutral"
+          tone="ink"
+          ariaLabel="Chart style: candles or line"
+          icons={{
+            on: <BarChart2 size={12} strokeWidth={2.2} />,
+            off: <LineIcon size={12} strokeWidth={2.2} />,
+          }}
         />
 
         {/* ── Indicators Toolbar: GlossyGlassButton + Active Chips ── */}
