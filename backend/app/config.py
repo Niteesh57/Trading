@@ -60,3 +60,5 @@ CACHE_TTL_OVERVIEW = int(os.getenv("CACHE_TTL_OVERVIEW", "300"))       # 5 minut
 CACHE_TTL_OPTIONS = int(os.getenv("CACHE_TTL_OPTIONS", "300"))        # 5 minutes for options chain
 CACHE_TTL_FINANCIALS = int(os.getenv("CACHE_TTL_FINANCIALS", "3600")) # 1 hour for quarterly / annual financials
 CACHE_TTL_NEWS = int(os.getenv("CACHE_TTL_NEWS", "600"))              # 10 minutes for news
+CACHE_TTL_CALENDAR = int(os.getenv("CACHE_TTL_CALENDAR", "21600"))    # 6 hours for market calendar events
+

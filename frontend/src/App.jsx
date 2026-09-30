@@ -8,6 +8,7 @@ import IndicatorModalCenter from './components/IndicatorModalCenter';
 import InvestorsHub from './components/Investors/InvestorsHub';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
 import IndexStudio from './components/Indices/IndexStudio';
+import MarketCalendar from './components/Calendar/MarketCalendar';
 import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 
 import OverviewTab from './components/Tabs/OverviewTab';
@@ -77,7 +78,7 @@ function getInitialState() {
     }
   })();
 
-  // Determine initial view: 'indices', 'universe', 'ticker', or 'investors'
+  // Determine initial view: 'indices', 'universe', 'ticker', 'investors', or 'calendar'
   let defaultView = 'indices';
   if (hasUrlInvestor || storedView === 'investors') {
     defaultView = 'investors';
@@ -85,6 +86,18 @@ function getInitialState() {
     defaultView = 'ticker';
   } else if (storedView) {
     defaultView = storedView;
+  } else {
+    // Once per day: load the market events calendar on initial load of the day
+    try {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const lastSeenCalDate = localStorage.getItem('quantpulse_calendar_first_seen_date');
+      if (lastSeenCalDate !== todayStr) {
+        defaultView = 'calendar';
+        localStorage.setItem('quantpulse_calendar_first_seen_date', todayStr);
+      }
+    } catch (e) {
+      // ignore
+    }
   }
 
   return {
@@ -602,27 +615,39 @@ export default function App() {
           onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
           activeIndicatorsCount={activeIndicatorsCount}
           universeStocks={universeStocks}
+          currentView={currentView}
+          onOpenCalendarView={() => {
+            setNavSection('indices');
+            setCurrentView('calendar');
+          }}
         />
 
         {/* Content Workspace */}
-        <main className="content-workspace">
-          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling */}
-          <TopIndicesBar
-            indices={indicesSummary}
-            marketStatus={marketStatus}
-            selectedIndex={selectedIndex}
-            onSelectIndex={(idxId) => {
-              setSelectedIndex(idxId);
-              setIndexStudioTab('overview');
-              setNavSection('indices');
-              setCurrentView('indices');
-            }}
-            onRefresh={handleManualRefreshIndices}
-            isRefreshing={isRefreshingIndices}
-            autoRefreshEnabled={autoRefreshEnabled}
-            onToggleAutoRefresh={() => setAutoRefreshEnabled(!autoRefreshEnabled)}
-            secondsUntilRefresh={secondsUntilRefresh}
-          />
+        <main className={`content-workspace ${currentView === 'calendar' ? 'calendar-workspace' : ''}`}>
+          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling (Indices view only) */}
+          {currentView === 'indices' && (
+            <TopIndicesBar
+              indices={indicesSummary}
+              marketStatus={marketStatus}
+              selectedIndex={selectedIndex}
+              onSelectIndex={(idxId) => {
+                setSelectedIndex(idxId);
+                setIndexStudioTab('overview');
+                setNavSection('indices');
+                setCurrentView('indices');
+              }}
+              onRefresh={handleManualRefreshIndices}
+              isRefreshing={isRefreshingIndices}
+              autoRefreshEnabled={autoRefreshEnabled}
+              onToggleAutoRefresh={() => setAutoRefreshEnabled(!autoRefreshEnabled)}
+              secondsUntilRefresh={secondsUntilRefresh}
+            />
+          )}
+
+          {currentView === 'calendar' && (
+            /* ================= VIEW 4: UNTITLED UI FINANCIAL CALENDAR ================= */
+            <MarketCalendar onSelectStock={handleSelectStock} />
+          )}
 
           {currentView === 'indices' && (
             /* ================= VIEW 0: BENCHMARK INDICES COMMAND CENTER ================= */

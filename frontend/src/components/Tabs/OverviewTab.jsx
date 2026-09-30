@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   TrendingUp,
   Activity,
@@ -9,11 +9,36 @@ import {
   Users,
   MapPin,
   Tag,
-  DollarSign
+  DollarSign,
+  Calendar,
+  Clock,
+  Sparkles
 } from 'lucide-react';
 import { formatCurrency, formatPercent, formatLargeNumber, formatVolume } from '../../utils/formatters';
+import { getTickerCalendarEvents } from '../../services/api';
 
 export default function OverviewTab({ overview, historyData }) {
+  const [tickerCalendar, setTickerCalendar] = useState(null);
+  const [loadingCalendar, setLoadingCalendar] = useState(false);
+
+  useEffect(() => {
+    if (!overview?.symbol) return;
+    let isMounted = true;
+    setLoadingCalendar(true);
+
+    getTickerCalendarEvents(overview.symbol)
+      .then((data) => {
+        if (isMounted) setTickerCalendar(data);
+      })
+      .catch((err) => {
+        console.error('Error fetching ticker calendar:', err);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingCalendar(false);
+      });
+
+    return () => { isMounted = false; };
+  }, [overview?.symbol]);
   if (!overview) return null;
 
   const signals = historyData?.signals || {};
@@ -242,6 +267,62 @@ export default function OverviewTab({ overview, historyData }) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* 2.5. Upcoming Corporate Events & Financial Calendar */}
+      <div className="stats-card">
+        <div className="card-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Calendar size={18} color="var(--primary)" />
+            <span>{overview.symbol} — Upcoming Events & Financial Calendar</span>
+          </div>
+          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+            Yahoo Finance Calendars
+          </span>
+        </div>
+
+        {tickerCalendar?.upcoming_events && tickerCalendar.upcoming_events.length > 0 ? (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.85rem', marginTop: '0.75rem' }}>
+            {tickerCalendar.upcoming_events.map((ev, idx) => (
+              <div
+                key={idx}
+                style={{
+                  background: 'var(--bg-main, #f8fafc)',
+                  border: '1px solid var(--border-light, #e2e8f0)',
+                  borderLeft: `4px solid ${ev.event_type === 'dividend' ? '#10b981' : '#7c3aed'}`,
+                  borderRadius: '10px',
+                  padding: '0.85rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.35rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: ev.event_type === 'dividend' ? '#047857' : '#6d28d9', textTransform: 'uppercase' }}>
+                    {ev.badge || ev.event_type}
+                  </span>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                    {ev.status}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  {ev.title}
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
+                  <Clock size={13} color="var(--primary)" />
+                  <span>{ev.date} · {ev.time}</span>
+                </div>
+                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.2rem' }}>
+                  {ev.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div style={{ padding: '0.75rem 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            {loadingCalendar ? 'Checking upcoming calendar dates...' : 'No upcoming dividend or earnings events scheduled in the immediate cycle.'}
+          </div>
+        )}
       </div>
 
       {/* 3. Company Business Summary */}

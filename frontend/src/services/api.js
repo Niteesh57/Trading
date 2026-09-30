@@ -193,3 +193,31 @@ export async function analyzeOptionContract(payload) {
   return await res.json();
 }
 
+export async function getMarketCalendarEvents({ days = 15, refresh = false } = {}) {
+  const params = new URLSearchParams();
+  if (days) params.set('days', days);
+  if (refresh) params.set('refresh', 'true');
+  const res = await fetch(`${API_BASE}/calendar/events?${params.toString()}`);
+  if (!res.ok) throw new Error('Failed to fetch market calendar events');
+  return await res.json();
+}
+
+export async function getTickerCalendarEvents(symbol) {
+  const res = await fetch(`${API_BASE}/calendar/ticker/${encodeURIComponent(symbol)}`);
+  if (!res.ok) throw new Error(`Failed to fetch calendar events for ${symbol}`);
+  return await res.json();
+}
+
+export async function getMarketNews({ category = 'general', page = 1, limit = 15, minId = 0, refresh = false } = {}) {
+  const params = new URLSearchParams();
+  if (category) params.set('category', category);
+  if (page) params.set('page', String(page));
+  if (limit) params.set('limit', String(limit));
+  if (minId) params.set('min_id', String(minId));
+  if (refresh) params.set('refresh', 'true');
+  const res = await fetch(`${API_BASE}/news/market?${params.toString()}`);
+  if (!res.ok) throw new Error('Failed to fetch market news');
+  return await res.json();
+}
+
+

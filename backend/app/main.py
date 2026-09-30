@@ -10,6 +10,8 @@ from .routers.ticker_router import router as ticker_router
 from .agent.agent_router import router as agent_router
 from .routers.investors_router import router as investors_router
 from .routers.indices_router import router as indices_router
+from .routers.calendar_router import router as calendar_router
+from .routers.news_router import router as news_router
 
 from contextlib import asynccontextmanager
 import threading
@@ -43,6 +45,8 @@ app.include_router(ticker_router)
 app.include_router(indices_router)
 app.include_router(agent_router)
 app.include_router(investors_router)
+app.include_router(calendar_router)
+app.include_router(news_router)
 
 from .db.database import check_db_health
 

@@ -99,19 +99,19 @@ class DBConnection:
 
 
 def _connect():
-    """Establish a database connection using configured provider with automatic fallback."""
+    """Establish a database connection using configured provider with automatic fallback and Serverless wake-up support."""
     if DB_TYPE.lower() == "mssql":
-        # 1. Try pyodbc
+        # 1. Try pyodbc (allow 35s for Serverless cold-start wake-up)
         try:
             import pyodbc
             drivers = ["ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server", "SQL Server"]
             installed = pyodbc.drivers()
             for d in drivers:
                 if d in installed:
-                    conn_str = f"DRIVER={{{d}}};SERVER={DB_SERVER},{DB_PORT};DATABASE={DB_NAME};UID={DB_USER};PWD={DB_PASSWORD};"
+                    conn_str = f"DRIVER={{{d}}};SERVER={DB_SERVER},{DB_PORT};DATABASE={DB_NAME};UID={DB_USER};PWD={DB_PASSWORD};LoginTimeout=35;Connection Timeout=35;"
                     if "18" in d:
                         conn_str += "TrustServerCertificate=yes;"
-                    raw_conn = pyodbc.connect(conn_str, timeout=10)
+                    raw_conn = pyodbc.connect(conn_str, timeout=35)
                     return DBConnection(raw_conn, driver="pyodbc")
         except Exception as e:
             logger.warning(f"pyodbc connection to Azure SQL failed: {e}")
@@ -125,7 +125,7 @@ def _connect():
                 user=DB_USER,
                 password=DB_PASSWORD,
                 database=DB_NAME,
-                login_timeout=10,
+                login_timeout=35,
                 autocommit=True
             )
             return DBConnection(raw_conn, driver="pymssql")

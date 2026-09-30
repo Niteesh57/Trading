@@ -11,7 +11,8 @@ import {
   Building2,
   Compass,
   UserCheck,
-  Users
+  Users,
+  Calendar
 } from 'lucide-react';
 import { GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
 import { getInvestors } from '../services/api';
@@ -40,6 +41,8 @@ export default function WatchlistSidebar({
   onOpenIndicatorModal,
   activeIndicatorsCount = 0,
   universeStocks = [],
+  currentView = 'indices',
+  onOpenCalendarView,
 }) {
   // Sidebar Investor Profiles State
   const [sidebarInvestors, setSidebarInvestors] = useState([]);
@@ -242,6 +245,56 @@ export default function WatchlistSidebar({
                   </div>
                 );
               })}
+            </div>
+
+            {/* Market Events Calendar Option (Visible under Indices) */}
+            <div className="sidebar-section-header" style={{ marginTop: '1.25rem' }}>
+              <span className="section-title">Market Events</span>
+            </div>
+
+            <div
+              className={`index-nav-card calendar-nav-card ${currentView === 'calendar' ? 'active' : ''}`}
+              onClick={() => {
+                if (onOpenCalendarView) onOpenCalendarView();
+              }}
+              style={{
+                cursor: 'pointer',
+                borderColor: currentView === 'calendar' ? '#7c3aed' : undefined,
+                background: currentView === 'calendar' ? 'rgba(124, 58, 237, 0.06)' : undefined,
+              }}
+            >
+              <div className="index-card-left">
+                <div
+                  className="index-color-bar"
+                  style={{ backgroundColor: '#7c3aed' }}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <div
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 8,
+                      background: 'rgba(124, 58, 237, 0.12)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#7c3aed',
+                    }}
+                  >
+                    <Calendar size={17} />
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span className="index-name">Events & Market News</span>
+                    </div>
+                    <div className="index-desc">Calendar, Macro & Live News</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="index-card-right">
+                <ChevronRight size={14} className="index-chevron" />
+              </div>
             </div>
           </div>
         )}
@@ -529,57 +582,59 @@ export default function WatchlistSidebar({
         )}
       </div>
 
-      {/* Bottom Indicator Quick Access Card */}
-      <div className="sidebar-bottom-indicator-card">
-        <div className="bottom-ind-header">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <Activity size={14} color="var(--primary)" />
-            <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>
-              Technical Signals
-            </span>
-          </div>
-          <button
-            className="bottom-ind-modal-trigger"
-            onClick={onOpenIndicatorModal}
-            title="Open 56 Indicators Dialog"
-          >
-            <span>56 Indicators</span>
-            {activeIndicatorsCount > 0 && (
-              <span className="badge-pill" style={{ background: 'var(--primary)', color: '#fff', fontSize: '0.62rem', padding: '1px 5px', borderRadius: 4 }}>
-                {activeIndicatorsCount}
+      {/* Bottom Indicator Quick Access Card (Hidden in Calendar Mode) */}
+      {currentView !== 'calendar' && (
+        <div className="sidebar-bottom-indicator-card">
+          <div className="bottom-ind-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+              <Activity size={14} color="var(--primary)" />
+              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                Technical Signals
               </span>
-            )}
-          </button>
-        </div>
+            </div>
+            <button
+              className="bottom-ind-modal-trigger"
+              onClick={onOpenIndicatorModal}
+              title="Open 56 Indicators Dialog"
+            >
+              <span>56 Indicators</span>
+              {activeIndicatorsCount > 0 && (
+                <span className="badge-pill" style={{ background: 'var(--primary)', color: '#fff', fontSize: '0.62rem', padding: '1px 5px', borderRadius: 4 }}>
+                  {activeIndicatorsCount}
+                </span>
+              )}
+            </button>
+          </div>
 
-        {/* Live signals preview */}
-        <div className="bottom-ind-signals-grid">
-          <div className="bottom-ind-cell">
-            <span className="ind-cell-label">RSI (14)</span>
-            <span className="ind-cell-val" style={{ color: '#8b5cf6' }}>
-              {stockSignals.rsi_value ? stockSignals.rsi_value.toFixed(1) : '—'}
-            </span>
-          </div>
-          <div className="bottom-ind-cell">
-            <span className="ind-cell-label">MACD</span>
-            <span className="ind-cell-val" style={{ color: (stockSignals.macd || 0) >= 0 ? '#15803d' : '#b91c1c' }}>
-              {stockSignals.macd !== undefined && stockSignals.macd !== null ? stockSignals.macd.toFixed(2) : '—'}
-            </span>
-          </div>
-          <div className="bottom-ind-cell">
-            <span className="ind-cell-label">ATR (14)</span>
-            <span className="ind-cell-val" style={{ color: '#ec4899' }}>
-              {stockSignals.atr ? formatCurrency(stockSignals.atr) : '—'}
-            </span>
-          </div>
-          <div className="bottom-ind-cell">
-            <span className="ind-cell-label">ADR (14)</span>
-            <span className="ind-cell-val" style={{ color: '#06b6d4' }}>
-              {stockSignals.adr ? formatCurrency(stockSignals.adr) : '—'}
-            </span>
+          {/* Live signals preview */}
+          <div className="bottom-ind-signals-grid">
+            <div className="bottom-ind-cell">
+              <span className="ind-cell-label">RSI (14)</span>
+              <span className="ind-cell-val" style={{ color: '#8b5cf6' }}>
+                {stockSignals.rsi_value ? stockSignals.rsi_value.toFixed(1) : '—'}
+              </span>
+            </div>
+            <div className="bottom-ind-cell">
+              <span className="ind-cell-label">MACD</span>
+              <span className="ind-cell-val" style={{ color: (stockSignals.macd || 0) >= 0 ? '#15803d' : '#b91c1c' }}>
+                {stockSignals.macd !== undefined && stockSignals.macd !== null ? stockSignals.macd.toFixed(2) : '—'}
+              </span>
+            </div>
+            <div className="bottom-ind-cell">
+              <span className="ind-cell-label">ATR (14)</span>
+              <span className="ind-cell-val" style={{ color: '#ec4899' }}>
+                {stockSignals.atr ? formatCurrency(stockSignals.atr) : '—'}
+              </span>
+            </div>
+            <div className="bottom-ind-cell">
+              <span className="ind-cell-label">ADR (14)</span>
+              <span className="ind-cell-val" style={{ color: '#06b6d4' }}>
+                {stockSignals.adr ? formatCurrency(stockSignals.adr) : '—'}
+              </span>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </aside>
   );
 }
