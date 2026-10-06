@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { getCurrentHourGradient, getHourlyGradient } from '../data/hourlyAppleGradients';
+import { getHourlyGradient } from '../data/hourlyAppleGradients';
+import { getUSEasternHour } from '../utils/usEasternTime';
 
 /**
  * DynamicAppleBackground
@@ -13,7 +14,7 @@ import { getCurrentHourGradient, getHourlyGradient } from '../data/hourlyAppleGr
  *    or syncing with live clock via 'reset-apple-hour-live'.
  */
 export default function DynamicAppleBackground() {
-  const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+  const [currentHour, setCurrentHour] = useState(() => getUSEasternHour());
   const [isManualOverride, setIsManualOverride] = useState(false);
   const [manualHour, setManualHour] = useState(null);
 
@@ -43,7 +44,7 @@ export default function DynamicAppleBackground() {
     const handleResetLive = () => {
       setIsManualOverride(false);
       setManualHour(null);
-      setCurrentHour(new Date().getHours());
+      setCurrentHour(getUSEasternHour());
     };
 
     window.addEventListener('set-apple-hour-preview', handleSetPreview);
@@ -58,8 +59,7 @@ export default function DynamicAppleBackground() {
   // Automatic hourly check: syncs with live clock every 30 seconds
   useEffect(() => {
     const checkClock = () => {
-      const now = new Date();
-      const currentH = now.getHours();
+      const currentH = getUSEasternHour();
       setCurrentHour((prev) => (prev !== currentH ? currentH : prev));
     };
 

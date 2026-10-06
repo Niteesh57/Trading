@@ -22,46 +22,8 @@ import { GlassTickSlider } from '../ui_layouts/GlassSlider';
 import { AvatarLogo } from '../untitledui/AvatarLogo';
 import { getMarketCalendarEvents } from '../../services/api';
 import { formatCurrency, formatLargeNumber } from '../../utils/formatters';
+import { getUSEasternTime } from '../../utils/usEasternTime';
 import MarketNewsFeed from './MarketNewsFeed';
-
-export function getUSEasternTime() {
-  try {
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'America/New_York',
-      hour: 'numeric',
-      minute: 'numeric',
-      second: 'numeric',
-      hour12: false,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    });
-    const parts = formatter.formatToParts(new Date());
-    const val = {};
-    parts.forEach((p) => {
-      val[p.type] = p.value;
-    });
-    const hour = parseInt(val.hour, 10);
-    const minute = parseInt(val.minute, 10);
-    const second = parseInt(val.second, 10) || 0;
-    const dateStr = `${val.year}-${val.month}-${val.day}`;
-    return { hour, minute, second, dateStr };
-  } catch (e) {
-    // Robust fallback: UTC-4 for Washington, DC (EDT)
-    const now = new Date();
-    const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
-    const dcDate = new Date(utcMs - 4 * 3600000);
-    const year = dcDate.getFullYear();
-    const month = String(dcDate.getMonth() + 1).padStart(2, '0');
-    const day = String(dcDate.getDate()).padStart(2, '0');
-    return {
-      hour: dcDate.getHours(),
-      minute: dcDate.getMinutes(),
-      second: dcDate.getSeconds(),
-      dateStr: `${year}-${month}-${day}`,
-    };
-  }
-}
 
 export function formatUSTimeLabel(hour, minute = 0) {
   const ampm = hour >= 12 ? 'PM' : 'AM';
