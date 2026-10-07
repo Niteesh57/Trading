@@ -4,7 +4,7 @@ import { CardSpotlight } from './ui_layouts/CardSpotlight';
 import { AvatarLogo } from './untitledui/AvatarLogo';
 import { formatCurrency, formatPercent } from '../utils/formatters';
 
-export default function StockSquareCard({
+function StockSquareCard({
   stock,
   isSelected = false,
   showPrice = false,
@@ -72,3 +72,5 @@ export default function StockSquareCard({
     </CardSpotlight>
   );
 }
+
+export default React.memo(StockSquareCard);

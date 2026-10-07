@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -25,10 +25,10 @@ import {
   ChevronDown
 } from 'lucide-react';
 import { Chip, Button, Tooltip } from '@mui/material';
-import TradingChart from '../TradingChart';
-import OptionsTab from '../Tabs/OptionsTab';
+const TradingChart = lazy(() => import('../TradingChart'));
+const OptionsTab = lazy(() => import('../Tabs/OptionsTab'));
 import IndexVectorLogo from './IndexVectorLogo';
-import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
+import { TableSkeleton, GlassSkeleton, ChartSkeleton } from '../ui_layouts/GlassSkeleton';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
 import {
   getIndexHistory,
@@ -49,7 +49,6 @@ export default function IndexStudio({
   onToggleIndicator,
   marketStatus = null,
   refreshTrigger = 0,
-  secondsUntilRefresh = 60,
   onManualRefresh = null,
 }) {
   // USA Eastern Time timestamp for when chart/data was last updated (static, no ticking seconds)
@@ -565,16 +564,18 @@ export default function IndexStudio({
         <div className="index-tab-content overview-tab-layout">
           {/* Main Index Candlestick / Area Chart — Placed Prominently at Top */}
           <div className="index-chart-card" id="index-candlestick-chart">
-            <TradingChart
-              symbol={indexMeta?.symbol || `^${indexId}`}
-              historyData={historyData}
-              currentPeriod={period}
-              onPeriodChange={handlePeriodChange}
-              loading={loadingHistory}
-              activeIndicators={activeIndicators}
-              onToggleIndicator={onToggleIndicator}
-              onOpenIndicatorModal={onOpenIndicatorModal}
-            />
+            <Suspense fallback={<ChartSkeleton />}>
+              <TradingChart
+                symbol={indexMeta?.symbol || `^${indexId}`}
+                historyData={historyData}
+                currentPeriod={period}
+                onPeriodChange={handlePeriodChange}
+                loading={loadingHistory}
+                activeIndicators={activeIndicators}
+                onToggleIndicator={onToggleIndicator}
+                onOpenIndicatorModal={onOpenIndicatorModal}
+              />
+            </Suspense>
           </div>
 
           {/* Market Breadth Bar */}
@@ -886,13 +887,15 @@ export default function IndexStudio({
       {/* 3. Sub-Tab 2: Option Chain */}
       {activeTab === 'options' && (
         <div className="index-tab-content options-tab-layout">
-          <OptionsTab
-            symbol={underlyingType === 'etf' ? (indexMeta?.etf_proxy || 'SPY') : (indexMeta?.options_symbol || '^SPX')}
-            optionsData={optionsData}
-            currentPrice={optionsData?.underlying_price || heroPrice}
-            onSelectExpiration={handleSelectExpiration}
-            loading={loadingOptions}
-          />
+          <Suspense fallback={<TableSkeleton rows={8} />}>
+            <OptionsTab
+              symbol={underlyingType === 'etf' ? (indexMeta?.etf_proxy || 'SPY') : (indexMeta?.options_symbol || '^SPX')}
+              optionsData={optionsData}
+              currentPrice={optionsData?.underlying_price || heroPrice}
+              onSelectExpiration={handleSelectExpiration}
+              loading={loadingOptions}
+            />
+          </Suspense>
         </div>
       )}
 

@@ -6,7 +6,7 @@ import { MetricCard, TrendBadge } from './untitledui/MetricCard';
 import { formatCurrency, formatPercent, formatLargeNumber, formatVolume } from '../utils/formatters';
 import { StockHeroSkeleton } from './ui_layouts/GlassSkeleton';
 
-export default function StockHero({ overview, loading }) {
+function StockHero({ overview, loading }) {
   if (loading || !overview) {
     return <StockHeroSkeleton />;
   }
@@ -226,3 +226,6 @@ export default function StockHero({ overview, loading }) {
     </div>
   );
 }
+
+export default React.memo(StockHero);
+

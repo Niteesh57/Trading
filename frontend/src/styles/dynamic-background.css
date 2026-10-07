@@ -11,65 +11,21 @@
   pointer-events: none;
   overflow: hidden;
   user-select: none;
+  /* Isolate background from main layout — prevents repaints from cascading */
+  contain: strict;
+  /* Promote to its own compositor layer once and keep it there */
+  will-change: auto;
+  transform: translateZ(0);
 }
+
 
 .dynamic-apple-layer {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
-  transition: opacity 2.2s cubic-bezier(0.16, 1, 0.3, 1);
-  will-change: opacity;
-}
-
-.dynamic-apple-orbs-container {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  filter: blur(54px);
-  -webkit-filter: blur(54px);
-  overflow: hidden;
-  pointer-events: none;
-}
-
-.dynamic-apple-orb {
-  position: absolute;
-  border-radius: 50%;
-  transform: translate(-50%, -50%);
-  animation: appleOrbFloat 30s ease-in-out infinite alternate;
-  will-change: transform;
-  pointer-events: none;
-}
-
-.dynamic-apple-orb.orb-1 {
-  animation-duration: 28s;
-  animation-delay: 0s;
-}
-
-.dynamic-apple-orb.orb-2 {
-  animation-duration: 34s;
-  animation-delay: -10s;
-}
-
-.dynamic-apple-orb.orb-3 {
-  animation-duration: 40s;
-  animation-delay: -18s;
-}
-
-@keyframes appleOrbFloat {
-  0% {
-    transform: translate(-50%, -50%) scale(1) translate(0, 0);
-  }
-  33% {
-    transform: translate(-50%, -50%) scale(1.08) translate(32px, -24px);
-  }
-  66% {
-    transform: translate(-50%, -50%) scale(0.94) translate(-28px, 28px);
-  }
-  100% {
-    transform: translate(-50%, -50%) scale(1.05) translate(22px, 16px);
-  }
+  /* Smooth crossfade on hour change */
+  transition: opacity 2.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .dynamic-apple-sheen {
@@ -93,8 +49,8 @@
   gap: 7px;
   padding: 4px 10px;
   background: rgba(255, 255, 255, 0.78);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(226, 232, 240, 0.85);
   border-radius: 9999px;
   box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.95);
@@ -140,8 +96,8 @@
   right: 0;
   width: 310px;
   background: rgba(255, 255, 255, 0.985);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
   border: 1px solid rgba(226, 232, 240, 0.85);
   border-radius: 16px;
   box-shadow: 0 14px 34px -6px rgba(15, 23, 42, 0.12), 0 4px 12px -2px rgba(15, 23, 42, 0.04);

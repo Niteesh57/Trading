@@ -1,23 +1,29 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import Header from './components/Header';
 import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
-import TradingChart from './components/TradingChart';
-import UniverseGrid from './components/UniverseGrid';
-import IndicatorModalCenter from './components/IndicatorModalCenter';
-import InvestorsHub from './components/Investors/InvestorsHub';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
-import IndexStudio from './components/Indices/IndexStudio';
-import MarketCalendar from './components/Calendar/MarketCalendar';
 import DynamicAppleBackground from './components/DynamicAppleBackground';
 import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 
-import OverviewTab from './components/Tabs/OverviewTab';
-import OptionsTab from './components/Tabs/OptionsTab';
-import FinancialsTab from './components/Tabs/FinancialsTab';
-import AnalystsTab from './components/Tabs/AnalystsTab';
-import NewsTab from './components/Tabs/NewsTab';
-import HoldersTab from './components/Tabs/HoldersTab';
+// ─── Lazy-loaded heavy views (only parsed when first rendered) ───────────────
+const TradingChart       = lazy(() => import('./components/TradingChart'));
+const UniverseGrid       = lazy(() => import('./components/UniverseGrid'));
+const IndicatorModalCenter = lazy(() => import('./components/IndicatorModalCenter'));
+const InvestorsHub       = lazy(() => import('./components/Investors/InvestorsHub'));
+const IndexStudio        = lazy(() => import('./components/Indices/IndexStudio'));
+const MarketCalendar     = lazy(() => import('./components/Calendar/MarketCalendar'));
+
+// ─── Lazy-loaded tab panels (only parsed when the tab is first opened) ───────
+const OverviewTab    = lazy(() => import('./components/Tabs/OverviewTab'));
+const OptionsTab     = lazy(() => import('./components/Tabs/OptionsTab'));
+const FinancialsTab  = lazy(() => import('./components/Tabs/FinancialsTab'));
+const AnalystsTab    = lazy(() => import('./components/Tabs/AnalystsTab'));
+const NewsTab        = lazy(() => import('./components/Tabs/NewsTab'));
+const HoldersTab     = lazy(() => import('./components/Tabs/HoldersTab'));
+
+// ─── Minimal suspense fallback — no MUI Skeleton, zero extra imports ─────────
+const TabFallback = () => <div style={{ padding: '32px', opacity: 0.4, textAlign: 'center', fontSize: 13 }}>Loading…</div>;
 
 import {
   getTickerHistory,
@@ -240,7 +246,6 @@ export default function App() {
   const [marketStatus, setMarketStatus] = useState(null);
   const [isRefreshingIndices, setIsRefreshingIndices] = useState(false);
   const [autoRefreshEnabled, setAutoRefreshEnabled] = useState(true);
-  const [secondsUntilRefresh, setSecondsUntilRefresh] = useState(60);
   const [indicesRefreshTrigger, setIndicesRefreshTrigger] = useState(0);
 
   // Load summary and market status
@@ -266,26 +271,10 @@ export default function App() {
     try {
       await loadIndicesData();
       setIndicesRefreshTrigger((prev) => prev + 1);
-      setSecondsUntilRefresh(60);
     } finally {
       setIsRefreshingIndices(false);
     }
   }, [loadIndicesData]);
-
-  // 1-minute auto-refresh countdown
-  useEffect(() => {
-    if (!autoRefreshEnabled) return;
-    const timer = setInterval(() => {
-      setSecondsUntilRefresh((prev) => {
-        if (prev <= 1) {
-          handleManualRefreshIndices();
-          return 60;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [autoRefreshEnabled, handleManualRefreshIndices]);
 
   const activeIndexMeta = useMemo(() => {
     return indicesSummary.find((i) => i.index_id === selectedIndex) || null;
@@ -610,37 +599,35 @@ export default function App() {
 
   // 1. Fetch Universe Stocks whenever selectedIndex or selectedTier or navSection changes
   useEffect(() => {
-    let isCancelled = false;
+    const controller = new AbortController();
 
     async function loadUniverseData() {
       setLoadingUniverse(true);
       try {
         if (navSection === 'tiers') {
-          const res = await getStocksByTier(selectedTier, 700);
-          if (!isCancelled) {
-            setUniverseStocks(res.stocks || []);
-          }
+          const res = await getStocksByTier(selectedTier, 700, 0, controller.signal);
+          setUniverseStocks(res.stocks || []);
         } else {
           // Default to indices
-          const res = await getIndexConstituents(selectedIndex || 'SP500', 700);
-          if (!isCancelled) {
-            setUniverseStocks(res.constituents || []);
-          }
+          const res = await getIndexConstituents(selectedIndex || 'SP500', 700, 0, controller.signal);
+          setUniverseStocks(res.constituents || []);
         }
       } catch (err) {
-        console.error('Error loading universe constituents:', err);
+        if (err.name !== 'AbortError') {
+          console.error('Error loading universe constituents:', err);
+        }
       } finally {
-        if (!isCancelled) setLoadingUniverse(false);
+        setLoadingUniverse(false);
       }
     }
 
     loadUniverseData();
-    return () => { isCancelled = true; };
+    return () => { controller.abort(); };
   }, [selectedIndex, selectedTier, navSection]);
 
   // 2. Fetch Overview & History whenever activeSymbol changes
   useEffect(() => {
-    let isCancelled = false;
+    const controller = new AbortController();
 
     async function loadCoreData() {
       setLoadingOverview(true);
@@ -656,25 +643,23 @@ export default function App() {
 
       try {
         const [ov, hist] = await Promise.all([
-          getTickerOverview(activeSymbol),
-          getTickerHistory(activeSymbol, currentPeriod, currentInterval),
+          getTickerOverview(activeSymbol, controller.signal),
+          getTickerHistory(activeSymbol, currentPeriod, currentInterval, controller.signal),
         ]);
-        if (!isCancelled) {
-          setOverview(ov);
-          setHistoryData(hist);
-        }
+        setOverview(ov);
+        setHistoryData(hist);
       } catch (err) {
-        console.error('Error loading core ticker data:', err);
-      } finally {
-        if (!isCancelled) {
-          setLoadingOverview(false);
-          setLoadingHistory(false);
+        if (err.name !== 'AbortError') {
+          console.error('Error loading core ticker data:', err);
         }
+      } finally {
+        setLoadingOverview(false);
+        setLoadingHistory(false);
       }
     }
 
     loadCoreData();
-    return () => { isCancelled = true; };
+    return () => { controller.abort(); };
   }, [activeSymbol]);
 
   // 3. Fetch History when Period or Interval changes
@@ -694,64 +679,46 @@ export default function App() {
 
   // 4. Lazy-load Tab Data based on activeTab
   useEffect(() => {
-    let isCancelled = false;
+    const controller = new AbortController();
 
     async function loadTabData() {
-      if (activeTab === 'options' && !optionsData) {
-        setLoadingOptions(true);
-        try {
-          const res = await getTickerOptions(activeSymbol);
-          if (!isCancelled) setOptionsData(res);
-        } catch (err) {
-          console.error('Failed to load options:', err);
-        } finally {
-          if (!isCancelled) setLoadingOptions(false);
+      try {
+        if (activeTab === 'options' && !optionsData) {
+          setLoadingOptions(true);
+          const res = await getTickerOptions(activeSymbol, null, controller.signal);
+          setOptionsData(res);
+        } else if (activeTab === 'financials' && !financials) {
+          setLoadingFinancials(true);
+          const res = await getTickerFinancials(activeSymbol, controller.signal);
+          setFinancials(res);
+        } else if (activeTab === 'analysts' && !analystData) {
+          setLoadingAnalysts(true);
+          const res = await getTickerAnalysts(activeSymbol, controller.signal);
+          setAnalystData(res);
+        } else if (activeTab === 'news' && !newsData) {
+          setLoadingNews(true);
+          const res = await getTickerNews(activeSymbol, controller.signal);
+          setNewsData(res);
+        } else if (activeTab === 'holders' && !holdersData) {
+          setLoadingHolders(true);
+          const res = await getTickerHolders(activeSymbol, controller.signal);
+          setHoldersData(res);
         }
-      } else if (activeTab === 'financials' && !financials) {
-        setLoadingFinancials(true);
-        try {
-          const res = await getTickerFinancials(activeSymbol);
-          if (!isCancelled) setFinancials(res);
-        } catch (err) {
-          console.error('Failed to load financials:', err);
-        } finally {
-          if (!isCancelled) setLoadingFinancials(false);
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          console.error('Failed to load tab data:', err);
         }
-      } else if (activeTab === 'analysts' && !analystData) {
-        setLoadingAnalysts(true);
-        try {
-          const res = await getTickerAnalysts(activeSymbol);
-          if (!isCancelled) setAnalystData(res);
-        } catch (err) {
-          console.error('Failed to load analysts:', err);
-        } finally {
-          if (!isCancelled) setLoadingAnalysts(false);
-        }
-      } else if (activeTab === 'news' && !newsData) {
-        setLoadingNews(true);
-        try {
-          const res = await getTickerNews(activeSymbol);
-          if (!isCancelled) setNewsData(res);
-        } catch (err) {
-          console.error('Failed to load news:', err);
-        } finally {
-          if (!isCancelled) setLoadingNews(false);
-        }
-      } else if (activeTab === 'holders' && !holdersData) {
-        setLoadingHolders(true);
-        try {
-          const res = await getTickerHolders(activeSymbol);
-          if (!isCancelled) setHoldersData(res);
-        } catch (err) {
-          console.error('Failed to load holders:', err);
-        } finally {
-          if (!isCancelled) setLoadingHolders(false);
-        }
+      } finally {
+        setLoadingOptions(false);
+        setLoadingFinancials(false);
+        setLoadingAnalysts(false);
+        setLoadingNews(false);
+        setLoadingHolders(false);
       }
     }
 
     loadTabData();
-    return () => { isCancelled = true; };
+    return () => { controller.abort(); };
   }, [activeTab, activeSymbol, optionsData, financials, analystData, newsData, holdersData]);
 
   // 5. Indicator Toggle & Presets Handlers
@@ -970,17 +937,19 @@ export default function App() {
               isRefreshing={isRefreshingIndices}
               autoRefreshEnabled={autoRefreshEnabled}
               onToggleAutoRefresh={() => setAutoRefreshEnabled(!autoRefreshEnabled)}
-              secondsUntilRefresh={secondsUntilRefresh}
             />
           )}
 
           {currentView === 'calendar' && (
             /* ================= VIEW 4: UNTITLED UI FINANCIAL CALENDAR ================= */
-            <MarketCalendar onSelectStock={handleSelectStock} />
+            <Suspense fallback={<TabFallback />}>
+              <MarketCalendar onSelectStock={handleSelectStock} />
+            </Suspense>
           )}
 
           {currentView === 'indices' && (
             /* ================= VIEW 0: BENCHMARK INDICES COMMAND CENTER ================= */
+            <Suspense fallback={<TabFallback />}>
             <IndexStudio
               indexId={selectedIndex}
               indexMeta={activeIndexMeta}
@@ -992,32 +961,36 @@ export default function App() {
               onToggleIndicator={handleToggleIndicator}
               marketStatus={marketStatus}
               refreshTrigger={indicesRefreshTrigger}
-              secondsUntilRefresh={secondsUntilRefresh}
               onManualRefresh={handleManualRefreshIndices}
             />
+            </Suspense>
           )}
 
           {currentView === 'universe' && (
             /* ================= VIEW 1: UNIVERSE DISCOVERY BENTO GRID ================= */
-            <UniverseGrid
-              title={universeTitle}
-              subtitle={universeSubtitle}
-              stocks={universeStocks}
-              loading={loadingUniverse}
-              activeSymbol={activeSymbol}
-              onSelectStock={handleSelectStock}
-              selectedSector={selectedSector}
-              onSelectSector={setSelectedSector}
-            />
+            <Suspense fallback={<TabFallback />}>
+              <UniverseGrid
+                title={universeTitle}
+                subtitle={universeSubtitle}
+                stocks={universeStocks}
+                loading={loadingUniverse}
+                activeSymbol={activeSymbol}
+                onSelectStock={handleSelectStock}
+                selectedSector={selectedSector}
+                onSelectSector={setSelectedSector}
+              />
+            </Suspense>
           )}
 
           {currentView === 'investors' && (
             /* ================= VIEW 3: INDIVIDUAL & INSTITUTIONAL PROFILES ================= */
-            <InvestorsHub
-              selectedInvestorId={selectedInvestorId}
-              onSelectInvestor={handleSelectInvestor}
-              onSelectStock={handleSelectStock}
-            />
+            <Suspense fallback={<TabFallback />}>
+              <InvestorsHub
+                selectedInvestorId={selectedInvestorId}
+                onSelectInvestor={handleSelectInvestor}
+                onSelectStock={handleSelectStock}
+              />
+            </Suspense>
           )}
 
           {currentView === 'ticker' && (
@@ -1030,16 +1003,18 @@ export default function App() {
               />
 
               {/* Interactive TradingView Chart with Indicator Trigger */}
-              <TradingChart
-                symbol={activeSymbol}
-                historyData={historyData}
-                currentPeriod={currentPeriod}
-                onPeriodChange={handlePeriodChange}
-                loading={loadingHistory}
-                activeIndicators={activeIndicators}
-                onToggleIndicator={handleToggleIndicator}
-                onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
-              />
+              <Suspense fallback={<TabFallback />}>
+                <TradingChart
+                  symbol={activeSymbol}
+                  historyData={historyData}
+                  currentPeriod={currentPeriod}
+                  onPeriodChange={handlePeriodChange}
+                  loading={loadingHistory}
+                  activeIndicators={activeIndicators}
+                  onToggleIndicator={handleToggleIndicator}
+                  onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
+                />
+              </Suspense>
 
               {/* Multi-Tab Navigation Strip (iOS Glass Segmented Dock) */}
               <div className="tabs-navigation-strip glass-tabs-dock">
@@ -1092,68 +1067,74 @@ export default function App() {
                 </button>
               </div>
 
-              {/* Active Tab Panel */}
-              {activeTab === 'overview' && (
-                <OverviewTab
-                  overview={overview}
-                  historyData={historyData}
-                />
-              )}
+              {/* Active Tab Panel — each panel is lazy-loaded on first access */}
+              <Suspense fallback={<TabFallback />}>
+                {activeTab === 'overview' && (
+                  <OverviewTab
+                    overview={overview}
+                    historyData={historyData}
+                  />
+                )}
 
-              {activeTab === 'options' && (
-                <OptionsTab
-                  symbol={activeSymbol}
-                  optionsData={optionsData}
-                  currentPrice={overview?.currentPrice}
-                  onSelectExpiration={handleSelectExpiration}
-                  loading={loadingOptions}
-                />
-              )}
+                {activeTab === 'options' && (
+                  <OptionsTab
+                    symbol={activeSymbol}
+                    optionsData={optionsData}
+                    currentPrice={overview?.currentPrice}
+                    onSelectExpiration={handleSelectExpiration}
+                    loading={loadingOptions}
+                  />
+                )}
 
-              {activeTab === 'financials' && (
-                <FinancialsTab
-                  financials={financials}
-                  loading={loadingFinancials}
-                />
-              )}
+                {activeTab === 'financials' && (
+                  <FinancialsTab
+                    financials={financials}
+                    loading={loadingFinancials}
+                  />
+                )}
 
-              {activeTab === 'analysts' && (
-                <AnalystsTab
-                  analystData={analystData}
-                  currentPrice={overview?.currentPrice}
-                  loading={loadingAnalysts}
-                />
-              )}
+                {activeTab === 'analysts' && (
+                  <AnalystsTab
+                    analystData={analystData}
+                    currentPrice={overview?.currentPrice}
+                    loading={loadingAnalysts}
+                  />
+                )}
 
-              {activeTab === 'news' && (
-                <NewsTab
-                  newsData={newsData}
-                  loading={loadingNews}
-                />
-              )}
+                {activeTab === 'news' && (
+                  <NewsTab
+                    newsData={newsData}
+                    loading={loadingNews}
+                  />
+                )}
 
-              {activeTab === 'holders' && (
-                <HoldersTab
-                  holdersData={holdersData}
-                  loading={loadingHolders}
-                />
-              )}
+                {activeTab === 'holders' && (
+                  <HoldersTab
+                    holdersData={holdersData}
+                    loading={loadingHolders}
+                  />
+                )}
+              </Suspense>
             </div>
           )}
         </main>
       </div>
 
-      {/* Technical Indicators Popup Modal Dialog (56 Indicators) */}
-      <IndicatorModalCenter
-        isOpen={isIndicatorModalOpen}
-        onClose={() => setIsIndicatorModalOpen(false)}
-        activeIndicators={activeIndicators}
-        onToggleIndicator={handleToggleIndicator}
-        onResetIndicators={handleResetIndicators}
-        onApplyPreset={handleApplyPreset}
-        candles={historyData?.candles || []}
-        symbol={activeSymbol}
-      />
+      {/* Technical Indicators Popup Modal — lazy loaded, only when opened */}
+      {isIndicatorModalOpen && (
+        <Suspense fallback={null}>
+          <IndicatorModalCenter
+            isOpen={isIndicatorModalOpen}
+            onClose={() => setIsIndicatorModalOpen(false)}
+            activeIndicators={activeIndicators}
+            onToggleIndicator={handleToggleIndicator}
+            onResetIndicators={handleResetIndicators}
+            onApplyPreset={handleApplyPreset}
+            candles={historyData?.candles || []}
+            symbol={activeSymbol}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

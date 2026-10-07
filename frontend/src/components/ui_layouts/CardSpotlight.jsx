@@ -1,10 +1,9 @@
 import React, { useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 
 /**
  * CardSpotlight component from UI-Layouts (https://www.ui-layouts.com/components/spotlight-cards & liquid-glass)
- * Renders a card with frosted liquid-glass aesthetics, specular light reflection,
- * and an interactive cursor-following radial gradient spotlight.
+ * High-performance spotlight card with frosted liquid-glass aesthetics, specular light reflection,
+ * and CSS-variable cursor spotlight (zero React re-renders on mouse move).
  */
 export function CardSpotlight({
   children,
@@ -15,36 +14,29 @@ export function CardSpotlight({
   ...props
 }) {
   const divRef = useRef(null);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [opacity, setOpacity] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
 
   const handleMouseMove = (e) => {
     if (!divRef.current) return;
     const rect = divRef.current.getBoundingClientRect();
-    setPosition({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-  };
-
-  const handleMouseEnter = () => {
-    setOpacity(1);
-  };
-
-  const handleMouseLeave = () => {
-    setOpacity(0);
+    divRef.current.style.setProperty('--spot-x', `${e.clientX - rect.left}px`);
+    divRef.current.style.setProperty('--spot-y', `${e.clientY - rect.top}px`);
   };
 
   return (
-    <motion.div
+    <div
       ref={divRef}
       onMouseMove={handleMouseMove}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       onClick={onClick}
-      whileHover={{ y: -3, transition: { duration: 0.18, ease: 'easeOut' } }}
       className={`ui-layouts-spotlight-card ${className}`}
       style={{
         position: 'relative',
         overflow: 'hidden',
         cursor: 'pointer',
+        transition: 'transform 0.18s ease-out, box-shadow 0.18s ease-out',
+        transform: isHovered ? 'translateY(-3px)' : 'none',
       }}
       {...props}
     >
@@ -63,15 +55,15 @@ export function CardSpotlight({
         }}
       />
 
-      {/* Dynamic Cursor Spotlight Layer */}
+      {/* Dynamic Cursor Spotlight Layer via CSS Variables */}
       <div
         style={{
           pointerEvents: 'none',
           position: 'absolute',
           inset: 0,
-          opacity,
+          opacity: isHovered ? 1 : 0,
           transition: 'opacity 0.2s ease',
-          background: `radial-gradient(350px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 70%)`,
+          background: `radial-gradient(320px circle at var(--spot-x, 50%) var(--spot-y, 50%), ${spotlightColor}, transparent 70%)`,
           zIndex: 2,
         }}
       />
@@ -82,7 +74,7 @@ export function CardSpotlight({
           pointerEvents: 'none',
           position: 'absolute',
           inset: 0,
-          opacity,
+          opacity: isHovered ? 1 : 0,
           transition: 'opacity 0.2s ease',
           borderRadius: 'inherit',
           border: `1.5px solid ${borderColor}`,
@@ -94,6 +86,6 @@ export function CardSpotlight({
       <div style={{ position: 'relative', zIndex: 4, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         {children}
       </div>
-    </motion.div>
+    </div>
   );
 }

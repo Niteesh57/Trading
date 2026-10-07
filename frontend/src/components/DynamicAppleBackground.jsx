@@ -71,6 +71,8 @@ export default function DynamicAppleBackground() {
     return () => clearInterval(interval);
   }, []);
 
+  const [isTransitioning, setIsTransitioning] = useState(false);
+
   // Whenever displayHour changes, smoothly crossfade between Layer A and Layer B
   useEffect(() => {
     if (prevHourRef.current === displayHour) {
@@ -81,6 +83,7 @@ export default function DynamicAppleBackground() {
 
     prevHourRef.current = displayHour;
     applyCssVariables(activePreset);
+    setIsTransitioning(true);
 
     setLayers((prev) => {
       if (prev.activeLayer === 'A') {
@@ -99,31 +102,35 @@ export default function DynamicAppleBackground() {
         };
       }
     });
+
+    const timer = setTimeout(() => {
+      setIsTransitioning(false);
+    }, 2600);
+
+    return () => clearTimeout(timer);
   }, [displayHour, activePreset]);
 
   return (
     <div className="dynamic-apple-background-canvas" aria-hidden="true">
-      {/* Layer A */}
+      {/* Layer A - Pure CSS Gradient (No heavy blurred orbs/canvases) */}
       <div
         className="dynamic-apple-layer"
         style={{
           background: layers.layerA.preset.gradient,
           opacity: layers.layerA.opacity,
+          willChange: isTransitioning ? 'opacity' : 'auto',
         }}
-      >
-        <AmbientOrbs orbs={layers.layerA.preset.orbs} />
-      </div>
+      />
 
-      {/* Layer B */}
+      {/* Layer B - Pure CSS Gradient */}
       <div
         className="dynamic-apple-layer"
         style={{
           background: layers.layerB.preset.gradient,
           opacity: layers.layerB.opacity,
+          willChange: isTransitioning ? 'opacity' : 'auto',
         }}
-      >
-        <AmbientOrbs orbs={layers.layerB.preset.orbs} />
-      </div>
+      />
 
       {/* Subtle Apple-style tactile noise/sheen overlay */}
       <div className="dynamic-apple-sheen" />

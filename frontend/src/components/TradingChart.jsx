@@ -112,12 +112,14 @@ function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
 
     chart.timeScale().fitContent();
 
+    let handleTimeRange = null;
     if (mainChart) {
-      const unsubscribe = mainChart.timeScale().subscribeVisibleTimeRangeChange((range) => {
+      handleTimeRange = (range) => {
         if (range && chartRef.current) {
           chartRef.current.timeScale().setVisibleRange(range);
         }
-      });
+      };
+      mainChart.timeScale().subscribeVisibleTimeRangeChange(handleTimeRange);
     }
 
     const handleResize = () => {
@@ -129,6 +131,11 @@ function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
 
     return () => {
       window.removeEventListener('resize', handleResize);
+      if (mainChart && handleTimeRange) {
+        try {
+          mainChart.timeScale().unsubscribeVisibleTimeRangeChange(handleTimeRange);
+        } catch (e) {}
+      }
       if (chartRef.current) {
         chartRef.current.remove();
         chartRef.current = null;
@@ -387,37 +394,43 @@ export default function TradingChart({
 
     chart.timeScale().fitContent();
 
-    chart.subscribeCrosshairMove((param) => {
-      if (!param.time || !param.seriesData || param.seriesData.size === 0) {
-        if (historyData.candles.length > 0) {
-          const latest = historyData.candles[historyData.candles.length - 1];
-          const latestVol = historyData.volumes && historyData.volumes.length > 0
-            ? historyData.volumes[historyData.volumes.length - 1].value
-            : null;
+    let animFrameId = null;
+    const handleCrosshair = (param) => {
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      animFrameId = requestAnimationFrame(() => {
+        if (!param.time || !param.seriesData || param.seriesData.size === 0) {
+          if (historyData.candles.length > 0) {
+            const latest = historyData.candles[historyData.candles.length - 1];
+            const latestVol = historyData.volumes && historyData.volumes.length > 0
+              ? historyData.volumes[historyData.volumes.length - 1].value
+              : null;
+            setLegendData({
+              time: latest.time,
+              open: latest.open,
+              high: latest.high,
+              low: latest.low,
+              close: latest.close,
+              volume: latestVol,
+            });
+          }
+          return;
+        }
+
+        const pData = param.seriesData.get(mainSeries);
+        if (pData) {
           setLegendData({
-            time: latest.time,
-            open: latest.open,
-            high: latest.high,
-            low: latest.low,
-            close: latest.close,
-            volume: latestVol,
+            time: param.time,
+            open: pData.open ?? pData.value,
+            high: pData.high ?? pData.value,
+            low: pData.low ?? pData.value,
+            close: pData.close ?? pData.value,
+            volume: null,
           });
         }
-        return;
-      }
+      });
+    };
 
-      const pData = param.seriesData.get(mainSeries);
-      if (pData) {
-        setLegendData({
-          time: param.time,
-          open: pData.open ?? pData.value,
-          high: pData.high ?? pData.value,
-          low: pData.low ?? pData.value,
-          close: pData.close ?? pData.value,
-          volume: null,
-        });
-      }
-    });
+    chart.subscribeCrosshairMove(handleCrosshair);
 
     const handleResize = () => {
       if (mainChartRef.current && container && container.clientWidth > 0) {
@@ -439,6 +452,10 @@ export default function TradingChart({
     window.addEventListener('resize', handleResize);
 
     return () => {
+      if (animFrameId) cancelAnimationFrame(animFrameId);
+      try {
+        chart.unsubscribeCrosshairMove(handleCrosshair);
+      } catch (e) {}
       window.removeEventListener('resize', handleResize);
       if (resizeObserver) resizeObserver.disconnect();
       if (mainChartRef.current) {
@@ -499,13 +516,28 @@ export default function TradingChart({
 
       rsiChart.timeScale().fitContent();
 
-      if (mainChartRef.current) {
-        mainChartRef.current.timeScale().subscribeVisibleTimeRangeChange((range) => {
+      let handleRsiTimeRange = null;
+      const mainChart = mainChartRef.current;
+      if (mainChart) {
+        handleRsiTimeRange = (range) => {
           if (range && rsiChartRef.current) {
             rsiChartRef.current.timeScale().setVisibleRange(range);
           }
-        });
+        };
+        mainChart.timeScale().subscribeVisibleTimeRangeChange(handleRsiTimeRange);
       }
+
+      return () => {
+        if (mainChart && handleRsiTimeRange) {
+          try {
+            mainChart.timeScale().unsubscribeVisibleTimeRangeChange(handleRsiTimeRange);
+          } catch (e) {}
+        }
+        if (rsiChartRef.current) {
+          rsiChartRef.current.remove();
+          rsiChartRef.current = null;
+        }
+      };
     }
 
     return () => {
@@ -568,13 +600,28 @@ export default function TradingChart({
 
       macdChart.timeScale().fitContent();
 
-      if (mainChartRef.current) {
-        mainChartRef.current.timeScale().subscribeVisibleTimeRangeChange((range) => {
+      let handleMacdTimeRange = null;
+      const mainChart = mainChartRef.current;
+      if (mainChart) {
+        handleMacdTimeRange = (range) => {
           if (range && macdChartRef.current) {
             macdChartRef.current.timeScale().setVisibleRange(range);
           }
-        });
+        };
+        mainChart.timeScale().subscribeVisibleTimeRangeChange(handleMacdTimeRange);
       }
+
+      return () => {
+        if (mainChart && handleMacdTimeRange) {
+          try {
+            mainChart.timeScale().unsubscribeVisibleTimeRangeChange(handleMacdTimeRange);
+          } catch (e) {}
+        }
+        if (macdChartRef.current) {
+          macdChartRef.current.remove();
+          macdChartRef.current = null;
+        }
+      };
     }
 
     return () => {

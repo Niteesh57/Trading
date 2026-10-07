@@ -21,7 +21,7 @@ import InvestorAvatar from './Investors/InvestorAvatar';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
 import { SidebarRowSkeleton } from './ui_layouts/GlassSkeleton';
 
-export default function WatchlistSidebar({
+function WatchlistSidebar({
   isOpen = true,
   activeSymbol,
   onSelectSymbol,
@@ -114,31 +114,34 @@ export default function WatchlistSidebar({
   // Fetch investors for the "Profiles" sidebar tab
   useEffect(() => {
     if (navSection !== 'investors') return;
-    let isCancelled = false;
+    const controller = new AbortController();
 
     async function loadSidebarInvestors() {
       setLoadingSidebarInvestors(true);
       try {
-        const res = await getInvestors({
-          category: investorCategory === 'All' ? null : investorCategory,
-          query: investorSearchText,
-          limit: 30,
-          offset: 0,
-        });
-        if (!isCancelled) {
-          setSidebarInvestors(res.investors || []);
-          setSidebarInvestorsTotal(res.total ?? (res.investors?.length || 0));
-        }
+        const res = await getInvestors(
+          {
+            category: investorCategory === 'All' ? null : investorCategory,
+            query: investorSearchText,
+            limit: 30,
+            offset: 0,
+          },
+          controller.signal
+        );
+        setSidebarInvestors(res.investors || []);
+        setSidebarInvestorsTotal(res.total ?? (res.investors?.length || 0));
       } catch (err) {
-        console.error('Error fetching sidebar investors:', err);
+        if (err.name !== 'AbortError') {
+          console.error('Error fetching sidebar investors:', err);
+        }
       } finally {
-        if (!isCancelled) setLoadingSidebarInvestors(false);
+        setLoadingSidebarInvestors(false);
       }
     }
 
     const timer = setTimeout(loadSidebarInvestors, 180);
     return () => {
-      isCancelled = true;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [navSection, investorSearchText, investorCategory]);
@@ -582,8 +585,8 @@ export default function WatchlistSidebar({
         )}
       </div>
 
-      {/* Bottom Indicator Quick Access Card (Hidden in Calendar and Profiles/Investors Mode) */}
-      {currentView !== 'calendar' && currentView !== 'investors' && navSection !== 'investors' && (
+      {/* Bottom Indicator Quick Access Card — ONLY rendered on Stock Graph / Ticker Page */}
+      {currentView === 'ticker' && (
         <div className="sidebar-bottom-indicator-card">
           <div className="bottom-ind-header">
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
@@ -638,3 +641,6 @@ export default function WatchlistSidebar({
     </aside>
   );
 }
+
+export default React.memo(WatchlistSidebar);
+

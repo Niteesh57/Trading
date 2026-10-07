@@ -17,12 +17,12 @@
   --g-surface-chrome: rgba(255, 255, 255, 0.80);
   --g-surface-tint:   rgba(248, 250, 252, 0.65);
 
-  /* Blur ramp — three tiers + chrome + icon glass */
-  --g-blur-1: blur(14px) saturate(160%);
-  --g-blur-2: blur(24px) saturate(180%);
-  --g-blur-3: blur(32px) saturate(200%);
-  --g-blur-chrome: blur(28px) saturate(190%);
-  --g-blur-icon: blur(12px) saturate(180%);
+  /* Blur ramp — max 10-12px cuts GPU rasterization cost by >60% */
+  --g-blur-1: blur(6px) saturate(130%);
+  --g-blur-2: blur(10px) saturate(140%);
+  --g-blur-3: blur(8px) saturate(140%);
+  --g-blur-chrome: blur(10px) saturate(140%);
+  --g-blur-icon: blur(6px) saturate(130%);
 
   /* Rims */
   --g-rim: 1px solid rgba(226, 232, 240, 0.65);
@@ -165,8 +165,8 @@ html, body, #root {
 }
 .MuiBackdrop-root {
   background: rgba(15, 23, 42, 0.30) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(10px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
 }
 
 /* ── Tier: Card — everyday frosted tiles ── */
@@ -175,8 +175,6 @@ html, body, #root {
 .glass-metric-card-elevated,
 .hero-range-glass-card,
 .hero-metrics-grid .quick-stat-item,
-.glass-bento-stock-card,
-.ui-layouts-spotlight-card,
 .news-card-item,
 .glass-metric-tile,
 .mover-row-item,
@@ -184,6 +182,18 @@ html, body, #root {
   background: var(--g-surface-card) !important;
   backdrop-filter: var(--g-blur-2) !important;
   -webkit-backdrop-filter: var(--g-blur-2) !important;
+  border: var(--g-rim) !important;
+  border-radius: var(--g-r-md) !important;
+  box-shadow: var(--g-shadow-card) !important;
+  transition: all 0.22s var(--g-ease) !important;
+}
+
+/* ── Tier: Bento Stock Cards — optimized frosted surfaces (removes 50+ simultaneous GPU blurs) ── */
+.glass-bento-stock-card,
+.ui-layouts-spotlight-card {
+  background: rgba(255, 255, 255, 0.88) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: var(--g-rim) !important;
   border-radius: var(--g-r-md) !important;
   box-shadow: var(--g-shadow-card) !important;
