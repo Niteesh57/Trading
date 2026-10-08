@@ -12,10 +12,12 @@ from .routers.investors_router import router as investors_router
 from .routers.indices_router import router as indices_router
 from .routers.calendar_router import router as calendar_router
 from .routers.news_router import router as news_router
+from .routers.websocket_router import router as websocket_router
 
 from contextlib import asynccontextmanager
 import threading
 from .services.indices_service import warm_up_indices_cache
+from .services.live_market_service import live_market_hub
 from .db.database import check_db_health, trigger_cloud_connect
 
 @asynccontextmanager
@@ -24,7 +26,11 @@ async def lifespan(app: FastAPI):
     trigger_cloud_connect()
     # Pre-warm indices cache in background immediately on Cloud Run container startup
     threading.Thread(target=warm_up_indices_cache, daemon=True, name="startup-warmup").start()
+    # Start live market streaming hub
+    live_market_hub.start()
     yield
+    # Clean up live market hub on shutdown
+    await live_market_hub.stop()
 
 app = FastAPI(
     title="Market Intelligence & Technicals API",
@@ -50,6 +56,7 @@ app.include_router(agent_router)
 app.include_router(investors_router)
 app.include_router(calendar_router)
 app.include_router(news_router)
+app.include_router(websocket_router)
 
 @app.get("/api/health")
 def health_check():

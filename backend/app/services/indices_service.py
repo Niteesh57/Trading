@@ -127,56 +127,45 @@ INDEX_CONFIG: Dict[str, Dict[str, Any]] = {
 }
 
 
+from .market_status_service import get_exchange_status
+
+
 def get_market_status() -> Dict[str, Any]:
     """
-    Evaluate current US Equity Market (NYSE/NASDAQ) trading status.
-    Market Hours: Mon-Fri 09:30 - 16:00 US Eastern Time.
-    Pre-market: 04:00 - 09:30 ET.
-    Post-market: 16:00 - 20:00 ET.
+    Evaluate current US Equity Market (NYSE/NASDAQ) trading status
+    using live Finnhub API market status with graceful fallback.
     """
+    finnhub_status = get_exchange_status("US")
+    session = finnhub_status.get("session")
+    
+    # Map session to market_state
+    if session == "regular":
+        market_state = "REGULAR"
+    elif session == "pre-market":
+        market_state = "PRE"
+    elif session == "post-market":
+        market_state = "POST"
+    else:
+        market_state = "CLOSED"
+
     try:
         ny_tz = zoneinfo.ZoneInfo("America/New_York")
     except Exception:
         ny_tz = timezone.utc
 
     now_ny = datetime.now(ny_tz)
-    weekday = now_ny.weekday()  # 0=Monday, 6=Sunday
-    current_time_val = now_ny.hour * 60 + now_ny.minute
-
-    is_open = False
-    market_state = "CLOSED"
-    status_label = "Market Closed"
-
-    # Monday through Friday
-    if 0 <= weekday <= 4:
-        if 570 <= current_time_val < 960:
-            is_open = True
-            market_state = "REGULAR"
-            status_label = "US Market Open"
-        elif 240 <= current_time_val < 570:
-            is_open = False
-            market_state = "PRE"
-            status_label = "Pre-Market Trading"
-        elif 960 <= current_time_val < 1200:
-            is_open = False
-            market_state = "POST"
-            status_label = "After-Hours Trading"
-        else:
-            is_open = False
-            market_state = "CLOSED"
-            status_label = "Market Closed"
-    else:
-        is_open = False
-        market_state = "CLOSED"
-        status_label = "Weekend Closed"
 
     return {
-        "is_open": is_open,
+        "is_open": finnhub_status.get("is_open", False),
+        "is_live": finnhub_status.get("is_live", False),
+        "session": session,
         "market_state": market_state,
-        "status_label": status_label,
-        "current_time_et": now_ny.strftime("%I:%M:%S %p ET"),
+        "status_label": finnhub_status.get("status_label", "Market Closed"),
+        "holiday": finnhub_status.get("holiday"),
+        "current_time_et": finnhub_status.get("current_time_et") or now_ny.strftime("%I:%M:%S %p ET"),
         "date_et": now_ny.strftime("%Y-%m-%d"),
         "day_of_week": now_ny.strftime("%A"),
+        "source": finnhub_status.get("source", "finnhub"),
     }
 
 

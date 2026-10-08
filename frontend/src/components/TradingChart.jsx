@@ -226,12 +226,15 @@ export default function TradingChart({
   onToggleIndicator,
   onOpenIndicatorsColumn,
   onOpenIndicatorModal,
+  latestTick = null,
 }) {
   const chartContainerRef = useRef(null);
   const rsiContainerRef = useRef(null);
   const macdContainerRef = useRef(null);
 
   const mainChartRef = useRef(null);
+  const mainSeriesRef = useRef(null);
+  const volumeSeriesRef = useRef(null);
   const [mainChartInstance, setMainChartInstance] = useState(null);
   const rsiChartRef = useRef(null);
   const macdChartRef = useRef(null);
@@ -340,10 +343,12 @@ export default function TradingChart({
       const lineData = historyData.candles.map((c) => ({ time: c.time, value: c.close }));
       mainSeries.setData(lineData);
     }
+    mainSeriesRef.current = mainSeries;
 
     // 2. Volume Series
+    let volumeSeries = null;
     if ((activeIndicators['volume'] || activeIndicators['Net%1Volume']) && historyData.volumes && historyData.volumes.length > 0) {
-      const volumeSeries = addSeries(chart, HistogramSeries, {
+      volumeSeries = addSeries(chart, HistogramSeries, {
         priceFormat: { type: 'volume' },
         priceScaleId: '',
       });
@@ -351,6 +356,7 @@ export default function TradingChart({
         scaleMargins: { top: 0.8, bottom: 0 },
       });
       volumeSeries.setData(historyData.volumes);
+      volumeSeriesRef.current = volumeSeries;
     }
 
     // 3. Built-in Overlays: SMA 20, 50, 200
@@ -458,6 +464,8 @@ export default function TradingChart({
       } catch (e) {}
       window.removeEventListener('resize', handleResize);
       if (resizeObserver) resizeObserver.disconnect();
+      mainSeriesRef.current = null;
+      volumeSeriesRef.current = null;
       if (mainChartRef.current) {
         mainChartRef.current.remove();
         mainChartRef.current = null;
@@ -465,6 +473,39 @@ export default function TradingChart({
       }
     };
   }, [historyData, chartType, activeIndicators]);
+
+  // Handle live sub-second market ticks from WebSocket without full chart re-renders
+  useEffect(() => {
+    if (!latestTick || !mainSeriesRef.current || !historyData?.candles?.length) return;
+    const lastCandle = historyData.candles[historyData.candles.length - 1];
+    if (!lastCandle) return;
+
+    const price = latestTick.price;
+    if (price === undefined || price === null || isNaN(price)) return;
+
+    if (chartType === 'candles') {
+      const updatedBar = {
+        time: lastCandle.time,
+        open: lastCandle.open,
+        high: Math.max(lastCandle.high, price),
+        low: Math.min(lastCandle.low, price),
+        close: price,
+      };
+      try {
+        mainSeriesRef.current.update(updatedBar);
+      } catch (e) {}
+    } else {
+      try {
+        mainSeriesRef.current.update({ time: lastCandle.time, value: price });
+      } catch (e) {}
+    }
+
+    if (volumeSeriesRef.current && latestTick.volume) {
+      try {
+        volumeSeriesRef.current.update({ time: lastCandle.time, value: latestTick.volume });
+      } catch (e) {}
+    }
+  }, [latestTick, chartType, historyData?.candles]);
 
   // Sub-Chart: RSI (14)
   const isRSIActive = !!(activeIndicators['rsi'] || activeIndicators['Connors_RSI']);

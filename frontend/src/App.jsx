@@ -38,6 +38,7 @@ import {
   getIndicesSummary,
   getMarketStatus
 } from './services/api';
+import { liveSocket } from './services/liveSocket';
 
 import {
   Activity,
@@ -662,6 +663,44 @@ export default function App() {
     return () => { controller.abort(); };
   }, [activeSymbol]);
 
+  // 2b. Real-time Live Market WebSocket Stream (TradingView Feed)
+  const [latestLiveTick, setLatestLiveTick] = useState(null);
+
+  useEffect(() => {
+    if (!activeSymbol || currentView !== 'ticker') return;
+
+    const unsubscribe = liveSocket.subscribe(activeSymbol, (msg) => {
+      if (msg.type === 'tick') {
+        setLatestLiveTick(msg);
+
+        // Update Overview quote values in real time
+        setOverview((prev) => {
+          if (!prev) return prev;
+          const newPrice = msg.price ?? prev.currentPrice;
+          const newChange = msg.change ?? prev.priceChange;
+          const newChangePct = msg.change_percent ?? prev.priceChangePct;
+          const newVol = msg.volume ?? prev.volume;
+          return {
+            ...prev,
+            currentPrice: newPrice,
+            priceChange: newChange,
+            priceChangePct: newChangePct,
+            volume: newVol,
+            dayHigh: msg.high ? Math.max(prev.dayHigh || 0, msg.high) : prev.dayHigh,
+            dayLow: msg.low ? Math.min(prev.dayLow || Infinity, msg.low) : prev.dayLow,
+            isLive: true,
+            lastTickTime: msg.timestamp,
+          };
+        });
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      setLatestLiveTick(null);
+    };
+  }, [activeSymbol, currentView]);
+
   // 3. Fetch History when Period or Interval changes
   const handlePeriodChange = useCallback(async (period, interval) => {
     setCurrentPeriod(period);
@@ -1013,6 +1052,7 @@ export default function App() {
                   activeIndicators={activeIndicators}
                   onToggleIndicator={handleToggleIndicator}
                   onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
+                  latestTick={latestLiveTick}
                 />
               </Suspense>
 
