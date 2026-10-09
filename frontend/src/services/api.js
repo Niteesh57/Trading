@@ -53,13 +53,42 @@ function _setCache(url, data, ttl = CACHE_TTL.default) {
 async function _fetch(url, ttl = CACHE_TTL.default, signal = undefined) {
   if (ttl > 0) {
     const cached = _getCache(url);
-    if (cached !== null) return cached;
+    if (cached !== null) {
+      // Don't return empty candles from cache
+      if (!url.includes('/history') || (cached?.candles && cached.candles.length > 0)) {
+        return cached;
+      }
+      _cache.delete(url);
+    }
   }
+
   const res = await fetch(url, signal ? { signal } : undefined);
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   const data = await res.json();
-  if (ttl > 0) _setCache(url, data, ttl);
+
+  // NEVER cache empty candles or error responses
+  const isEmptyHistory = url.includes('/history') && (!data?.candles || data.candles.length === 0);
+  const isError = Boolean(data?.error);
+
+  if (ttl > 0 && !isEmptyHistory && !isError) {
+    _setCache(url, data, ttl);
+  } else if (isEmptyHistory || isError) {
+    _cache.delete(url);
+  }
+
   return data;
+}
+
+export function clearApiCache() {
+  _cache.clear();
+}
+
+// When network connectivity is restored, clear cache immediately so charts refresh with fresh data
+if (typeof window !== 'undefined') {
+  window.addEventListener('online', () => {
+    console.info('[api.js] Internet connection restored. Clearing cache.');
+    clearApiCache();
+  });
 }
 
 // ─── Public API ───────────────────────────────────────────────────────────────
@@ -96,6 +125,26 @@ export async function getIndexOptions(indexId, expiration = null, underlying = '
   if (expiration) params.set('expiration', expiration);
   if (underlying) params.set('underlying', underlying);
   const url = `${API_BASE}/indices/${encodeURIComponent(indexId)}/options?${params.toString()}`;
+  return _fetch(url, CACHE_TTL.default, signal);
+}
+
+export async function getMarketMovers(count = 15, refresh = false, signal = undefined) {
+  const url = `${API_BASE}/indices/movers?count=${count}${refresh ? '&refresh=true' : ''}`;
+  return _fetch(url, refresh ? 0 : CACHE_TTL.default, signal);
+}
+
+export async function getGicsSectors(refresh = false, signal = undefined) {
+  const url = `${API_BASE}/indices/sectors${refresh ? '?refresh=true' : ''}`;
+  return _fetch(url, refresh ? 0 : CACHE_TTL.default, signal);
+}
+
+export async function getSectorMovers(sectorName, count = 10, refresh = false, signal = undefined) {
+  const url = `${API_BASE}/indices/sector/${encodeURIComponent(sectorName)}/movers?count=${count}${refresh ? '&refresh=true' : ''}`;
+  return _fetch(url, refresh ? 0 : CACHE_TTL.default, signal);
+}
+
+export async function getIndustryIntelligence(industryKey, signal = undefined) {
+  const url = `${API_BASE}/indices/industry/${encodeURIComponent(industryKey)}`;
   return _fetch(url, CACHE_TTL.default, signal);
 }
 

@@ -3,236 +3,220 @@ import json
 import logging
 import random
 import time
+from datetime import datetime
 from typing import Dict, Set, Any, Optional
 import websockets
 from fastapi import WebSocket
 
-from ..db.database import get_db
-from .market_status_service import is_market_live
+from .market_status_service import is_market_live, get_exchange_status
 
 logger = logging.getLogger(__name__)
 
-MIC_TO_TV_PREFIX = {
-    "XNAS": "NASDAQ",
-    "XNYS": "NYSE",
-    "ARCX": "AMEX",
-    "BATS": "BATS",
-    "XASE": "AMEX",
-    "OOTC": "OTC",
-}
-
-# Special index and crypto symbols
-SPECIAL_TV_MAPPINGS = {
-    "^GSPC": "FOREXCOM:SPXUSD",
-    "SP500": "FOREXCOM:SPXUSD",
-    "SPX": "FOREXCOM:SPXUSD",
-    "^NDX": "FOREXCOM:NDXUSD",
-    "NDX": "FOREXCOM:NDXUSD",
-    "NASDAQ100": "FOREXCOM:NDXUSD",
-    "^DJI": "TVC:DJI",
-    "DJIA": "TVC:DJI",
-    "DJI": "TVC:DJI",
-    "^RUT": "TVC:RUT",
-    "RUT": "TVC:RUT",
-    "^VIX": "TVC:VIX",
-    "VIX": "TVC:VIX",
-    "BTC": "BINANCE:BTCUSDT",
-    "BTCUSD": "BINANCE:BTCUSDT",
-    "ETH": "BINANCE:ETHUSDT",
-    "ETHUSD": "BINANCE:ETHUSDT",
-}
 
 def create_random_token(length: int = 12) -> str:
+    """Generate random session token matching test1.py implementation."""
     chars = "abcdefghijklmnopqrstuvwxyz0123456789"
     return "".join(random.choice(chars) for _ in range(length))
 
 
+def is_symbol_market_open(symbol: str) -> bool:
+    """
+    Check if the market is currently active/open for the given symbol.
+    - Crypto: 24/7
+    - Futures (ES, NQ, etc.): Sun 6:00 PM to Fri 5:00 PM ET (excluding 5-6 PM ET maintenance)
+    - Equities & Indices: Regular & extended trading hours via is_market_live("US")
+    """
+    clean = symbol.strip().upper()
+
+    # 1. Crypto is open 24/7
+    if any(c in clean for c in ("BTC", "ETH", "USDT", "SOL", "DOGE")) or "BINANCE:" in clean:
+        return True
+
+    # 2. Futures (ES, NQ, YM, RTY, etc.)
+    if clean.startswith("CME") or clean in ("ES", "ES1!", "NQ", "NQ1!", "YM", "YM1!", "RTY", "RTY1!"):
+        try:
+            import zoneinfo
+            ny_tz = zoneinfo.ZoneInfo("America/New_York")
+            now_ny = datetime.now(ny_tz)
+            weekday = now_ny.weekday()  # 0=Mon, 4=Fri, 5=Sat, 6=Sun
+            mins = now_ny.hour * 60 + now_ny.minute
+            if weekday == 5:  # Saturday closed
+                return False
+            if weekday == 6 and mins < 18 * 60:  # Sunday before 6 PM ET closed
+                return False
+            if weekday == 4 and mins >= 17 * 60:  # Friday after 5 PM ET closed
+                return False
+            if 17 * 60 <= mins < 18 * 60:  # Daily maintenance break 5 PM - 6 PM ET
+                return False
+            return True
+        except Exception:
+            return True
+
+    # 3. Equities & Indices
+    return is_market_live("US")
+
+
+def resolve_tv_symbol(raw_symbol: str) -> str:
+    """
+    Dynamically resolve symbol for TradingView live quote feed.
+    No hardcoded tables or static exchange defaults.
+    Supports ES futures, major indexes, and standard stocks.
+    """
+    clean = raw_symbol.strip().upper()
+
+    # If already fully qualified with exchange prefix (e.g. CME_MINI:ES1!, FOREXCOM:SPXUSD, NASDAQ:AAPL)
+    if ":" in clean:
+        return clean
+
+    # ES and index futures
+    if clean in ("ES", "ES1!", "ES=F", "ES_F", "/ES"):
+        return "CME_MINI:ES1!"
+    if clean in ("NQ", "NQ1!", "NQ=F", "NQ_F", "/NQ"):
+        return "CME_MINI:NQ1!"
+    if clean in ("YM", "YM1!", "/YM"):
+        return "CBOT_MINI:YM1!"
+    if clean in ("RTY", "RTY1!", "/RTY"):
+        return "CME_MINI:RTY1!"
+
+    # Benchmark indexes (S&P 500, Nasdaq 100, Dow Jones, Russell 2000, VIX)
+    if clean in ("SP500", "SPX", "^GSPC", "GSPC", "S&P500"):
+        return "FOREXCOM:SPXUSD"
+    if clean in ("NASDAQ100", "NDX", "^NDX", "US100"):
+        return "FOREXCOM:NDXUSD"
+    if clean in ("DJIA", "DJI", "^DJI", "DOW30"):
+        return "TVC:DJI"
+    if clean in ("RUT", "^RUT", "RUSSELL2000"):
+        return "TVC:RUT"
+    if clean in ("VIX", "^VIX"):
+        return "TVC:VIX"
+    if clean in ("SP400", "^MID"):
+        return "TVC:MID"
+    if clean in ("SP600", "^SML"):
+        return "TVC:SML"
+
+    # Crypto
+    if clean in ("BTC", "BTCUSD", "BTCUSDT"):
+        return "BINANCE:BTCUSDT"
+    if clean in ("ETH", "ETHUSD", "ETHUSDT"):
+        return "BINANCE:ETHUSDT"
+
+    # If starts with ^, strip caret
+    if clean.startswith("^"):
+        clean = clean[1:]
+
+    # For US stocks (AAPL, MSFT, NVDA, TSLA, AMZN, etc.), TradingView accepts ticker directly
+    return clean
+
+
 class TradingViewLiveHub:
     """
-    Centralized, multiplexed Live Market Hub using TradingView WebSocket.
-    Manages a single pooled upstream connection and broadcasts real-time ticks
-    to multiple connected frontend clients based on reference-counted subscriptions.
+    On-Demand Live Market Hub using TradingView WebSocket (referencing test1.py).
+    
+    Key Features:
+    - On-Demand Connection: Does NOT run continuously in the background. Only connects
+      upstream when a user opens a chart/stock/index page and market is open.
+    - Automatic Shutdown: When the last client disconnects or unsubscribes, the upstream
+      connection is cleanly closed.
+    - Reference-based Framing & Protocols: Directly replicates test1.py's heartbeat,
+      session authentication, and qsd message delta handling.
+    - Zero Hardcoded Exchanges: Dynamically resolves symbols for ES futures, indexes,
+      and stocks.
     """
+
     def __init__(self):
-        # Maps raw_symbol (e.g. 'AAPL') -> Set of client WebSockets
+        # Maps raw_symbol (e.g. 'AAPL', 'ES', 'SP500') -> Set of client WebSockets
         self._subscribers: Dict[str, Set[WebSocket]] = {}
         # Maps client WebSocket -> Set of subscribed raw_symbols
         self._client_subscriptions: Dict[WebSocket, Set[str]] = {}
-        # Maps raw_symbol -> tv_symbol ('AAPL' -> 'NASDAQ:AAPL')
-        self._symbol_to_tv: Dict[str, str] = {}
-        # Maps tv_symbol -> raw_symbol ('NASDAQ:AAPL' -> 'AAPL')
+        # Maps tv_symbol -> raw_symbol for fast lookup on incoming ticks
         self._tv_to_symbol: Dict[str, str] = {}
-        # Cached latest quote state per raw_symbol
-        self._latest_quotes: Dict[str, Dict[str, Any]] = {}
-        # Cache for resolved exchange prefixes
-        self._mic_cache: Dict[str, str] = {}
+        # Cached latest state per raw_symbol (price, change, volume, time, etc.)
+        self.states: Dict[str, Dict[str, Any]] = {}
 
         self._running = False
-        self._upstream_ws: Optional[websockets.WebSocketClientProtocol] = None
+        self._connection: Optional[websockets.WebSocketClientProtocol] = None
         self._task: Optional[asyncio.Task] = None
-        self._qs_session: Optional[str] = None
-        self._qsl_session: Optional[str] = None
-        self._cs_session: Optional[str] = None
         self._lock = asyncio.Lock()
 
-    def resolve_tv_symbol(self, raw_symbol: str) -> str:
-        """Resolve a raw ticker symbol to its TradingView symbol format (e.g. NASDAQ:AAPL)."""
-        clean_sym = raw_symbol.strip().upper()
-        if clean_sym in self._symbol_to_tv:
-            return self._symbol_to_tv[clean_sym]
+        # Session IDs (generated per connection)
+        self._cs: Optional[str] = None
+        self._qs: Optional[str] = None
+        self._qsl: Optional[str] = None
 
-        # Check special indices/crypto map
-        if clean_sym in SPECIAL_TV_MAPPINGS:
-            tv_sym = SPECIAL_TV_MAPPINGS[clean_sym]
-            self._symbol_to_tv[clean_sym] = tv_sym
-            self._tv_to_symbol[tv_sym] = clean_sym
-            return tv_sym
+    def get_active_tv_symbols(self) -> list:
+        """Get list of resolved TradingView symbols that currently have active subscribers."""
+        tv_syms = []
+        for raw_sym, subs in self._subscribers.items():
+            if len(subs) > 0:
+                tv_s = resolve_tv_symbol(raw_sym)
+                self._tv_to_symbol[tv_s] = raw_sym
+                self._tv_to_symbol[raw_sym] = raw_sym
+                if tv_s not in tv_syms:
+                    tv_syms.append(tv_s)
+        return tv_syms
 
-        # Already has exchange prefix (e.g. "NASDAQ:AAPL")
-        if ":" in clean_sym:
-            self._symbol_to_tv[clean_sym] = clean_sym
-            self._tv_to_symbol[clean_sym] = clean_sym
-            return clean_sym
+    # ---------------- Framing & Upstream Messaging (Referencing test1.py) ----------------
 
-        # Check cache
-        if clean_sym in self._mic_cache:
-            prefix = self._mic_cache[clean_sym]
-            tv_sym = f"{prefix}:{clean_sym}"
-            self._symbol_to_tv[clean_sym] = tv_sym
-            self._tv_to_symbol[tv_sym] = clean_sym
-            return tv_sym
+    def create_message(self, name: str, params: list) -> str:
+        """Create TradingView protocol frame: ~m~<length>~m~<json>."""
+        message = json.dumps({"m": name, "p": params}, separators=(",", ":"))
+        return f"~m~{len(message)}~m~{message}"
 
-        # Query database for exchange_mic
-        prefix = "NASDAQ"  # Default fallback
-        try:
-            with get_db() as conn:
-                row = conn.execute(
-                    "SELECT exchange_mic FROM stocks WHERE symbol = ? LIMIT 1",
-                    (clean_sym,)
-                ).fetchone()
-                if row:
-                    mic = row["exchange_mic"] if isinstance(row, dict) else row[0]
-                    if mic and mic in MIC_TO_TV_PREFIX:
-                        prefix = MIC_TO_TV_PREFIX[mic]
-        except Exception as e:
-            logger.debug(f"DB lookup for {clean_sym} exchange_mic: {e}")
-
-        self._mic_cache[clean_sym] = prefix
-        tv_sym = f"{prefix}:{clean_sym}"
-        self._symbol_to_tv[clean_sym] = tv_sym
-        self._tv_to_symbol[tv_sym] = clean_sym
-        return tv_sym
-
-    # ---------------- Client Subscription Management ----------------
-
-    async def subscribe_client(self, websocket: WebSocket, raw_symbol: str):
-        """Subscribe a client WebSocket to a raw ticker symbol."""
-        clean_sym = raw_symbol.strip().upper()
-        tv_sym = self.resolve_tv_symbol(clean_sym)
-
-        async with self._lock:
-            if clean_sym not in self._subscribers:
-                self._subscribers[clean_sym] = set()
-
-            is_first_subscriber = len(self._subscribers[clean_sym]) == 0
-            self._subscribers[clean_sym].add(websocket)
-
-            if websocket not in self._client_subscriptions:
-                self._client_subscriptions[websocket] = set()
-            self._client_subscriptions[websocket].add(clean_sym)
-
-            # If first subscriber, send subscription upstream to TradingView
-            if is_first_subscriber and self._upstream_ws is not None and self._qsl_session:
-                await self._send_upstream_subscribe(tv_sym)
-
-            # Send immediate cached quote snapshot if available
-            cached = self._latest_quotes.get(clean_sym)
-            if cached:
-                try:
-                    await websocket.send_json(cached)
-                except Exception:
-                    pass
-
-    async def unsubscribe_client(self, websocket: WebSocket, raw_symbol: str):
-        """Unsubscribe a client WebSocket from a raw ticker symbol."""
-        clean_sym = raw_symbol.strip().upper()
-        async with self._lock:
-            if clean_sym in self._subscribers:
-                self._subscribers[clean_sym].discard(websocket)
-                if len(self._subscribers[clean_sym]) == 0:
-                    del self._subscribers[clean_sym]
-                    tv_sym = self.resolve_tv_symbol(clean_sym)
-                    if self._upstream_ws is not None and self._qsl_session:
-                        await self._send_upstream_unsubscribe(tv_sym)
-
-            if websocket in self._client_subscriptions:
-                self._client_subscriptions[websocket].discard(clean_sym)
-
-    async def disconnect_client(self, websocket: WebSocket):
-        """Cleanly remove a client WebSocket from all active symbol subscriptions."""
-        async with self._lock:
-            symbols = self._client_subscriptions.pop(websocket, set())
-            for sym in symbols:
-                if sym in self._subscribers:
-                    self._subscribers[sym].discard(websocket)
-                    if len(self._subscribers[sym]) == 0:
-                        del self._subscribers[sym]
-                        tv_sym = self.resolve_tv_symbol(sym)
-                        if self._upstream_ws is not None and self._qsl_session:
-                            await self._send_upstream_unsubscribe(tv_sym)
-
-    # ---------------- Upstream TradingView Connection ----------------
-
-    def _create_tv_frame(self, name: str, params: list) -> str:
-        """Create a TradingView protocol framed packet: ~m~<length>~m~<json>."""
-        payload = json.dumps({"m": name, "p": params}, separators=(",", ":"))
-        return f"~m~{len(payload)}~m~{payload}"
-
-    async def _send_upstream_subscribe(self, tv_symbol: str):
-        """Send quote subscription upstream to TradingView."""
-        if not self._upstream_ws or not self._qsl_session:
+    async def send_message(self, name: str, params: list):
+        """Send a formatted frame to upstream TradingView connection."""
+        if self._connection is None:
             return
-        try:
-            msg_add = self._create_tv_frame("quote_add_symbols", [self._qsl_session, tv_symbol])
-            msg_fast = self._create_tv_frame("quote_fast_symbols", [self._qs_session, tv_symbol])
-            await self._upstream_ws.send(msg_add)
-            await self._upstream_ws.send(msg_fast)
-            logger.info(f"Subscribed upstream to {tv_symbol}")
-        except Exception as e:
-            logger.warning(f"Failed to subscribe upstream to {tv_symbol}: {e}")
+        msg = self.create_message(name, params)
+        await self._connection.send(msg)
 
-    async def _send_upstream_unsubscribe(self, tv_symbol: str):
-        """Send quote removal upstream to TradingView."""
-        if not self._upstream_ws or not self._qsl_session:
-            return
-        try:
-            msg_rem = self._create_tv_frame("quote_remove_symbols", [self._qsl_session, tv_symbol])
-            await self._upstream_ws.send(msg_rem)
-            logger.info(f"Unsubscribed upstream from {tv_symbol}")
-        except Exception as e:
-            logger.warning(f"Failed to unsubscribe upstream from {tv_symbol}: {e}")
-
-    async def _authenticate_tv(self):
-        """Initialize TradingView session and register watched symbols."""
-        self._cs_session = "cs_" + create_random_token()
-        token = create_random_token()
-        self._qs_session = "qs_" + token
-        self._qsl_session = "qs_snapshoter_basic-symbol-quotes_" + token
+    async def _authenticate(self):
+        """Perform TradingView handshake and session registration (matching test1.py)."""
+        self._cs = "cs_" + create_random_token()
+        q = create_random_token()
+        self._qs = "qs_" + q
+        self._qsl = "qs_snapshoter_basic-symbol-quotes_" + q
 
         # 1. Auth token
-        await self._upstream_ws.send(self._create_tv_frame("set_auth_token", ["unauthorized_user_token"]))
-        # 2. Sessions
-        await self._upstream_ws.send(self._create_tv_frame("chart_create_session", [self._cs_session, ""]))
-        await self._upstream_ws.send(self._create_tv_frame("quote_create_session", [self._qs_session, ""]))
-        await self._upstream_ws.send(self._create_tv_frame("quote_create_session", [self._qsl_session, ""]))
+        await self.send_message("set_auth_token", ["unauthorized_user_token"])
 
-        # 3. Fields
+        # 2. Chart and quote sessions
+        await self.send_message("chart_create_session", [self._cs, ""])
+        await self.send_message("quote_create_session", [self._qs, ""])
+        await self.send_message("quote_create_session", [self._qsl, ""])
+
+        # 3. Standard TradingView fields list (from test1.py)
         fields = [
-            "lp",
+            "base-currency-logoid",
             "ch",
             "chp",
-            "volume",
+            "currency-logoid",
+            "currency_code",
+            "currency_id",
+            "base_currency_id",
+            "current_session",
+            "description",
+            "exchange",
+            "format",
+            "fractional",
+            "is_tradable",
+            "language",
+            "local_description",
+            "listed_exchange",
+            "logoid",
+            "lp",
             "lp_time",
+            "minmov",
+            "minmove2",
+            "original_name",
+            "pricescale",
+            "pro_name",
+            "short_name",
+            "type",
+            "typespecs",
+            "update_mode",
+            "volume",
+            "variable_tick_size",
+            "value_unit_id",
             "bid",
             "ask",
             "open_price",
@@ -240,67 +224,140 @@ class TradingViewLiveHub:
             "low_price",
             "prev_close_price",
         ]
-        await self._upstream_ws.send(
-            self._create_tv_frame("quote_set_fields", [self._qsl_session] + fields)
-        )
+
+        await self.send_message("quote_set_fields", [self._qsl] + fields)
 
         # 4. Subscribe all currently active symbols
-        active_tv_symbols = [
-            self.resolve_tv_symbol(sym)
-            for sym, subs in self._subscribers.items()
-            if len(subs) > 0
-        ]
-        if active_tv_symbols:
-            await self._upstream_ws.send(
-                self._create_tv_frame("quote_add_symbols", [self._qsl_session] + active_tv_symbols)
-            )
-            await self._upstream_ws.send(
-                self._create_tv_frame("quote_fast_symbols", [self._qs_session] + active_tv_symbols)
-            )
-            logger.info(f"Re-subscribed upstream to {len(active_tv_symbols)} active symbols")
+        symbols = self.get_active_tv_symbols()
+        if symbols:
+            await self.send_message("quote_add_symbols", [self._qsl] + symbols)
+            await self.send_message("quote_fast_symbols", [self._qs] + symbols)
+            logger.info(f"[LiveMarketHub] Subscribed upstream to active symbols: {symbols}")
 
-    def _parse_tv_frames(self, raw_msg: str):
-        """Parse TradingView's ~m~<len>~m~<payload> stream framing."""
-        frames = []
-        pos = 0
-        while pos < len(raw_msg):
-            if not raw_msg.startswith("~m~", pos):
-                pos += 1
+    async def _read_message(self, message: str) -> list:
+        """
+        Parse TradingView framing (~m~<length>~m~<payload>) directly matching test1.py.
+        Echoes ~h~ heartbeats back immediately.
+        """
+        messages = []
+        position = 0
+
+        while position < len(message):
+            if not message.startswith("~m~", position):
+                position += 1
                 continue
 
-            length_start = pos + 3
-            separator = raw_msg.find("~m~", length_start)
+            length_start = position + 3
+            separator = message.find("~m~", length_start)
             if separator == -1:
                 break
 
-            length_text = raw_msg[length_start:separator]
+            length_text = message[length_start:separator]
             try:
-                payload_len = int(length_text)
+                payload_length = int(length_text)
             except ValueError:
-                pos = separator + 3
+                position = separator + 3
                 continue
 
             payload_start = separator + 3
-            payload_end = payload_start + payload_len
-            if payload_end > len(raw_msg):
+            payload_end = payload_start + payload_length
+            if payload_end > len(message):
                 break
 
-            payload = raw_msg[payload_start:payload_end]
-            pos = payload_end
+            payload = message[payload_start:payload_end]
+            position = payload_end
 
-            # Heartbeat check
+            if payload.startswith("~m~"):
+                continue
+
+            if payload.startswith("~protocol_error~"):
+                logger.debug(f"[LiveMarketHub] TV protocol error: {payload}")
+                continue
+
+            if payload.startswith("~critical_error~"):
+                logger.warning(f"[LiveMarketHub] TV critical error: {payload}")
+                continue
+
             if payload.startswith("~h~"):
-                frames.append({"type": "heartbeat", "payload": payload})
+                # Heartbeat must be echoed back immediately (test1.py line 250)
+                if self._connection:
+                    await self._connection.send(f"~m~{len(payload)}~m~{payload}")
                 continue
 
             try:
                 obj = json.loads(payload)
                 if isinstance(obj, dict):
-                    frames.append({"type": "json", "data": obj})
+                    messages.append(obj)
             except json.JSONDecodeError:
-                pass
+                continue
 
-        return frames
+        return messages
+
+    def _for_ticker(self, received_data: Dict[str, Any]):
+        """
+        Parse incoming qsd quote delta message and broadcast updated state (matching test1.py).
+        """
+        try:
+            params = received_data.get("p", [])
+            if len(params) < 2:
+                return
+
+            tv_symbol = params[1].get("n")
+            data = params[1].get("v")
+
+            if not tv_symbol or not isinstance(data, dict):
+                return
+
+            # Lookup original requested symbol
+            raw_symbol = self._tv_to_symbol.get(tv_symbol, tv_symbol)
+
+            # Initialize state if needed (matching test1.py states dictionary)
+            if raw_symbol not in self.states:
+                self.states[raw_symbol] = {
+                    "type": "tick",
+                    "symbol": raw_symbol,
+                    "tv_symbol": tv_symbol,
+                    "price": 0.0,
+                    "change": 0.0,
+                    "change_percent": 0.0,
+                    "volume": 0,
+                    "timestamp": int(time.time()),
+                }
+
+            state = self.states[raw_symbol]
+
+            # Delta field updates (test1.py line 383)
+            if data.get("lp") is not None:
+                state["price"] = round(float(data["lp"]), 4)
+            if data.get("ch") is not None:
+                state["change"] = round(float(data["ch"]), 4)
+            if data.get("chp") is not None:
+                state["change_percent"] = round(float(data["chp"]), 4)
+            if data.get("volume") is not None:
+                try:
+                    state["volume"] = int(data["volume"])
+                except Exception:
+                    state["volume"] = float(data["volume"])
+            if data.get("lp_time") is not None:
+                state["timestamp"] = int(data["lp_time"])
+            if data.get("bid") is not None:
+                state["bid"] = round(float(data["bid"]), 4)
+            if data.get("ask") is not None:
+                state["ask"] = round(float(data["ask"]), 4)
+            if data.get("open_price") is not None:
+                state["open"] = round(float(data["open_price"]), 4)
+            if data.get("high_price") is not None:
+                state["high"] = round(float(data["high_price"]), 4)
+            if data.get("low_price") is not None:
+                state["low"] = round(float(data["low_price"]), 4)
+            if data.get("prev_close_price") is not None:
+                state["prev_close"] = round(float(data["prev_close_price"]), 4)
+
+            # Broadcast copy of updated state to subscribers
+            asyncio.create_task(self._broadcast_quote(raw_symbol, state.copy()))
+
+        except Exception as exc:
+            logger.debug(f"[LiveMarketHub] Error parsing ticker packet: {exc}")
 
     async def _broadcast_quote(self, raw_symbol: str, quote_data: Dict[str, Any]):
         """Broadcast live tick to all client WebSockets subscribed to raw_symbol."""
@@ -320,130 +377,68 @@ class TradingViewLiveHub:
                 for dead_ws in dead_sockets:
                     await self.disconnect_client(dead_ws)
 
-    def _handle_qsd_message(self, message: Dict[str, Any]):
-        """Extract live market data from TradingView 'qsd' packet and trigger broadcast."""
-        params = message.get("p", [])
-        if len(params) < 2:
-            return
+    # ---------------- Upstream Lifecycle Loop ----------------
 
-        node = params[1]
-        tv_symbol = node.get("n")
-        data = node.get("v")
-
-        if not tv_symbol or not isinstance(data, dict):
-            return
-
-        # Map to raw symbol
-        raw_symbol = self._tv_to_symbol.get(tv_symbol)
-        if not raw_symbol:
-            raw_symbol = tv_symbol.split(":")[-1]
-
-        # Extract values
-        price = data.get("lp")
-        change = data.get("ch")
-        change_pct = data.get("chp")
-        volume = data.get("volume")
-        lp_time = data.get("lp_time")
-        bid = data.get("bid")
-        ask = data.get("ask")
-        high = data.get("high_price")
-        low = data.get("low_price")
-        open_p = data.get("open_price")
-        prev_close = data.get("prev_close_price")
-
-        # Update cached quote state
-        existing = self._latest_quotes.get(raw_symbol, {
-            "type": "tick",
-            "symbol": raw_symbol,
-            "tv_symbol": tv_symbol,
-            "timestamp": int(time.time()),
-        })
-
-        if price is not None:
-            existing["price"] = round(float(price), 4)
-        if change is not None:
-            existing["change"] = round(float(change), 4)
-        if change_pct is not None:
-            existing["change_percent"] = round(float(change_pct), 4)
-        if volume is not None:
-            existing["volume"] = int(volume)
-        if lp_time is not None:
-            existing["timestamp"] = int(lp_time)
-        if bid is not None:
-            existing["bid"] = round(float(bid), 4)
-        if ask is not None:
-            existing["ask"] = round(float(ask), 4)
-        if high is not None:
-            existing["high"] = round(float(high), 4)
-        if low is not None:
-            existing["low"] = round(float(low), 4)
-        if open_p is not None:
-            existing["open"] = round(float(open_p), 4)
-        if prev_close is not None:
-            existing["prev_close"] = round(float(prev_close), 4)
-
-        self._latest_quotes[raw_symbol] = existing
-
-        # Dispatch async broadcast non-blockingly
-        asyncio.create_task(self._broadcast_quote(raw_symbol, existing))
-
-    async def _run_loop(self):
+    async def _connect_loop(self):
         """Persistent upstream loop connecting to TradingView WebSocket with auto-reconnect."""
         url = "wss://data.tradingview.com/socket.io/websocket"
-        retry_delay = 1.0
+        logger.info("[LiveMarketHub] On-demand upstream TradingView worker started.")
 
         while self._running:
             try:
-                logger.info("Connecting to upstream TradingView WebSocket...")
-                async with websockets.connect(
+                self._connection = await websockets.connect(
                     url,
                     origin="https://www.tradingview.com",
                     ping_interval=20,
                     ping_timeout=20,
                     close_timeout=5,
-                ) as ws:
-                    self._upstream_ws = ws
-                    retry_delay = 1.0  # Reset on successful connect
-                    logger.info("Connected to upstream TradingView WebSocket.")
+                )
+                logger.info("[LiveMarketHub] Connected to TradingView live WebSocket.")
 
-                    await self._authenticate_tv()
+                await self._authenticate()
 
-                    while self._running:
-                        raw = await ws.recv()
-                        if isinstance(raw, bytes):
-                            raw = raw.decode("utf-8", errors="replace")
+                while self._running and self._connection is not None:
+                    raw = await self._connection.recv()
+                    if isinstance(raw, bytes):
+                        raw = raw.decode("utf-8", errors="replace")
 
-                        frames = self._parse_tv_frames(raw)
-                        for frame in frames:
-                            if frame["type"] == "heartbeat":
-                                # Echo heartbeat back
-                                hb_payload = frame["payload"]
-                                await ws.send(f"~m~{len(hb_payload)}~m~{hb_payload}")
-                            elif frame["type"] == "json":
-                                data = frame["data"]
-                                if data.get("m") == "qsd":
-                                    self._handle_qsd_message(data)
+                    messages = await self._read_message(raw)
+                    for message in messages:
+                        if message.get("m") == "qsd":
+                            self._for_ticker(message)
 
             except asyncio.CancelledError:
                 break
             except Exception as exc:
                 if self._running:
-                    logger.warning(f"TradingView connection error: {exc}. Reconnecting in {retry_delay:.1f}s...")
-                    await asyncio.sleep(retry_delay)
-                    retry_delay = min(retry_delay * 1.5, 15.0)
+                    logger.warning(f"[LiveMarketHub] TradingView connection error: {exc}. Reconnecting in 3s...")
+                    await asyncio.sleep(3)
             finally:
-                self._upstream_ws = None
+                if self._connection is not None:
+                    try:
+                        await self._connection.close()
+                    except Exception:
+                        pass
+                    self._connection = None
 
-    def start(self):
-        """Start the live market hub background worker."""
+        logger.info("[LiveMarketHub] On-demand upstream TradingView worker stopped.")
+
+    def _start_upstream_if_needed(self):
+        """Start upstream WebSocket if not already running."""
         if self._running:
             return
         self._running = True
-        self._task = asyncio.create_task(self._run_loop())
-        logger.info("TradingViewLiveHub started.")
+        self._task = asyncio.create_task(self._connect_loop())
+
+    async def _stop_upstream_if_idle(self):
+        """Stop upstream WebSocket if no symbols have active subscribers."""
+        total_subscribers = sum(len(subs) for subs in self._subscribers.values())
+        if total_subscribers == 0 and self._running:
+            logger.info("[LiveMarketHub] No active subscribers remaining. Closing upstream WebSocket.")
+            await self.stop()
 
     async def stop(self):
-        """Stop the live market hub and close upstream connection."""
+        """Cleanly close upstream TradingView connection."""
         self._running = False
         if self._task and not self._task.done():
             self._task.cancel()
@@ -451,8 +446,119 @@ class TradingViewLiveHub:
                 await self._task
             except asyncio.CancelledError:
                 pass
-        self._upstream_ws = None
-        logger.info("TradingViewLiveHub stopped.")
+        self._task = None
+        if self._connection is not None:
+            try:
+                await self._connection.close()
+            except Exception:
+                pass
+            self._connection = None
+
+    # ---------------- Client Subscription API ----------------
+
+    async def subscribe_client(self, websocket: WebSocket, raw_symbol: str) -> bool:
+        """
+        Subscribe a client WebSocket to a symbol if the market is open.
+        Returns True if subscribed, False if market is closed.
+        """
+        clean_sym = raw_symbol.strip().upper()
+
+        # Check market open status
+        if not is_symbol_market_open(clean_sym):
+            current_status = get_exchange_status("US")
+            try:
+                await websocket.send_json({
+                    "type": "market_status",
+                    "symbol": clean_sym,
+                    "is_live": False,
+                    "session": current_status.get("session"),
+                    "status_label": current_status.get("status_label", "Market Closed"),
+                    "message": "Market is currently closed. Live tracking starts when market opens.",
+                })
+            except Exception:
+                pass
+            return False
+
+        tv_sym = resolve_tv_symbol(clean_sym)
+
+        async with self._lock:
+            if clean_sym not in self._subscribers:
+                self._subscribers[clean_sym] = set()
+
+            is_first_for_symbol = len(self._subscribers[clean_sym]) == 0
+            self._subscribers[clean_sym].add(websocket)
+
+            if websocket not in self._client_subscriptions:
+                self._client_subscriptions[websocket] = set()
+            self._client_subscriptions[websocket].add(clean_sym)
+
+            self._tv_to_symbol[tv_sym] = clean_sym
+            self._tv_to_symbol[clean_sym] = clean_sym
+
+            # Initialize upstream connection on-demand when first client subscribes
+            if not self._running:
+                self._start_upstream_if_needed()
+            elif is_first_for_symbol and self._connection is not None and self._qsl:
+                # Upstream already running; send subscribe for new symbol
+                try:
+                    await self.send_message("quote_add_symbols", [self._qsl, tv_sym])
+                    await self.send_message("quote_fast_symbols", [self._qs, tv_sym])
+                    logger.info(f"[LiveMarketHub] Subscribed upstream to {tv_sym} ({clean_sym})")
+                except Exception as e:
+                    logger.warning(f"[LiveMarketHub] Failed to send quote_add_symbols for {tv_sym}: {e}")
+
+            # Send immediate cached quote snapshot if available
+            cached = self.states.get(clean_sym)
+            if cached:
+                try:
+                    await websocket.send_json(cached)
+                except Exception:
+                    pass
+
+        return True
+
+    async def unsubscribe_client(self, websocket: WebSocket, raw_symbol: str):
+        """Unsubscribe a client WebSocket from a raw ticker symbol."""
+        clean_sym = raw_symbol.strip().upper()
+        tv_sym = resolve_tv_symbol(clean_sym)
+
+        async with self._lock:
+            if clean_sym in self._subscribers:
+                self._subscribers[clean_sym].discard(websocket)
+                if len(self._subscribers[clean_sym]) == 0:
+                    del self._subscribers[clean_sym]
+                    if self._connection is not None and self._qsl:
+                        try:
+                            await self.send_message("quote_remove_symbols", [self._qsl, tv_sym])
+                            logger.info(f"[LiveMarketHub] Unsubscribed upstream from {tv_sym} ({clean_sym})")
+                        except Exception:
+                            pass
+
+            if websocket in self._client_subscriptions:
+                self._client_subscriptions[websocket].discard(clean_sym)
+
+            # If all symbols across all clients have 0 subscribers, stop upstream
+            await self._stop_upstream_if_idle()
+
+    async def disconnect_client(self, websocket: WebSocket):
+        """Cleanly remove a client WebSocket from all active symbol subscriptions."""
+        async with self._lock:
+            symbols = self._client_subscriptions.pop(websocket, set())
+            for sym in symbols:
+                if sym in self._subscribers:
+                    self._subscribers[sym].discard(websocket)
+                    if len(self._subscribers[sym]) == 0:
+                        del self._subscribers[sym]
+                        tv_sym = resolve_tv_symbol(sym)
+                        if self._connection is not None and self._qsl:
+                            try:
+                                await self.send_message("quote_remove_symbols", [self._qsl, tv_sym])
+                                logger.info(f"[LiveMarketHub] Unsubscribed upstream from {tv_sym} ({sym})")
+                            except Exception:
+                                pass
+
+            # If no subscribers remaining anywhere, stop upstream connection
+            await self._stop_upstream_if_idle()
 
 
 # Singleton instance

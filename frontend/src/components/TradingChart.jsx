@@ -686,7 +686,59 @@ export default function TradingChart({
   }, [activeIndicators]);
 
   if (!historyData || !historyData.candles || historyData.candles.length === 0) {
-    return <ChartSkeleton />;
+    return (
+      <div style={{ position: 'relative', width: '100%', height: '100%', minHeight: 460 }}>
+        <ChartSkeleton />
+        {historyData && (!historyData.candles || historyData.candles.length === 0) && (
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: 'rgba(15, 23, 42, 0.45)',
+              backdropFilter: 'blur(4px)',
+              borderRadius: '12px',
+              gap: '10px',
+              zIndex: 10,
+              padding: '20px',
+              textAlign: 'center',
+            }}
+          >
+            <div style={{ color: '#f8fafc', fontWeight: 700, fontSize: '0.95rem' }}>
+              Reconnecting to Market Feed...
+            </div>
+            <div style={{ color: '#94a3b8', fontSize: '0.78rem', maxWidth: '320px' }}>
+              Restoring candlestick feed for {symbol}. Retrying automatically.
+            </div>
+            {onPeriodChange && (
+              <button
+                type="button"
+                onClick={() => {
+                  const tf = TIMEFRAMES.find((t) => t.period === currentPeriod) || TIMEFRAMES[0];
+                  onPeriodChange(tf.period, tf.interval);
+                }}
+                style={{
+                  background: '#2563eb',
+                  color: '#ffffff',
+                  border: 'none',
+                  padding: '6px 14px',
+                  borderRadius: '6px',
+                  fontSize: '0.78rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  boxShadow: '0 2px 8px rgba(37, 99, 235, 0.35)',
+                }}
+              >
+                Retry Now
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    );
   }
 
   return (

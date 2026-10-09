@@ -6106,6 +6106,94 @@ body {
   background: #10b981;
 }
 
+.sector-heatmap-cell {
+  cursor: pointer;
+}
+
+.sector-heatmap-cell.active-sector {
+  outline: 2px solid #6366f1;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
+  transform: translateY(-2px);
+}
+
+.sector-etf-tag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #475569;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+}
+
+.sector-theme-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #8b5cf6;
+  background: rgba(139, 92, 246, 0.12);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.reset-sector-filter-btn {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #ef4444;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.reset-sector-filter-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.movers-sector-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 14px 2px;
+  scrollbar-width: thin;
+}
+
+.mover-sector-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--border-light, #e2e8f0);
+  background: rgba(255, 255, 255, 0.75);
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.mover-sector-pill:hover {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+  transform: translateY(-1px);
+}
+
+.mover-sector-pill.active {
+  background: #6366f1;
+  color: #ffffff;
+  border-color: #6366f1;
+  box-shadow: 0 3px 10px rgba(99, 102, 241, 0.35);
+}
+
+
 /* Constituents Tab Layout */
 .constituents-tab-layout {
   display: flex;
@@ -9639,3 +9727,214 @@ html, body, #root {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* ==========================================================================
+   StockLogo Fallback Naming & Sector Treemap Heatmap Styles
+   ========================================================================== */
+
+.stock-naming-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stock-naming-badge:hover {
+  transform: scale(1.04);
+}
+
+.stock-naming-text {
+  color: #ffffff;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-family: 'JetBrains Mono', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.stock-logo-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.stock-logo-img {
+  object-fit: contain;
+}
+
+/* Sector View Toggle Group */
+.sector-view-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  gap: 2px;
+}
+
+.sector-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.sector-toggle-btn:hover {
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.sector-toggle-btn.active {
+  color: #0f172a;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Finviz / TradingView Sector Treemap */
+.sector-treemap-outer {
+  background: #0d1117;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 0.75rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.22);
+}
+
+.sector-treemap-container {
+  position: relative;
+  width: 100%;
+  user-select: none;
+  background: #0d1117;
+}
+
+.treemap-tile {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid #0d1117;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.1s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.treemap-tile:hover {
+  filter: brightness(1.22);
+  z-index: 5;
+}
+
+.treemap-tile.selected {
+  outline: 2px solid #38bdf8;
+  z-index: 10;
+  box-shadow: inset 0 0 14px rgba(56, 189, 248, 0.45);
+}
+
+.treemap-tile-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.treemap-tile-title {
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  line-height: 1.15;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.treemap-tile-title.large {
+  font-size: 1.35rem;
+}
+
+.treemap-tile-title.medium {
+  font-size: 0.95rem;
+}
+
+.treemap-tile-title.small {
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 90%;
+}
+
+.treemap-tile-title.tiny {
+  font-size: 0.65rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 95%;
+}
+
+.treemap-tile-pct {
+  color: #ffffff;
+  font-family: 'JetBrains Mono', -apple-system, BlinkMacSystemFont, monospace;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  letter-spacing: -0.01em;
+}
+
+.treemap-tile-pct.large {
+  font-size: 1.1rem;
+  margin-top: 4px;
+}
+
+.treemap-tile-pct.medium {
+  font-size: 0.85rem;
+  margin-top: 3px;
+}
+
+.treemap-tile-pct.small {
+  font-size: 0.7rem;
+  margin-top: 2px;
+}
+
+.treemap-tile-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.treemap-tile-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+}
+
+.treemap-tile-weight {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
+}
+

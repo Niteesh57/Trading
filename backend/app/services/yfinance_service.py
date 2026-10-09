@@ -25,6 +25,20 @@ logger = logging.getLogger(__name__)
 
 # In-memory TTL Cache
 _CACHE: Dict[str, Dict[str, Any]] = {}
+# Last Known Good historical cache (persists through transient internet drops so charts never blank out)
+LAST_KNOWN_GOOD_HISTORY: Dict[str, Dict[str, Any]] = {}
+
+INDEX_PROXY_MAP = {
+    "^GSPC": "SPY",
+    "SP500": "SPY",
+    "^NDX": "QQQ",
+    "^IXIC": "QQQ",
+    "NASDAQ100": "QQQ",
+    "^DJI": "DIA",
+    "DJIA": "DIA",
+    "^RUT": "IWM",
+    "^VIX": "VIXY",
+}
 
 def get_from_cache(key: str) -> Optional[Any]:
     if key in _CACHE:
@@ -101,7 +115,7 @@ def get_ticker_history(
     sym = symbol.strip().upper()
     cache_key = f"hist_{sym}_{period}_{interval}"
     cached = get_from_cache(cache_key)
-    if cached:
+    if cached and cached.get("candles") and len(cached.get("candles", [])) > 0:
         return cached
 
     # Valid periods
@@ -121,31 +135,80 @@ def get_ticker_history(
     try:
         t = yf.Ticker(sym)
         df = t.history(period=period, interval=interval)
-        if df.empty:
-            # Fallback try 1y
+
+        # 1. Fallback to index ETF proxy if direct index (^GSPC, ^IXIC) is empty
+        if df.empty and sym in INDEX_PROXY_MAP:
+            proxy_sym = INDEX_PROXY_MAP[sym]
+            logger.info(f"Direct ticker history for {sym} empty. Trying proxy {proxy_sym}...")
+            df = yf.Ticker(proxy_sym).history(period=period, interval=interval)
+
+        # 2. Fallback to 1y daily if requested timeframe was empty
+        if df.empty and (period != "1y" or interval != "1d"):
             df = t.history(period="1y", interval="1d")
 
-        data = compute_technical_indicators(df, interval=interval)
-        result = {
+        # 3. Retry once after 0.5s pause in case of momentary connection / DNS hiccup
+        if df.empty:
+            time.sleep(0.5)
+            df = yf.Ticker(sym).history(period=period, interval=interval)
+
+        if not df.empty:
+            data = compute_technical_indicators(df, interval=interval)
+            if data["candles"] and len(data["candles"]) > 0:
+                result = {
+                    "symbol": sym,
+                    "period": period,
+                    "interval": interval,
+                    "count": len(data["candles"]),
+                    "candles": data["candles"],
+                    "volumes": data["volumes"],
+                    "rsi": data["rsi"],
+                    "sma20": data["sma20"],
+                    "sma50": data["sma50"],
+                    "sma200": data["sma200"],
+                    "ema20": data["ema20"],
+                    "bollinger": data["bollinger"],
+                    "macd": data["macd"],
+                    "signals": data["signals"]
+                }
+                # Save into last known good history and TTL cache
+                LAST_KNOWN_GOOD_HISTORY[cache_key] = result
+                set_in_cache(cache_key, result, CACHE_TTL_HISTORY)
+                return result
+
+        logger.warning(f"History fetch for {sym} ({period}/{interval}) returned 0 candles.")
+        if cache_key in LAST_KNOWN_GOOD_HISTORY:
+            logger.info(f"Serving last known good history for {sym} ({period}/{interval}).")
+            fallback = dict(LAST_KNOWN_GOOD_HISTORY[cache_key])
+            fallback["is_stale"] = True
+            return fallback
+
+        # Never cache empty response
+        return {
             "symbol": sym,
             "period": period,
             "interval": interval,
-            "count": len(data["candles"]),
-            "candles": data["candles"],
-            "volumes": data["volumes"],
-            "rsi": data["rsi"],
-            "sma20": data["sma20"],
-            "sma50": data["sma50"],
-            "sma200": data["sma200"],
-            "ema20": data["ema20"],
-            "bollinger": data["bollinger"],
-            "macd": data["macd"],
-            "signals": data["signals"]
+            "count": 0,
+            "candles": [],
+            "volumes": [],
+            "rsi": [],
+            "sma20": [],
+            "sma50": [],
+            "sma200": [],
+            "ema20": [],
+            "bollinger": [],
+            "macd": [],
+            "signals": {"summary": "NO DATA", "score": 50, "rsi_status": "N/A", "ma_status": "N/A", "macd_status": "N/A", "current_price": None},
+            "error": "No price data returned by provider"
         }
-        set_in_cache(cache_key, result, CACHE_TTL_HISTORY)
-        return result
     except Exception as e:
         logger.error(f"Error fetching history for {sym}: {e}", exc_info=True)
+        if cache_key in LAST_KNOWN_GOOD_HISTORY:
+            logger.info(f"Serving last known good history for {sym} after exception.")
+            fallback = dict(LAST_KNOWN_GOOD_HISTORY[cache_key])
+            fallback["is_stale"] = True
+            return fallback
+
+        # Never cache exception response
         return {
             "symbol": sym,
             "period": period,

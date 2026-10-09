@@ -15,6 +15,18 @@ class LiveSocketService {
     this.reconnectTimer = null;
     this.pingTimer = null;
     this.marketStatus = null;
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        console.info('[LiveSocket] Internet reconnected. Re-establishing live stream.');
+        this.reconnectAttempts = 0;
+        if (this.reconnectTimer) {
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = null;
+        }
+        this.connect();
+      });
+    }
   }
 
   getWsUrl() {
@@ -80,12 +92,12 @@ class LiveSocketService {
 
   _scheduleReconnect() {
     if (this.reconnectTimer) return;
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      console.warn('[LiveSocket] Max reconnection attempts reached.');
-      return;
-    }
 
-    const delay = Math.min(1000 * Math.pow(1.5, this.reconnectAttempts), 12000);
+    // Fast backoff up to 8s, then steady retry every 8s indefinitely so connection always resumes
+    const delay = this.reconnectAttempts < 6
+      ? Math.min(1000 * Math.pow(1.4, this.reconnectAttempts), 8000)
+      : 8000;
+
     this.reconnectAttempts++;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;

@@ -36,18 +36,6 @@ async def _handle_websocket_client(websocket: WebSocket):
             if action == "subscribe" and symbol:
                 clean_sym = symbol.strip().upper()
                 await live_market_hub.subscribe_client(websocket, clean_sym)
-                
-                # Check current market status
-                current_status = get_exchange_status("US")
-                if not current_status.get("is_live", False):
-                    await websocket.send_json({
-                        "type": "market_status",
-                        "symbol": clean_sym,
-                        "is_live": False,
-                        "session": current_status.get("session"),
-                        "status_label": current_status.get("status_label", "Market Closed"),
-                        "message": "Market closed. Fallback to Yahoo Finance active.",
-                    })
 
             elif action == "unsubscribe" and symbol:
                 clean_sym = symbol.strip().upper()

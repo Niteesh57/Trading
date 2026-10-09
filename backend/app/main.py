@@ -26,10 +26,9 @@ async def lifespan(app: FastAPI):
     trigger_cloud_connect()
     # Pre-warm indices cache in background immediately on Cloud Run container startup
     threading.Thread(target=warm_up_indices_cache, daemon=True, name="startup-warmup").start()
-    # Start live market streaming hub
-    live_market_hub.start()
+    # Live market streaming hub starts on-demand when users open a chart
     yield
-    # Clean up live market hub on shutdown
+    # Clean up live market hub on shutdown if active
     await live_market_hub.stop()
 
 app = FastAPI(
