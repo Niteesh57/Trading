@@ -203,11 +203,14 @@ VIEW_SCHEMAS = {
         CREATE OR ALTER VIEW v_sp500 AS
         SELECT 
             c.symbol,
-            COALESCE(p.name, s.name) AS company_name,
+            CASE 
+                WHEN s.name LIKE '%Class%' THEN s.name 
+                ELSE COALESCE(p.name, s.name) 
+            END AS company_name,
             p.market_capitalization,
             p.market_cap_tier,
-            COALESCE(p.sector, c.sector) AS sector,
-            COALESCE(p.sub_industry, c.sub_industry) AS sub_industry,
+            COALESCE(c.sector, p.sector) AS sector,
+            COALESCE(c.sub_industry, p.sub_industry) AS sub_industry,
             p.logo_url,
             p.current_price,
             p.weburl,
@@ -221,11 +224,14 @@ VIEW_SCHEMAS = {
         CREATE OR ALTER VIEW v_nasdaq100 AS
         SELECT 
             c.symbol,
-            COALESCE(p.name, s.name) AS company_name,
+            CASE 
+                WHEN s.name LIKE '%Class%' THEN s.name 
+                ELSE COALESCE(p.name, s.name) 
+            END AS company_name,
             p.market_capitalization,
             p.market_cap_tier,
-            COALESCE(p.sector, c.sector) AS sector,
-            COALESCE(p.sub_industry, c.sub_industry) AS sub_industry,
+            COALESCE(c.sector, p.sector) AS sector,
+            COALESCE(c.sub_industry, p.sub_industry) AS sub_industry,
             p.logo_url,
             p.current_price,
             p.weburl,
@@ -239,10 +245,13 @@ VIEW_SCHEMAS = {
         CREATE OR ALTER VIEW v_dow30 AS
         SELECT 
             c.symbol,
-            COALESCE(p.name, s.name) AS company_name,
+            CASE 
+                WHEN s.name LIKE '%Class%' THEN s.name 
+                ELSE COALESCE(p.name, s.name) 
+            END AS company_name,
             p.market_capitalization,
             p.market_cap_tier,
-            COALESCE(p.sector, c.sector) AS sector,
+            COALESCE(c.sector, p.sector) AS sector,
             p.logo_url,
             p.current_price,
             p.weburl,
@@ -256,10 +265,13 @@ VIEW_SCHEMAS = {
         CREATE OR ALTER VIEW v_midcap_stocks AS
         SELECT 
             s.symbol,
-            COALESCE(p.name, s.name) AS company_name,
+            CASE 
+                WHEN s.name LIKE '%Class%' THEN s.name 
+                ELSE COALESCE(p.name, s.name) 
+            END AS company_name,
             p.market_capitalization,
             p.market_cap_tier,
-            COALESCE(p.sector, c.sector) AS sector,
+            COALESCE(c.sector, p.sector) AS sector,
             p.industry,
             p.logo_url,
             p.current_price,
@@ -273,10 +285,13 @@ VIEW_SCHEMAS = {
         CREATE OR ALTER VIEW v_smallcap_stocks AS
         SELECT 
             s.symbol,
-            COALESCE(p.name, s.name) AS company_name,
+            CASE 
+                WHEN s.name LIKE '%Class%' THEN s.name 
+                ELSE COALESCE(p.name, s.name) 
+            END AS company_name,
             p.market_capitalization,
             p.market_cap_tier,
-            COALESCE(p.sector, c.sector) AS sector,
+            COALESCE(c.sector, p.sector) AS sector,
             p.industry,
             p.logo_url,
             p.current_price,

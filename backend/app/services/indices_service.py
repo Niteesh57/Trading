@@ -542,7 +542,7 @@ def get_index_performance_analysis(
         "options_symbol": cfg["options_symbol"],
         "etf_proxy": cfg["etf_proxy"],
         "weight_type": cfg.get("weight_type", "market_cap"),
-        "total_constituents": 503,
+        "total_constituents": 500 if idx == "SP500" else (100 if idx == "NASDAQ100" else (30 if idx == "DJIA" else 500)),
         "total_market_cap": None,
         "is_market_live": is_market_live,
         "market_status": market_status,
