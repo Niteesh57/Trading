@@ -142,10 +142,15 @@ class LiveSocketService {
     }
   }
 
+  isMarketOpen() {
+    return Boolean(this.marketStatus && (this.marketStatus.is_open || this.marketStatus.is_live));
+  }
+
   _handleMessage(msg) {
     if (msg.type === 'connected') {
       if (msg.market_status) {
         this.marketStatus = msg.market_status;
+        this._setConnectionState(this.connectionState);
       }
       return;
     }

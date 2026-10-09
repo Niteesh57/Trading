@@ -285,7 +285,7 @@ export default function OverviewTab({ overview, historyData }) {
             <span>{overview.symbol} — Upcoming Events & Financial Calendar</span>
           </div>
           <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-            Yahoo Finance Calendars
+            Market Calendars
           </span>
         </div>
 

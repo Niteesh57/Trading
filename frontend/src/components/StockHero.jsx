@@ -205,7 +205,7 @@ function StockHero({ overview, loading }) {
                     border: '1px solid rgba(16, 185, 129, 0.3)',
                     letterSpacing: '0.04em',
                   }}
-                  title="Live TradingView stream active"
+                  title="Live real-time market stream active"
                 >
                   <span
                     style={{

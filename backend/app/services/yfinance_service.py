@@ -118,46 +118,80 @@ def get_ticker_history(
     if cached and cached.get("candles") and len(cached.get("candles", [])) > 0:
         return cached
 
+    # Supported intervals
+    valid_intervals = {"1s", "2s", "3s", "5s", "15s", "30s", "1m", "2m", "3m", "5m", "15m", "30m", "60m", "90m", "1h", "4h", "1d", "5d", "1wk", "1mo", "3mo"}
+    requested_interval = interval.lower()
+    if requested_interval not in valid_intervals:
+        requested_interval = "1d"
+
     # Valid periods
     valid_periods = {"1d", "5d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max"}
-    if period.lower() not in valid_periods:
-        period = "6mo"
+    period_clean = period.lower()
+    if period_clean not in valid_periods:
+        period_clean = "6mo"
 
-    # Valid intervals
-    valid_intervals = {"1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo"}
-    if interval.lower() not in valid_intervals:
-        interval = "1d"
+    # Fetch interval mapping: for 3m, fetch 1m and resample; for sub-minute (seconds), seed with 1m
+    fetch_interval = requested_interval
+    if requested_interval in ("1s", "2s", "3s", "5s", "15s", "30s", "3m"):
+        fetch_interval = "1m"
 
-    # Intraday limits check in yfinance
-    if interval in ["1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h"] and period in ["1y", "2y", "5y", "max"]:
-        period = "1mo"  # yfinance intraday max is generally 60 days
+    # Intraday historical limits check in market provider:
+    # 1. 1m granularity is only allowed up to 7-8 days
+    if fetch_interval == "1m" and period_clean not in ("1d", "5d"):
+        fetch_interval = "1h" if period_clean in ("1mo", "3mo", "6mo") else "1d"
+    # 2. 2m to 90m granularity is only allowed up to 60 days
+    elif fetch_interval in ("2m", "3m", "5m", "15m", "30m", "60m", "90m") and period_clean not in ("1d", "5d", "1mo"):
+        fetch_interval = "1h" if period_clean in ("3mo", "6mo", "1y") else "1d"
+    # 3. 1h and 4h granularity is only allowed up to 730 days (~2y)
+    elif fetch_interval in ("1h", "4h") and period_clean in ("2y", "5y", "10y", "max"):
+        fetch_interval = "1d" if period_clean == "2y" else "1wk"
 
     try:
         t = yf.Ticker(sym)
-        df = t.history(period=period, interval=interval)
+        df = t.history(period=period_clean, interval=fetch_interval)
 
         # 1. Fallback to index ETF proxy if direct index (^GSPC, ^IXIC) is empty
         if df.empty and sym in INDEX_PROXY_MAP:
             proxy_sym = INDEX_PROXY_MAP[sym]
             logger.info(f"Direct ticker history for {sym} empty. Trying proxy {proxy_sym}...")
-            df = yf.Ticker(proxy_sym).history(period=period, interval=interval)
+            df = yf.Ticker(proxy_sym).history(period=period_clean, interval=fetch_interval)
 
         # 2. Fallback to 1y daily if requested timeframe was empty
-        if df.empty and (period != "1y" or interval != "1d"):
+        if df.empty and (period_clean != "1y" or fetch_interval != "1d"):
             df = t.history(period="1y", interval="1d")
 
         # 3. Retry once after 0.5s pause in case of momentary connection / DNS hiccup
         if df.empty:
             time.sleep(0.5)
-            df = yf.Ticker(sym).history(period=period, interval=interval)
+            df = yf.Ticker(sym).history(period=period_clean, interval=fetch_interval)
+
+        # 4. Resample 1m -> 3m if 3-minute candles were requested
+        if not df.empty and requested_interval == "3m":
+            try:
+                resampled = df.resample("3min").agg({
+                    "Open": "first",
+                    "High": "max",
+                    "Low": "min",
+                    "Close": "last",
+                    "Volume": "sum"
+                }).dropna()
+                if not resampled.empty:
+                    df = resampled
+            except Exception as e:
+                logger.debug(f"3m resampling error: {e}")
 
         if not df.empty:
-            data = compute_technical_indicators(df, interval=interval)
+            if df.index.has_duplicates:
+                df = df[~df.index.duplicated(keep='last')]
+            df = df.sort_index()
+            indicator_interval = requested_interval if requested_interval in ("1s", "2s", "3s", "5s", "15s", "30s") else fetch_interval
+            data = compute_technical_indicators(df, interval=indicator_interval)
+            effective_interval = requested_interval if requested_interval in ("1s", "2s", "3s", "5s", "15s", "30s") else fetch_interval
             if data["candles"] and len(data["candles"]) > 0:
                 result = {
                     "symbol": sym,
-                    "period": period,
-                    "interval": interval,
+                    "period": period_clean,
+                    "interval": effective_interval,
                     "count": len(data["candles"]),
                     "candles": data["candles"],
                     "volumes": data["volumes"],

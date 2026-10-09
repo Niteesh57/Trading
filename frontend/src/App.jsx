@@ -1041,18 +1041,21 @@ export default function App() {
                 loading={loadingOverview}
               />
 
-              {/* Interactive TradingView Chart with Indicator Trigger */}
+              {/* Interactive Chart Studio with Technical Indicators */}
               <Suspense fallback={<TabFallback />}>
                 <TradingChart
                   symbol={activeSymbol}
                   historyData={historyData}
                   currentPeriod={currentPeriod}
                   onPeriodChange={handlePeriodChange}
+                  currentInterval={currentInterval}
+                  onIntervalChange={(newI) => handlePeriodChange(currentPeriod, newI)}
                   loading={loadingHistory}
                   activeIndicators={activeIndicators}
                   onToggleIndicator={handleToggleIndicator}
                   onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
                   latestTick={latestLiveTick}
+                  isMarketOpen={Boolean(marketStatus?.is_open || marketStatus?.is_live)}
                 />
               </Suspense>
 

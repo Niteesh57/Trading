@@ -402,7 +402,7 @@ export default function MarketCalendar({ onSelectStock }) {
   // Copy event details
   const handleCopyEvent = () => {
     if (!selectedEvent) return;
-    const text = `${selectedEvent.title}\nDate: ${selectedEvent.event_date} (${selectedEvent.event_time})\n${selectedEvent.description}\nSource: Yahoo Finance`;
+    const text = `${selectedEvent.title}\nDate: ${selectedEvent.event_date} (${selectedEvent.event_time})\n${selectedEvent.description}\nSource: Official Market Calendar`;
     navigator.clipboard?.writeText(text);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
@@ -501,7 +501,7 @@ export default function MarketCalendar({ onSelectStock }) {
           <button
             className={`calendar-refresh-btn ${isRefreshing ? 'spinning' : ''}`}
             onClick={() => loadEvents(true)}
-            title="Refreshes live data from Yahoo Finance Calendars (Cached for 6 hours)"
+            title="Refreshes live market calendar data (Cached for 6 hours)"
             disabled={isRefreshing}
           >
             <RotateCw size={14} />
@@ -563,7 +563,7 @@ export default function MarketCalendar({ onSelectStock }) {
           {loading ? (
             <div className="calendar-loading-state">
               <RotateCw size={28} className="spin-slow" color="var(--primary)" />
-              <p>Fetching 15-day market events from Yahoo Finance...</p>
+              <p>Fetching 15-day market events...</p>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-subtle)' }}>
                 Earnings · Dividends · Macro Releases · IPOs · Splits (6h TTL)
               </span>

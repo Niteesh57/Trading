@@ -646,11 +646,14 @@ export default function IndexStudio({
                 historyData={historyData}
                 currentPeriod={period}
                 onPeriodChange={handlePeriodChange}
+                currentInterval={interval}
+                onIntervalChange={(newI) => handlePeriodChange(period, newI)}
                 loading={loadingHistory}
                 activeIndicators={activeIndicators}
                 onToggleIndicator={onToggleIndicator}
                 onOpenIndicatorModal={onOpenIndicatorModal}
                 latestTick={latestLiveTick}
+                isMarketOpen={Boolean(analysisData?.is_market_live)}
               />
             </Suspense>
           </div>
@@ -718,8 +721,8 @@ export default function IndexStudio({
                     <span className={analysisData?.is_market_live ? 'live-cache-dot' : 'closed-cache-dot'} />
                     <span>
                       {analysisData?.is_market_live
-                        ? (analysisData?.cached ? 'Cached • 30m Cycle' : 'Live Attribution • 30m Cache')
-                        : 'Market Closed • DB Reference'}
+                        ? (analysisData?.cached ? 'Cached' : 'Market Live')
+                        : 'Market Closed'}
                     </span>
                   </div>
                 </div>
