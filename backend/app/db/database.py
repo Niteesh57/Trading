@@ -301,7 +301,8 @@ def _connect() -> DBConnection:
         future = _conn_limiter_executor.submit(_raw_connect_mssql_quick)
         return future.result(timeout=1.0)
     except Exception as e:
-        logger.warning(f"[DB] Cloud connect failed or exceeded 1.0s limit: {e}. Demoting to local SQLite and waking up in background.")
+        err_msg = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+        logger.warning(f"[DB] Cloud connect failed or exceeded 1.0s limit ({err_msg}). Demoting to local SQLite and waking up in background.")
         _cloud_available = False
         trigger_cloud_connect()
         return _connect_local_sqlite()
