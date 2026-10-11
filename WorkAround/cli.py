@@ -115,12 +115,23 @@ def main():
     parser.add_argument("--sync-investor", type=str, default=None, help="Scrape/refresh specific investor from SEC and Wikipedia")
     parser.add_argument("--sync-all-investors", action="store_true", help="Batch scrape all registered individual leaders and institutional managers")
 
+    # Stock.json + Yahoo Finance sync
+    parser.add_argument("--sync-json", action="store_true", help="Synchronize and update stocks from stock.json using Yahoo Finance fundamental data")
+
     args = parser.parse_args()
     pipe = StockPipeline()
 
     if len(sys.argv) == 1:
         parser.print_help()
         sys.exit(0)
+
+    if args.sync_json:
+        from WorkAround.sync_stocks_from_json import sync_stocks
+        symbols_list = [s.strip().upper() for s in args.symbols.split(",")] if args.symbols else None
+        sync_stocks(
+            limit=args.limit,
+            specific_symbols=symbols_list,
+        )
 
     if args.init or args.all:
         pipe.step_init_database()

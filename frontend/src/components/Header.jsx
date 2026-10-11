@@ -19,7 +19,6 @@ import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
 import { Chip } from '@mui/material';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
-import AppleHourIndicator from './AppleHourIndicator';
 
 export default function Header({
   activeSymbol,
@@ -253,11 +252,8 @@ export default function Header({
         )}
       </div>
 
-      {/* Right Controls: AppleHourIndicator + GlacialSwitch View Switcher + Benchmark Index Pills */}
+      {/* Right Controls: GlacialSwitch View Switcher + Benchmark Index Pills */}
       <div className="header-right-group">
-        {/* Apple Dynamic Hourly Gradient Pill (Auto-cycles every hour) */}
-        <AppleHourIndicator />
-
         {/* ── Tactile Glass Sliding View Switcher (Image 1 style) ── */}
         <GlacialSwitch
           options={viewOptions}

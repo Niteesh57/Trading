@@ -2,6 +2,7 @@ import pandas as pd
 import numpy as np
 import math
 from typing import Dict, List, Any, Optional
+from ..indicators.quant.valeyre_trend import compute_valeyre_trend
 
 def clean_val(v):
     """Safely convert numpy or float nan/inf to None or rounded float."""
@@ -18,9 +19,9 @@ def format_time_for_charts(dt_index: pd.DatetimeIndex, interval: str) -> List[An
     """
     Format DatetimeIndex for TradingView Lightweight Charts:
     - Daily/weekly/monthly: 'YYYY-MM-DD'
-    - Intraday: Unix timestamp in seconds (integer)
+    - Intraday (seconds, minutes, hours): Unix timestamp in seconds (integer)
     """
-    is_intraday = any(interval.endswith(x) for x in ['m', 'h'])
+    is_intraday = any(interval.endswith(x) for x in ['s', 'm', 'h'])
     formatted = []
     for dt in dt_index:
         if is_intraday:
@@ -47,6 +48,7 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
         return {
             "candles": [],
             "volumes": [],
+            "valeyre_trend": compute_valeyre_trend(pd.Series(dtype=float), period=112),
             "rsi": [],
             "sma20": [],
             "sma50": [],
@@ -75,6 +77,11 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
                 "current_price": None,
             }
         }
+
+    # Ensure index is sorted and strictly deduplicated
+    if df.index.has_duplicates:
+        df = df[~df.index.duplicated(keep='last')]
+    df = df.sort_index()
 
     close = df['Close']
     high = df['High'] if 'High' in df.columns else close
@@ -187,6 +194,14 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
     donchian_list = []
     keltner_list = []
 
+    def _safe_add(target: list, item: dict):
+        if not target:
+            target.append(item)
+        elif target[-1]["time"] == item["time"]:
+            target[-1] = item
+        else:
+            target.append(item)
+
     for i in range(n):
         t = time_labels[i]
         c = clean_val(close.iloc[i])
@@ -196,7 +211,7 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
         v = clean_val(volume.iloc[i])
 
         if c is not None and o is not None and h is not None and l is not None:
-            candles.append({
+            _safe_add(candles, {
                 "time": t,
                 "open": o,
                 "high": h,
@@ -205,7 +220,7 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
             })
 
             is_up = c >= o
-            volumes.append({
+            _safe_add(volumes, {
                 "time": t,
                 "value": v if v is not None else 0,
                 "color": "rgba(16, 185, 129, 0.45)" if is_up else "rgba(239, 68, 68, 0.45)",
@@ -214,62 +229,62 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
 
         # Overlays
         s20 = clean_val(sma20_series.iloc[i])
-        if s20 is not None: sma20_list.append({"time": t, "value": s20})
+        if s20 is not None: _safe_add(sma20_list, {"time": t, "value": s20})
 
         s50 = clean_val(sma50_series.iloc[i])
-        if s50 is not None: sma50_list.append({"time": t, "value": s50})
+        if s50 is not None: _safe_add(sma50_list, {"time": t, "value": s50})
 
         if len(sma200_series) > i:
             s200 = clean_val(sma200_series.iloc[i])
-            if s200 is not None: sma200_list.append({"time": t, "value": s200})
+            if s200 is not None: _safe_add(sma200_list, {"time": t, "value": s200})
 
         e20 = clean_val(ema20_series.iloc[i])
-        if e20 is not None: ema20_list.append({"time": t, "value": e20})
+        if e20 is not None: _safe_add(ema20_list, {"time": t, "value": e20})
 
         w20 = clean_val(wma20_series.iloc[i])
-        if w20 is not None: wma20_list.append({"time": t, "value": w20})
+        if w20 is not None: _safe_add(wma20_list, {"time": t, "value": w20})
 
         de20 = clean_val(dema20_series.iloc[i])
-        if de20 is not None: dema20_list.append({"time": t, "value": de20})
+        if de20 is not None: _safe_add(dema20_list, {"time": t, "value": de20})
 
         hma = clean_val(hull_ma_series.iloc[i])
-        if hma is not None: hull_ma_list.append({"time": t, "value": hma})
+        if hma is not None: _safe_add(hull_ma_list, {"time": t, "value": hma})
 
         # Bollinger
         b_up = clean_val(bb_upper_series.iloc[i])
         b_mid = clean_val(sma20_series.iloc[i])
         b_low = clean_val(bb_lower_series.iloc[i])
         if b_up is not None and b_mid is not None and b_low is not None:
-            bollinger_list.append({"time": t, "upper": b_up, "middle": b_mid, "lower": b_low})
+            _safe_add(bollinger_list, {"time": t, "upper": b_up, "middle": b_mid, "lower": b_low})
 
         bb_b = clean_val(bb_b_series.iloc[i])
-        if bb_b is not None: bollinger_b_list.append({"time": t, "value": bb_b})
+        if bb_b is not None: _safe_add(bollinger_b_list, {"time": t, "value": bb_b})
 
         bb_w = clean_val(bb_width_series.iloc[i])
-        if bb_w is not None: bollinger_width_list.append({"time": t, "value": bb_w})
+        if bb_w is not None: _safe_add(bollinger_width_list, {"time": t, "value": bb_w})
 
         # Donchian
         dh = clean_val(donchian_high.iloc[i])
         dl = clean_val(donchian_low.iloc[i])
         if dh is not None and dl is not None:
-            donchian_list.append({"time": t, "upper": dh, "middle": round((dh + dl) / 2, 4), "lower": dl})
+            _safe_add(donchian_list, {"time": t, "upper": dh, "middle": round((dh + dl) / 2, 4), "lower": dl})
 
         # Keltner
         kh = clean_val(keltner_high.iloc[i])
         km = clean_val(keltner_mid.iloc[i])
         kl = clean_val(keltner_low.iloc[i])
         if kh is not None and km is not None and kl is not None:
-            keltner_list.append({"time": t, "upper": kh, "middle": km, "lower": kl})
+            _safe_add(keltner_list, {"time": t, "upper": kh, "middle": km, "lower": kl})
 
         # Sub-charts
         rv = clean_val(rsi_series.iloc[i])
-        if rv is not None: rsi_list.append({"time": t, "value": rv})
+        if rv is not None: _safe_add(rsi_list, {"time": t, "value": rv})
 
         m_val = clean_val(macd_line.iloc[i])
         sig_val = clean_val(signal_line.iloc[i])
         h_val = clean_val(hist_series.iloc[i])
         if m_val is not None and sig_val is not None:
-            macd_list.append({
+            _safe_add(macd_list, {
                 "time": t,
                 "macd": m_val,
                 "signal": sig_val,
@@ -278,19 +293,19 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
             })
 
         atr_val = clean_val(atr_series.iloc[i])
-        if atr_val is not None: atr_list.append({"time": t, "value": atr_val})
+        if atr_val is not None: _safe_add(atr_list, {"time": t, "value": atr_val})
 
         adr_val = clean_val(adr_series.iloc[i])
-        if adr_val is not None: adr_list.append({"time": t, "value": adr_val})
+        if adr_val is not None: _safe_add(adr_list, {"time": t, "value": adr_val})
 
         ao_val = clean_val(ao_series.iloc[i])
-        if ao_val is not None: awesome_osc_list.append({"time": t, "value": ao_val})
+        if ao_val is not None: _safe_add(awesome_osc_list, {"time": t, "value": ao_val})
 
         cci_val = clean_val(cci_series.iloc[i])
-        if cci_val is not None: cci_list.append({"time": t, "value": cci_val})
+        if cci_val is not None: _safe_add(cci_list, {"time": t, "value": cci_val})
 
         mom_val = clean_val(mom_series.iloc[i])
-        if mom_val is not None: momentum_list.append({"time": t, "value": mom_val})
+        if mom_val is not None: _safe_add(momentum_list, {"time": t, "value": mom_val})
 
     # Summary Signals
     curr_c = clean_val(close.iloc[-1])
@@ -359,9 +374,12 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
     elif score <= 40: summary_verdict = "SELL"
     else: summary_verdict = "HOLD"
 
+    valeyre_trend = compute_valeyre_trend(close, period=112)
+
     return {
         "candles": candles,
         "volumes": volumes,
+        "valeyre_trend": valeyre_trend,
         "rsi": rsi_list,
         "sma20": sma20_list,
         "sma50": sma50_list,
@@ -384,6 +402,10 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
         "signals": {
             "summary": summary_verdict,
             "score": score,
+            "valeyre_phi": valeyre_trend.get("phi", 0.0),
+            "valeyre_regime": valeyre_trend.get("regime", "NEUTRAL"),
+            "valeyre_weight_pct": valeyre_trend.get("weight_percent", 0.0),
+            "valeyre_theoretical_sharpe": valeyre_trend.get("theoretical_sharpe", 1.25),
             "rsi_value": curr_rsi,
             "rsi_status": rsi_status,
             "ma_status": ma_status,
