@@ -602,16 +602,26 @@ def migrate(overwrite: bool = False, filter_table: Optional[str] = None):
             placeholder_char = "?" if driver_type == "pyodbc" else "%s"
             one_row_placeholder = "(" + ", ".join([placeholder_char] * num_cols) + ")"
 
-            # Populate staging table
-            for i in range(0, total, chunk_size):
-                chunk = [tuple(r) for r in rows[i:i + chunk_size]]
-                all_placeholders = ", ".join([one_row_placeholder] * len(chunk))
-                insert_sql = f"INSERT INTO [{staging_table}] ({col_list_str}) VALUES {all_placeholders}"
-                flat_params = [val for row in chunk for val in row]
-                mssql_cur.execute(insert_sql, flat_params)
-                if driver_type == "pyodbc" or hasattr(mssql_conn, 'commit'):
-                    mssql_conn.commit()
-                print(f"  -> Staging [{table}]: loaded {min(i + chunk_size, total)} / {total} rows")
+            if has_identity:
+                mssql_cur.execute(f"SET IDENTITY_INSERT [{staging_table}] ON;")
+
+            try:
+                # Populate staging table
+                for i in range(0, total, chunk_size):
+                    chunk = [tuple(r) for r in rows[i:i + chunk_size]]
+                    all_placeholders = ", ".join([one_row_placeholder] * len(chunk))
+                    insert_sql = f"INSERT INTO [{staging_table}] ({col_list_str}) VALUES {all_placeholders}"
+                    flat_params = [val for row in chunk for val in row]
+                    mssql_cur.execute(insert_sql, flat_params)
+                    if driver_type == "pyodbc" or hasattr(mssql_conn, 'commit'):
+                        mssql_conn.commit()
+                    print(f"  -> Staging [{table}]: loaded {min(i + chunk_size, total)} / {total} rows")
+            finally:
+                if has_identity:
+                    try:
+                        mssql_cur.execute(f"SET IDENTITY_INSERT [{staging_table}] OFF;")
+                    except Exception:
+                        pass
 
             # Execute MERGE
             if pks:
@@ -639,10 +649,14 @@ def migrate(overwrite: bool = False, filter_table: Optional[str] = None):
             if has_identity:
                 mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] ON;")
 
-            mssql_cur.execute(merge_sql)
-
-            if has_identity:
-                mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] OFF;")
+            try:
+                mssql_cur.execute(merge_sql)
+            finally:
+                if has_identity:
+                    try:
+                        mssql_cur.execute(f"SET IDENTITY_INSERT [{table}] OFF;")
+                    except Exception:
+                        pass
 
             # Drop staging table
             try:
@@ -675,3 +689,6 @@ if __name__ == "__main__":
     args = parser.parse_args()
 
     migrate(overwrite=args.overwrite, filter_table=args.table)
+
+
+# python backend/migrate_to_azure_sql.py --table index_constituents --overwrite
