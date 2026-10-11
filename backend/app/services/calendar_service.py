@@ -15,6 +15,7 @@ import yfinance as yf
 
 from ..config import CACHE_TTL_CALENDAR
 from ..db.database import get_stock_profile
+from .yfinance_service import to_yf_symbol
 
 logger = logging.getLogger(__name__)
 
@@ -505,7 +506,8 @@ def fetch_ticker_calendar(symbol: str) -> Dict[str, Any]:
     if cached is not None:
         return cached
 
-    ticker = yf.Ticker(sym)
+    yf_sym = to_yf_symbol(sym)
+    ticker = yf.Ticker(yf_sym)
     events: List[Dict[str, Any]] = []
     calendar_dict: Dict[str, Any] = {}
 

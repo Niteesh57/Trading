@@ -40,6 +40,34 @@ INDEX_PROXY_MAP = {
     "^VIX": "VIXY",
 }
 
+def to_yf_symbol(symbol: str) -> str:
+    """
+    Format symbol for Yahoo Finance compatibility.
+    US equities use hyphens for share classes (e.g. BRK.B -> BRK-B, BF.B -> BF-B, BRK/B -> BRK-B).
+    Index symbols (starting with ^) are preserved as-is.
+    """
+    if not symbol:
+        return ""
+    clean = symbol.strip().upper()
+    if clean.startswith("^"):
+        return clean
+    return clean.replace(".", "-").replace("/", "-")
+
+def safe_fast_info(fast_obj: Any, attr: str, default: Any = None) -> Any:
+    """
+    Safely access yfinance FastInfo property without raising KeyError, AttributeError, etc.
+    yfinance FastInfo properties execute underlying scrapers that raise KeyError (e.g. 'currentTradingPeriod')
+    when a symbol is delisted or Yahoo returns incomplete metadata.
+    """
+    if fast_obj is None:
+        return default
+    try:
+        val = getattr(fast_obj, attr, default)
+        return val if val is not None else default
+    except Exception:
+        return default
+
+
 def get_from_cache(key: str) -> Optional[Any]:
     if key in _CACHE:
         entry = _CACHE[key]
@@ -147,14 +175,15 @@ def get_ticker_history(
         fetch_interval = "1d" if period_clean == "2y" else "1wk"
 
     try:
-        t = yf.Ticker(sym)
+        yf_sym = to_yf_symbol(sym)
+        t = yf.Ticker(yf_sym)
         df = t.history(period=period_clean, interval=fetch_interval)
 
         # 1. Fallback to index ETF proxy if direct index (^GSPC, ^IXIC) is empty
         if df.empty and sym in INDEX_PROXY_MAP:
             proxy_sym = INDEX_PROXY_MAP[sym]
             logger.info(f"Direct ticker history for {sym} empty. Trying proxy {proxy_sym}...")
-            df = yf.Ticker(proxy_sym).history(period=period_clean, interval=fetch_interval)
+            df = yf.Ticker(to_yf_symbol(proxy_sym)).history(period=period_clean, interval=fetch_interval)
 
         # 2. Fallback to 1y daily if requested timeframe was empty
         if df.empty and (period_clean != "1y" or fetch_interval != "1d"):
@@ -163,7 +192,7 @@ def get_ticker_history(
         # 3. Retry once after 0.5s pause in case of momentary connection / DNS hiccup
         if df.empty:
             time.sleep(0.5)
-            df = yf.Ticker(sym).history(period=period_clean, interval=fetch_interval)
+            df = yf.Ticker(yf_sym).history(period=period_clean, interval=fetch_interval)
 
         # 4. Resample 1m -> 3m if 3-minute candles were requested
         if not df.empty and requested_interval == "3m":
@@ -269,23 +298,25 @@ def get_ticker_overview(symbol: str) -> Dict[str, Any]:
     if cached:
         return cached
 
-    # Fetch local profile from DB first
-    db_profile = get_stock_profile(sym) or {}
+    yf_sym = to_yf_symbol(sym)
+
+    # Fetch local profile from DB first (checking both original and normalized symbol)
+    db_profile = get_stock_profile(sym) or (get_stock_profile(yf_sym) if yf_sym != sym else None) or {}
 
     try:
-        t = yf.Ticker(sym)
+        t = yf.Ticker(yf_sym)
         info = t.info or {}
         fast = t.fast_info
 
         # Extract fast info safely
-        last_price = getattr(fast, 'last_price', None) or info.get('currentPrice') or info.get('regularMarketPrice') or db_profile.get('current_price')
-        prev_close = getattr(fast, 'previous_close', None) or info.get('regularMarketPreviousClose') or info.get('previousClose')
-        open_price = getattr(fast, 'open', None) or info.get('open')
-        day_high = getattr(fast, 'day_high', None) or info.get('dayHigh')
-        day_low = getattr(fast, 'day_low', None) or info.get('dayLow')
-        year_high = getattr(fast, 'year_high', None) or info.get('fiftyTwoWeekHigh')
-        year_low = getattr(fast, 'year_low', None) or info.get('fiftyTwoWeekLow')
-        mcap = getattr(fast, 'market_cap', None) or info.get('marketCap') or db_profile.get('market_capitalization')
+        last_price = safe_fast_info(fast, 'last_price') or info.get('currentPrice') or info.get('regularMarketPrice') or db_profile.get('current_price')
+        prev_close = safe_fast_info(fast, 'previous_close') or info.get('regularMarketPreviousClose') or info.get('previousClose')
+        open_price = safe_fast_info(fast, 'open') or info.get('open')
+        day_high = safe_fast_info(fast, 'day_high') or info.get('dayHigh')
+        day_low = safe_fast_info(fast, 'day_low') or info.get('dayLow')
+        year_high = safe_fast_info(fast, 'year_high') or info.get('fiftyTwoWeekHigh')
+        year_low = safe_fast_info(fast, 'year_low') or info.get('fiftyTwoWeekLow')
+        mcap = safe_fast_info(fast, 'market_cap') or info.get('marketCap') or db_profile.get('market_capitalization')
 
         # Price changes
         price_change = None
@@ -318,8 +349,8 @@ def get_ticker_overview(symbol: str) -> Dict[str, Any]:
         overview = {
             "symbol": sym,
             "name": info.get("longName") or info.get("shortName") or db_profile.get("name") or sym,
-            "currency": getattr(fast, 'currency', None) or info.get("currency") or "USD",
-            "exchange": getattr(fast, 'exchange', None) or info.get("exchange") or db_profile.get("exchange_mic") or "US",
+            "currency": safe_fast_info(fast, 'currency') or info.get("currency") or "USD",
+            "exchange": safe_fast_info(fast, 'exchange') or info.get("exchange") or db_profile.get("exchange_mic") or "US",
             "sector": info.get("sector") or db_profile.get("sector") or "N/A",
             "industry": info.get("industry") or db_profile.get("industry") or "N/A",
             "website": info.get("website") or db_profile.get("weburl"),
@@ -341,10 +372,10 @@ def get_ticker_overview(symbol: str) -> Dict[str, Any]:
             "priceChangePct": clean_val(price_change_pct),
             "fiftyTwoWeekLow": clean_val(year_low),
             "fiftyTwoWeekHigh": clean_val(year_high),
-            "fiftyDayAverage": clean_val(getattr(fast, 'fifty_day_average', None) or info.get("fiftyDayAverage")),
-            "twoHundredDayAverage": clean_val(getattr(fast, 'two_hundred_day_average', None) or info.get("twoHundredDayAverage")),
-            "volume": clean_val(getattr(fast, 'last_volume', None) or info.get("regularMarketVolume") or info.get("volume")),
-            "averageVolume": clean_val(getattr(fast, 'three_month_average_volume', None) or info.get("averageVolume")),
+            "fiftyDayAverage": clean_val(safe_fast_info(fast, 'fifty_day_average') or info.get("fiftyDayAverage")),
+            "twoHundredDayAverage": clean_val(safe_fast_info(fast, 'two_hundred_day_average') or info.get("twoHundredDayAverage")),
+            "volume": clean_val(safe_fast_info(fast, 'last_volume') or info.get("regularMarketVolume") or info.get("volume")),
+            "averageVolume": clean_val(safe_fast_info(fast, 'three_month_average_volume') or info.get("averageVolume")),
 
             # Valuation & Multiples
             "marketCap": clean_val(mcap),
@@ -372,7 +403,7 @@ def get_ticker_overview(symbol: str) -> Dict[str, Any]:
             "payoutRatio": clean_val(info.get("payoutRatio")),
             "beta": clean_val(info.get("beta")),
             "shortRatio": clean_val(info.get("shortRatio")),
-            "sharesOutstanding": clean_val(getattr(fast, 'shares', None) or info.get("sharesOutstanding") or db_profile.get("shares_outstanding")),
+            "sharesOutstanding": clean_val(safe_fast_info(fast, 'shares') or info.get("sharesOutstanding") or db_profile.get("shares_outstanding")),
             "floatShares": clean_val(info.get("floatShares") or db_profile.get("floating_shares")),
             "targetMeanPrice": clean_val(info.get("targetMeanPrice")),
             "recommendationKey": info.get("recommendationKey", "N/A").upper(),
@@ -407,8 +438,10 @@ def get_ticker_options(symbol: str, expiration: Optional[str] = None) -> Dict[st
     if cached:
         return cached
 
+    yf_sym = to_yf_symbol(sym)
+
     try:
-        t = yf.Ticker(sym)
+        t = yf.Ticker(yf_sym)
         all_expirations = list(t.options) if t.options else []
         if not all_expirations:
             return {
@@ -554,8 +587,10 @@ def get_ticker_financials(symbol: str) -> Dict[str, Any]:
     if cached:
         return cached
 
+    yf_sym = to_yf_symbol(sym)
+
     try:
-        t = yf.Ticker(sym)
+        t = yf.Ticker(yf_sym)
 
         result = {
             "symbol": sym,
@@ -596,8 +631,10 @@ def get_ticker_analysts(symbol: str) -> Dict[str, Any]:
     if cached:
         return cached
 
+    yf_sym = to_yf_symbol(sym)
+
     try:
-        t = yf.Ticker(sym)
+        t = yf.Ticker(yf_sym)
 
         # Price targets
         targets = getattr(t, 'analyst_price_targets', {}) or {}
@@ -638,8 +675,10 @@ def get_ticker_news(symbol: str) -> Dict[str, Any]:
     if cached:
         return cached
 
+    yf_sym = to_yf_symbol(sym)
+
     try:
-        t = yf.Ticker(sym)
+        t = yf.Ticker(yf_sym)
         raw_news = getattr(t, 'news', []) or []
         articles = []
 
@@ -718,8 +757,10 @@ def get_ticker_holders(symbol: str) -> Dict[str, Any]:
     if cached:
         return cached
 
+    yf_sym = to_yf_symbol(sym)
+
     try:
-        t = yf.Ticker(sym)
+        t = yf.Ticker(yf_sym)
 
         inst_df = getattr(t, 'institutional_holders', None)
         institutional = df_to_json_records(inst_df.head(15)) if inst_df is not None and not inst_df.empty else []
@@ -756,8 +797,9 @@ def get_ticker_estimates(symbol: str) -> Dict[str, Any]:
     if cached:
         return cached
 
+    yf_sym = to_yf_symbol(sym)
     try:
-        t = yf.Ticker(sym)
+        t = yf.Ticker(yf_sym)
 
         earnings_est = df_to_json_records(getattr(t, 'earnings_estimate', None))
         revenue_est = df_to_json_records(getattr(t, 'revenue_estimate', None))
