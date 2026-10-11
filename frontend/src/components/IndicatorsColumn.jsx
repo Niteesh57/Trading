@@ -68,7 +68,7 @@ export default function IndicatorsColumn({
             </span>
           </div>
           <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-            56 Standard TradingView Built-In Indicators
+            56 Standard Technical Analysis Indicators
           </div>
         </div>
 

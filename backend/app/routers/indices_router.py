@@ -10,8 +10,56 @@ from ..services.indices_service import (
     warm_up_indices_cache,
     INDEX_CONFIG
 )
+from ..services.screener_service import (
+    get_market_movers,
+    get_sector_movers,
+    get_sectors_and_themes_overview,
+    get_industry_intelligence,
+)
 
 router = APIRouter(prefix="/api/indices", tags=["Benchmark Indices Intelligence"])
+
+
+@router.get("/movers")
+def get_market_movers_endpoint(
+    count: int = Query(15, ge=1, le=50, description="Number of gainers and losers to return"),
+    refresh: bool = Query(False, description="Bypass cache")
+):
+    """
+    Get top US market gainers and losers directly from Yahoo Finance screener.
+    Pre-filters for price >= $5, volume > 15k, and market cap >= $2B to avoid penny stocks.
+    """
+    return get_market_movers(count=count, force_refresh=refresh)
+
+
+@router.get("/sectors")
+def get_sectors_overview_endpoint(
+    refresh: bool = Query(False, description="Bypass cache")
+):
+    """
+    Get real-time performance and weights for 11 official GICS sectors + key thematics (Semiconductors, AI, Biotech, Cyber).
+    Batch-fetched in a single sub-second call. Guarantees 0 duplicate sectors.
+    """
+    return get_sectors_and_themes_overview(force_refresh=refresh)
+
+
+@router.get("/sector/{sector_name}/movers")
+def get_sector_movers_endpoint(
+    sector_name: str,
+    count: int = Query(10, ge=1, le=50),
+    refresh: bool = Query(False, description="Bypass cache")
+):
+    """
+    Get top gainers and losers for a specific sector or theme
+    (e.g. Technology, Semiconductors, Artificial Intelligence, Healthcare, Biotech & Pharma, Financial Services, Energy).
+    """
+    return get_sector_movers(sector_name, count=count, force_refresh=refresh)
+
+
+@router.get("/industry/{industry_key}")
+def get_industry_endpoint(industry_key: str):
+    """Get top performing and top growth companies for an industry from Yahoo Finance Industry API."""
+    return get_industry_intelligence(industry_key)
 
 
 @router.get("/summary")

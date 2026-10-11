@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -22,21 +22,42 @@ import {
   DollarSign,
   Calendar,
   CheckCircle2,
-  ChevronDown
+  ChevronDown,
+  LayoutGrid
 } from 'lucide-react';
 import { Chip, Button, Tooltip } from '@mui/material';
-import TradingChart from '../TradingChart';
-import OptionsTab from '../Tabs/OptionsTab';
+const TradingChart = lazy(() => import('../TradingChart'));
+const OptionsTab = lazy(() => import('../Tabs/OptionsTab'));
 import IndexVectorLogo from './IndexVectorLogo';
-import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
+import StockLogo from '../common/StockLogo';
+import { liveSocket } from '../../services/liveSocket';
+import SectorTreemap from './SectorTreemap';
+import { TableSkeleton, GlassSkeleton, ChartSkeleton } from '../ui_layouts/GlassSkeleton';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
 import {
   getIndexHistory,
   getIndexOptions,
   getIndexAnalysis,
-  getIndexConstituentsList
+  getIndexConstituentsList,
+  getSectorMovers,
+  getMarketMovers
 } from '../../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../../utils/formatters';
+
+const MOVER_SECTORS_NAV = [
+  { id: 'All', label: 'All US Market' },
+  { id: 'Technology', label: 'Technology' },
+  { id: 'Semiconductors', label: 'Semiconductors' },
+  { id: 'Artificial Intelligence', label: 'AI & Tech' },
+  { id: 'Biotech & Pharma', label: 'Biotech & Pharma' },
+  { id: 'Healthcare', label: 'Healthcare' },
+  { id: 'Financial Services', label: 'Financials' },
+  { id: 'Energy', label: 'Energy' },
+  { id: 'Cybersecurity', label: 'Cybersecurity' },
+  { id: 'Industrials', label: 'Industrials' },
+  { id: 'Consumer Cyclical', label: 'Consumer Cyclical' },
+  { id: 'Communication Services', label: 'Communication' },
+];
 
 export default function IndexStudio({
   indexId = 'SP500',
@@ -49,7 +70,6 @@ export default function IndexStudio({
   onToggleIndicator,
   marketStatus = null,
   refreshTrigger = 0,
-  secondsUntilRefresh = 60,
   onManualRefresh = null,
 }) {
   // USA Eastern Time timestamp for when chart/data was last updated (static, no ticking seconds)
@@ -58,6 +78,12 @@ export default function IndexStudio({
   const [historyData, setHistoryData] = useState(null);
   const [analysisData, setAnalysisData] = useState(null);
   const [optionsData, setOptionsData] = useState(null);
+
+  // Sector & Theme Filter State for Bento Movers
+  const [selectedMoverSector, setSelectedMoverSector] = useState('All');
+  const [sectorMoversData, setSectorMoversData] = useState(null);
+  const [loadingSectorMovers, setLoadingSectorMovers] = useState(false);
+  const [sectorViewMode, setSectorViewMode] = useState('treemap'); // 'treemap' or 'cards'
 
   // Loading states
   const [loadingHistory, setLoadingHistory] = useState(false);
@@ -71,6 +97,26 @@ export default function IndexStudio({
   // Options settings
   const [selectedExpiration, setSelectedExpiration] = useState(null);
   const [underlyingType, setUnderlyingType] = useState('index'); // 'index' or 'etf'
+
+  // Live WebSocket state for index
+  const [latestLiveTick, setLatestLiveTick] = useState(null);
+
+  // Subscribe to live WebSocket tracking for the active index when market is open
+  useEffect(() => {
+    const symbolToWatch = indexMeta?.symbol || indexId;
+    if (!symbolToWatch) return;
+
+    const unsubscribe = liveSocket.subscribe(symbolToWatch, (msg) => {
+      if (msg.type === 'tick') {
+        setLatestLiveTick(msg);
+      }
+    });
+
+    return () => {
+      unsubscribe();
+      setLatestLiveTick(null);
+    };
+  }, [indexId, indexMeta?.symbol]);
 
   // Constituents tab state
   const [constituentStatusFilter, setConstituentStatusFilter] = useState('all'); // 'all', 'losers', 'gainers'
@@ -98,14 +144,43 @@ export default function IndexStudio({
     }
   }, [indexId]);
 
+  // Handler to fetch sector-filtered movers
+  const handleSelectMoverSector = useCallback(async (sectorName) => {
+    setSelectedMoverSector(sectorName);
+    if (!sectorName || sectorName === 'All') {
+      setSectorMoversData(null);
+      return;
+    }
+    setLoadingSectorMovers(true);
+    try {
+      const data = await getSectorMovers(sectorName, 10);
+      setSectorMoversData(data);
+    } catch (err) {
+      console.error('Error fetching sector movers for', sectorName, err);
+    } finally {
+      setLoadingSectorMovers(false);
+    }
+  }, []);
+
   // 2. Fetch Index History (Candles & Technicals)
-  const fetchHistory = useCallback(async (p = period, i = interval) => {
+  const fetchHistory = useCallback(async (p = period, i = interval, isRetry = false) => {
     setLoadingHistory(true);
     try {
       const data = await getIndexHistory(indexId, p, i);
       setHistoryData(data);
+      // Auto-recover: If candles returned empty during a network hiccup, auto-retry once after 3 seconds
+      if ((!data?.candles || data.candles.length === 0) && !isRetry) {
+        setTimeout(() => {
+          fetchHistory(p, i, true);
+        }, 3000);
+      }
     } catch (err) {
       console.error('Error fetching index history:', err);
+      if (!isRetry) {
+        setTimeout(() => {
+          fetchHistory(p, i, true);
+        }, 3000);
+      }
     } finally {
       setLoadingHistory(false);
     }
@@ -258,10 +333,10 @@ export default function IndexStudio({
     fetchOptions(null, type);
   };
 
-  // Derive Hero stats
-  const heroPrice = indexMeta?.current_price ?? analysisData?.top_boosts?.[0]?.current_price;
-  const heroChange = indexMeta?.price_change;
-  const heroChangePct = indexMeta?.price_change_pct ?? 0;
+  // Derive Hero stats with live tick priority
+  const heroPrice = latestLiveTick?.price ?? indexMeta?.current_price ?? analysisData?.top_boosts?.[0]?.current_price;
+  const heroChange = latestLiveTick?.change ?? indexMeta?.price_change;
+  const heroChangePct = latestLiveTick?.change_percent ?? indexMeta?.price_change_pct ?? 0;
   const isPositive = heroChangePct >= 0;
   const breadth = analysisData?.breadth || {};
   const totalStocks = breadth.advancers + breadth.decliners + (breadth.unchanged || 0) || indexMeta?.active_constituents || 0;
@@ -565,16 +640,22 @@ export default function IndexStudio({
         <div className="index-tab-content overview-tab-layout">
           {/* Main Index Candlestick / Area Chart — Placed Prominently at Top */}
           <div className="index-chart-card" id="index-candlestick-chart">
-            <TradingChart
-              symbol={indexMeta?.symbol || `^${indexId}`}
-              historyData={historyData}
-              currentPeriod={period}
-              onPeriodChange={handlePeriodChange}
-              loading={loadingHistory}
-              activeIndicators={activeIndicators}
-              onToggleIndicator={onToggleIndicator}
-              onOpenIndicatorModal={onOpenIndicatorModal}
-            />
+            <Suspense fallback={<ChartSkeleton />}>
+              <TradingChart
+                symbol={indexMeta?.symbol || `^${indexId}`}
+                historyData={historyData}
+                currentPeriod={period}
+                onPeriodChange={handlePeriodChange}
+                currentInterval={interval}
+                onIntervalChange={(newI) => handlePeriodChange(period, newI)}
+                loading={loadingHistory}
+                activeIndicators={activeIndicators}
+                onToggleIndicator={onToggleIndicator}
+                onOpenIndicatorModal={onOpenIndicatorModal}
+                latestTick={latestLiveTick}
+                isMarketOpen={Boolean(analysisData?.is_market_live)}
+              />
+            </Suspense>
           </div>
 
           {/* Market Breadth Bar */}
@@ -640,8 +721,8 @@ export default function IndexStudio({
                     <span className={analysisData?.is_market_live ? 'live-cache-dot' : 'closed-cache-dot'} />
                     <span>
                       {analysisData?.is_market_live
-                        ? (analysisData?.cached ? 'Cached • 30m Cycle' : 'Live Attribution • 30m Cache')
-                        : 'Market Closed • DB Reference'}
+                        ? (analysisData?.cached ? 'Cached' : 'Market Live')
+                        : 'Market Closed'}
                     </span>
                   </div>
                 </div>
@@ -682,202 +763,306 @@ export default function IndexStudio({
             </div>
           )}
 
-          {/* Split Bento: Index Drag (Losers) vs Index Boost (Gainers) */}
-          <div className="index-movers-bento-grid">
-            {/* LEFT: Top Index Drag (Losers Dragging Index Down) */}
-            <div className="movers-bento-card drag-card glass-panel-elevated">
-              <div className="bento-card-header drag-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <div className="movers-icon-box drag">
-                    <ShieldAlert size={18} />
-                  </div>
-                  <div>
-                    <h4>Top Index Drag (Worst Losers)</h4>
-                    <span className="bento-subtitle">Constituents exerting largest downward drag on points</span>
-                  </div>
-                </div>
-                <div className="radar-beacon-badge drag" title="Real-time negative point drag on index">
-                  <span className="radar-beacon-wave drag" />
-                  <span className="radar-beacon-dot drag" />
-                  <span className="radar-beacon-text">Bearish Drag</span>
-                </div>
-              </div>
-
-              <div className="movers-list-body">
-                {analysisData?.top_drags?.length ? (
-                  analysisData.top_drags.map((stock) => {
-                    const dragPts = Math.abs(stock.contribution_pts);
-                    const severityWidth = Math.min(100, Math.max(10, dragPts * 600));
-
-                    return (
-                      <div
-                        key={stock.symbol}
-                        className="mover-row-item drag-row"
-                        onClick={() => onSelectStock && onSelectStock(stock.symbol)}
-                        title={`Click to open ${stock.symbol} stock studio`}
-                      >
-                        <div className="mover-identity-box">
-                          {stock.logo_url ? (
-                            <img src={stock.logo_url} alt="" className="mover-stock-logo" />
-                          ) : (
-                            <div className="mover-logo-fallback">{stock.symbol[0]}</div>
-                          )}
-                          <div>
-                            <div className="mover-sym-row">
-                              <span className="mover-symbol">{stock.symbol}</span>
-                              <span className="mover-sector-tag">{stock.sector}</span>
-                            </div>
-                            <div className="mover-company-name">{stock.name}</div>
-                          </div>
-                        </div>
-
-                        <div className="mover-numbers-box">
-                          <div className="mover-price">{formatCurrency(stock.current_price)}</div>
-                          <span className="mover-loss-pill">
-                            {stock.price_change_pct.toFixed(2)}%
-                          </span>
-                        </div>
-
-                        <div className="mover-impact-box">
-                          <div className="mover-impact-label">
-                            {stock.weight_pct.toFixed(2)}% wt • <strong>{stock.contribution_pts.toFixed(3)} pts</strong>
-                          </div>
-                          <div className="mover-severity-bar-track">
-                            <div className="mover-severity-bar-fill drag" style={{ width: `${severityWidth}%` }} />
-                          </div>
-                        </div>
-
-                        <ArrowRight size={13} className="mover-hover-arrow" />
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="movers-empty-text">No significant negative drag detected today</div>
-                )}
-              </div>
+          {/* Sector & Thematic Screener Filter Bar */}
+          <div className="movers-sector-filter-bar">
+            <div className="movers-filter-label" style={{ display: 'flex', alignItems: 'center', gap: '5px', fontSize: '0.78rem', color: '#64748b', fontWeight: 600, paddingLeft: '4px' }}>
+              <Filter size={13} color="#6366f1" />
+              <span>Screener:</span>
             </div>
-
-            {/* RIGHT: Top Index Boost (Gainers Lifting Index Up) */}
-            <div className="movers-bento-card boost-card glass-panel-elevated">
-              <div className="bento-card-header boost-header">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <div className="movers-icon-box boost">
-                    <ShieldCheck size={18} />
-                  </div>
-                  <div>
-                    <h4>Top Index Boost (Key Gainers)</h4>
-                    <span className="bento-subtitle">Constituents providing largest positive support to points</span>
-                  </div>
-                </div>
-                <div className="radar-beacon-badge boost" title="Real-time positive point lift on index">
-                  <span className="radar-beacon-wave boost" />
-                  <span className="radar-beacon-dot boost" />
-                  <span className="radar-beacon-text">Bullish Boost</span>
-                </div>
-              </div>
-
-              <div className="movers-list-body">
-                {analysisData?.top_boosts?.length ? (
-                  analysisData.top_boosts.map((stock) => {
-                    const boostPts = stock.contribution_pts;
-                    const boostWidth = Math.min(100, Math.max(10, boostPts * 600));
-
-                    return (
-                      <div
-                        key={stock.symbol}
-                        className="mover-row-item boost-row"
-                        onClick={() => onSelectStock && onSelectStock(stock.symbol)}
-                        title={`Click to open ${stock.symbol} stock studio`}
-                      >
-                        <div className="mover-identity-box">
-                          {stock.logo_url ? (
-                            <img src={stock.logo_url} alt="" className="mover-stock-logo" />
-                          ) : (
-                            <div className="mover-logo-fallback">{stock.symbol[0]}</div>
-                          )}
-                          <div>
-                            <div className="mover-sym-row">
-                              <span className="mover-symbol">{stock.symbol}</span>
-                              <span className="mover-sector-tag">{stock.sector}</span>
-                            </div>
-                            <div className="mover-company-name">{stock.name}</div>
-                          </div>
-                        </div>
-
-                        <div className="mover-numbers-box">
-                          <div className="mover-price">{formatCurrency(stock.current_price)}</div>
-                          <span className="mover-gain-pill">
-                            +{stock.price_change_pct.toFixed(2)}%
-                          </span>
-                        </div>
-
-                        <div className="mover-impact-box">
-                          <div className="mover-impact-label">
-                            {stock.weight_pct.toFixed(2)}% wt • <strong>+{stock.contribution_pts.toFixed(3)} pts</strong>
-                          </div>
-                          <div className="mover-severity-bar-track">
-                            <div className="mover-severity-bar-fill boost" style={{ width: `${boostWidth}%` }} />
-                          </div>
-                        </div>
-
-                        <ArrowRight size={13} className="mover-hover-arrow" />
-                      </div>
-                    );
-                  })
-                ) : (
-                  <div className="movers-empty-text">No significant positive boost detected today</div>
-                )}
-              </div>
-            </div>
+            {MOVER_SECTORS_NAV.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={`mover-sector-pill ${selectedMoverSector === s.id ? 'active' : ''}`}
+                onClick={() => handleSelectMoverSector(s.id)}
+                title={s.label}
+              >
+                <span>{s.label}</span>
+              </button>
+            ))}
           </div>
 
-          {/* Sector Performance Breakdown Heatmap */}
+          {/* Split Bento: Index Drag (Losers) vs Index Boost (Gainers) */}
+          {(() => {
+            const displayedDrags = (selectedMoverSector !== 'All' && sectorMoversData)
+              ? (sectorMoversData.losers || [])
+              : (analysisData?.top_drags || []);
+            const displayedBoosts = (selectedMoverSector !== 'All' && sectorMoversData)
+              ? (sectorMoversData.gainers || [])
+              : (analysisData?.top_boosts || []);
+
+            return (
+              <div className="index-movers-bento-grid">
+                {/* LEFT: Top Index Drag (Losers Dragging Index Down) */}
+                <div className="movers-bento-card drag-card glass-panel-elevated">
+                  <div className="bento-card-header drag-header">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <div className="movers-icon-box drag">
+                        <ShieldAlert size={18} />
+                      </div>
+                      <div>
+                        <h4>{selectedMoverSector === 'All' ? 'Top Index Drag (Worst Losers)' : `${selectedMoverSector} Losers`}</h4>
+                        <span className="bento-subtitle">
+                          {selectedMoverSector === 'All'
+                            ? 'Constituents exerting largest downward drag on points'
+                            : `Top decliners across ${selectedMoverSector}`}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="radar-beacon-badge drag" title="Real-time negative point drag on index">
+                      <span className="radar-beacon-wave drag" />
+                      <span className="radar-beacon-dot drag" />
+                      <span className="radar-beacon-text">Bearish Drag</span>
+                    </div>
+                  </div>
+
+                  <div className="movers-list-body">
+                    {loadingSectorMovers ? (
+                      <div style={{ padding: '24px' }}>
+                        <GlassSkeleton width="100%" height="48px" borderRadius="8px" count={4} />
+                      </div>
+                    ) : displayedDrags.length ? (
+                      displayedDrags.map((stock) => {
+                        const dragPts = Math.abs(stock.contribution_pts);
+                        const severityWidth = Math.min(100, Math.max(10, dragPts * 600));
+
+                        return (
+                          <div
+                            key={stock.symbol}
+                            className="mover-row-item drag-row"
+                            onClick={() => onSelectStock && onSelectStock(stock.symbol)}
+                            title={`Click to open ${stock.symbol} stock studio`}
+                          >
+                            <div className="mover-identity-box">
+                              <StockLogo
+                                symbol={stock.symbol}
+                                name={stock.name}
+                                logoUrl={stock.logo_url}
+                                size={36}
+                              />
+                              <div>
+                                <div className="mover-sym-row">
+                                  <span className="mover-symbol">{stock.symbol}</span>
+                                  <span className="mover-sector-tag">{stock.sector}</span>
+                                </div>
+                                <div className="mover-company-name">{stock.name}</div>
+                              </div>
+                            </div>
+
+                            <div className="mover-numbers-box">
+                              <div className="mover-price">{formatCurrency(stock.current_price)}</div>
+                              <span className="mover-loss-pill">
+                                {stock.price_change_pct.toFixed(2)}%
+                              </span>
+                            </div>
+
+                            <div className="mover-impact-box">
+                              <div className="mover-impact-label">
+                                {stock.weight_pct ? `${stock.weight_pct.toFixed(2)}% wt • ` : ''}
+                                <strong>{stock.contribution_pts ? `${stock.contribution_pts.toFixed(3)} pts` : `${stock.price_change_pct.toFixed(2)}%`}</strong>
+                              </div>
+                              <div className="mover-severity-bar-track">
+                                <div className="mover-severity-bar-fill drag" style={{ width: `${severityWidth}%` }} />
+                              </div>
+                            </div>
+
+                            <ArrowRight size={13} className="mover-hover-arrow" />
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="movers-empty-text">No significant negative drag detected today</div>
+                    )}
+                  </div>
+                </div>
+
+                {/* RIGHT: Top Index Boost (Gainers Lifting Index Up) */}
+                <div className="movers-bento-card boost-card glass-panel-elevated">
+                  <div className="bento-card-header boost-header">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <div className="movers-icon-box boost">
+                        <ShieldCheck size={18} />
+                      </div>
+                      <div>
+                        <h4>{selectedMoverSector === 'All' ? 'Top Index Boost (Key Gainers)' : `${selectedMoverSector} Gainers`}</h4>
+                        <span className="bento-subtitle">
+                          {selectedMoverSector === 'All'
+                            ? 'Constituents providing largest positive support to points'
+                            : `Top outperformers across ${selectedMoverSector}`}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="radar-beacon-badge boost" title="Real-time positive point lift on index">
+                      <span className="radar-beacon-wave boost" />
+                      <span className="radar-beacon-dot boost" />
+                      <span className="radar-beacon-text">Bullish Boost</span>
+                    </div>
+                  </div>
+
+                  <div className="movers-list-body">
+                    {loadingSectorMovers ? (
+                      <div style={{ padding: '24px' }}>
+                        <GlassSkeleton width="100%" height="48px" borderRadius="8px" count={4} />
+                      </div>
+                    ) : displayedBoosts.length ? (
+                      displayedBoosts.map((stock) => {
+                        const boostPts = stock.contribution_pts;
+                        const boostWidth = Math.min(100, Math.max(10, boostPts * 600));
+
+                        return (
+                          <div
+                            key={stock.symbol}
+                            className="mover-row-item boost-row"
+                            onClick={() => onSelectStock && onSelectStock(stock.symbol)}
+                            title={`Click to open ${stock.symbol} stock studio`}
+                          >
+                            <div className="mover-identity-box">
+                              <StockLogo
+                                symbol={stock.symbol}
+                                name={stock.name}
+                                logoUrl={stock.logo_url}
+                                size={36}
+                              />
+                              <div>
+                                <div className="mover-sym-row">
+                                  <span className="mover-symbol">{stock.symbol}</span>
+                                  <span className="mover-sector-tag">{stock.sector}</span>
+                                </div>
+                                <div className="mover-company-name">{stock.name}</div>
+                              </div>
+                            </div>
+
+                            <div className="mover-numbers-box">
+                              <div className="mover-price">{formatCurrency(stock.current_price)}</div>
+                              <span className="mover-gain-pill">
+                                +{stock.price_change_pct.toFixed(2)}%
+                              </span>
+                            </div>
+
+                            <div className="mover-impact-box">
+                              <div className="mover-impact-label">
+                                {stock.weight_pct ? `${stock.weight_pct.toFixed(2)}% wt • ` : ''}
+                                <strong>+{stock.contribution_pts ? `${stock.contribution_pts.toFixed(3)} pts` : `${stock.price_change_pct.toFixed(2)}%`}</strong>
+                              </div>
+                              <div className="mover-severity-bar-track">
+                                <div className="mover-severity-bar-fill boost" style={{ width: `${boostWidth}%` }} />
+                              </div>
+                            </div>
+
+                            <ArrowRight size={13} className="mover-hover-arrow" />
+                          </div>
+                        );
+                      })
+                    ) : (
+                      <div className="movers-empty-text">No significant positive boost detected today</div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Sector & Thematic Performance Breakdown Heatmap */}
           {analysisData?.sector_breakdown && analysisData.sector_breakdown.length > 0 && (
             <div className="index-sectors-card">
               <div className="sectors-card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <PieChart size={16} color="#8b5cf6" />
-                  <h4>GICS Sector Performance & Weight Distribution</h4>
+                  <h4>Sector & Thematic Performance (11 GICS + Leaders)</h4>
                 </div>
-                <span className="sectors-count-tag">{analysisData.sector_breakdown.length} Sectors</span>
-              </div>
-
-              <div className="sectors-heatmap-grid">
-                {analysisData.sector_breakdown.map((sec) => {
-                  const secPositive = sec.avg_change_pct >= 0;
-                  return (
-                    <div
-                      key={sec.sector}
-                      className={`sector-heatmap-cell ${secPositive ? 'positive' : 'negative'}`}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {/* View Mode Toggle: Treemap (Finviz) vs Grid Cards */}
+                  <div className="sector-view-toggle-group">
+                    <button
+                      type="button"
+                      className={`sector-toggle-btn ${sectorViewMode === 'treemap' ? 'active' : ''}`}
+                      onClick={() => setSectorViewMode('treemap')}
+                      title="Finviz-style Market Cap Weighted Heatmap"
                     >
-                      <div className="sector-cell-top">
-                        <span className="sector-cell-name">{sec.sector}</span>
-                        <span className={`sector-avg-pct ${secPositive ? 'gain' : 'loss'}`}>
-                          {secPositive ? `+${sec.avg_change_pct.toFixed(2)}%` : `${sec.avg_change_pct.toFixed(2)}%`}
-                        </span>
-                      </div>
-
-                      <div className="sector-cell-middle">
-                        <div className="sector-breadth-indicator">
-                          <span style={{ color: '#10b981' }}>{sec.gainers} 🟢</span>
-                          <span style={{ color: '#94a3b8' }}>/</span>
-                          <span style={{ color: '#ef4444' }}>{sec.losers} 🔴</span>
-                        </div>
-                        <span className="sector-weight-val">{sec.total_weight_pct.toFixed(1)}% wt</span>
-                      </div>
-
-                      <div className="sector-mini-bar">
-                        <div
-                          className="sector-mini-bar-fill"
-                          style={{
-                            width: `${(sec.gainers / (sec.count || 1)) * 100}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
+                      <Layers size={13} />
+                      <span>Heatmap Treemap</span>
+                    </button>
+                    <button
+                      type="button"
+                      className={`sector-toggle-btn ${sectorViewMode === 'cards' ? 'active' : ''}`}
+                      onClick={() => setSectorViewMode('cards')}
+                      title="Card Grid View"
+                    >
+                      <LayoutGrid size={13} />
+                      <span>Grid Cards</span>
+                    </button>
+                  </div>
+                  <span className="sectors-count-tag">{analysisData.sector_breakdown.length} Categories</span>
+                  {selectedMoverSector !== 'All' && (
+                    <button
+                      type="button"
+                      className="reset-sector-filter-btn"
+                      onClick={() => handleSelectMoverSector('All')}
+                      title="Clear sector filter"
+                    >
+                      Clear Filter ({selectedMoverSector}) ✕
+                    </button>
+                  )}
+                </div>
               </div>
+
+              {sectorViewMode === 'treemap' ? (
+                <SectorTreemap
+                  sectors={analysisData.sector_breakdown}
+                  selectedSector={selectedMoverSector}
+                  onSelectSector={handleSelectMoverSector}
+                  height={420}
+                />
+              ) : (
+                <div className="sectors-heatmap-grid">
+                  {analysisData.sector_breakdown.map((sec) => {
+                    const secPositive = sec.avg_change_pct >= 0;
+                    const isSelected = selectedMoverSector === sec.sector;
+
+                    return (
+                      <div
+                        key={sec.sector}
+                        className={`sector-heatmap-cell ${secPositive ? 'positive' : 'negative'} ${isSelected ? 'active-sector' : ''}`}
+                        onClick={() => handleSelectMoverSector(isSelected ? 'All' : sec.sector)}
+                        title={`Click to filter top gainers & losers for ${sec.sector}`}
+                      >
+                        <div className="sector-cell-top">
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                            <span className="sector-cell-name">{sec.sector}</span>
+                            {sec.symbol && (
+                              <span className="sector-etf-tag">{sec.symbol}</span>
+                            )}
+                            {sec.is_theme && (
+                              <span className="sector-theme-tag">Theme</span>
+                            )}
+                          </div>
+                          <span className={`sector-avg-pct ${secPositive ? 'gain' : 'loss'}`}>
+                            {secPositive ? `+${sec.avg_change_pct.toFixed(2)}%` : `${sec.avg_change_pct.toFixed(2)}%`}
+                          </span>
+                        </div>
+
+                        <div className="sector-cell-middle">
+                          <div className="sector-breadth-indicator">
+                            <span style={{ color: '#10b981' }}>{sec.gainers} 🟢</span>
+                            <span style={{ color: '#94a3b8' }}>/</span>
+                            <span style={{ color: '#ef4444' }}>{sec.losers} 🔴</span>
+                          </div>
+                          <span className="sector-weight-val">{sec.total_weight_pct.toFixed(1)}% wt</span>
+                        </div>
+
+                        <div className="sector-mini-bar">
+                          <div
+                            className="sector-mini-bar-fill"
+                            style={{
+                              width: `${(sec.gainers / (sec.count || 1)) * 100}%`,
+                            }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -886,13 +1071,15 @@ export default function IndexStudio({
       {/* 3. Sub-Tab 2: Option Chain */}
       {activeTab === 'options' && (
         <div className="index-tab-content options-tab-layout">
-          <OptionsTab
-            symbol={underlyingType === 'etf' ? (indexMeta?.etf_proxy || 'SPY') : (indexMeta?.options_symbol || '^SPX')}
-            optionsData={optionsData}
-            currentPrice={optionsData?.underlying_price || heroPrice}
-            onSelectExpiration={handleSelectExpiration}
-            loading={loadingOptions}
-          />
+          <Suspense fallback={<TableSkeleton rows={8} />}>
+            <OptionsTab
+              symbol={underlyingType === 'etf' ? (indexMeta?.etf_proxy || 'SPY') : (indexMeta?.options_symbol || '^SPX')}
+              optionsData={optionsData}
+              currentPrice={optionsData?.underlying_price || heroPrice}
+              onSelectExpiration={handleSelectExpiration}
+              loading={loadingOptions}
+            />
+          </Suspense>
         </div>
       )}
 
@@ -1008,11 +1195,12 @@ export default function IndexStudio({
                         {/* Company */}
                         <td>
                           <div className="table-company-cell">
-                            {stock.logo_url ? (
-                              <img src={stock.logo_url} alt="" className="table-stock-logo" />
-                            ) : (
-                              <div className="table-logo-fallback">{stock.symbol[0]}</div>
-                            )}
+                            <StockLogo
+                              symbol={stock.symbol}
+                              name={stock.name}
+                              logoUrl={stock.logo_url}
+                              size={32}
+                            />
                             <div>
                               <div className="table-stock-symbol">{stock.symbol}</div>
                               <div className="table-stock-name">{stock.name}</div>

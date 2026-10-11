@@ -19,6 +19,7 @@ import { formatCurrency, formatPercent, formatVolume } from '../../utils/formatt
 import OptionGeminiButton from '../Agent/OptionGeminiButton';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
+import { GlassSlider } from '../ui_layouts/GlassSlider';
 
 const STRATEGIES = [
   { id: 'long_call', name: 'Long Call', sentiment: 'Bullish', desc: 'Buy Call option to profit from upward price expansion with capped risk.' },
@@ -757,17 +758,19 @@ export default function OptionsGraphs({
               </div>
 
               {strikeRangeMode === 'slider' && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: '0.5rem' }}>
-                  <input
-                    type="range"
-                    min="10"
-                    max={Math.min(60, strikesData.length || 30)}
-                    step="2"
-                    value={strikeCountSlider}
-                    onChange={(e) => setStrikeCountSlider(parseInt(e.target.value, 10))}
-                    style={{ width: '90px', accentColor: 'var(--primary)', cursor: 'pointer' }}
-                  />
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginLeft: '0.5rem' }}>
+                  <div style={{ width: '130px' }}>
+                    <GlassSlider
+                      min={10}
+                      max={Math.min(60, strikesData.length || 30)}
+                      step={2}
+                      value={strikeCountSlider}
+                      onChange={setStrikeCountSlider}
+                      format={(v) => `${v}`}
+                      ariaLabel="Number of strikes"
+                    />
+                  </div>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)', fontFamily: 'var(--font-mono)', whiteSpace: 'nowrap' }}>
                     {visibleStrikes.length} strikes
                   </span>
                 </div>
@@ -1838,14 +1841,14 @@ export default function OptionsGraphs({
                   ${customPriceTarget.toFixed(2)} ({((customPriceTarget - currentPrice) / currentPrice * 100).toFixed(1)}%)
                 </span>
               </div>
-              <input
-                type="range"
+              <GlassSlider
                 min={+(currentPrice * 0.75).toFixed(0)}
                 max={+(currentPrice * 1.25).toFixed(0)}
-                step="0.5"
+                step={0.5}
                 value={customPriceTarget}
-                onChange={(e) => setCustomPriceTarget(parseFloat(e.target.value))}
-                style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer' }}
+                onChange={setCustomPriceTarget}
+                format={(v) => `$${Number(v).toFixed(2)}`}
+                ariaLabel="Target price at expiration"
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-subtle)', fontFamily: 'var(--font-mono)' }}>
                 <span>${(currentPrice * 0.75).toFixed(0)} (-25%)</span>
@@ -1863,14 +1866,14 @@ export default function OptionsGraphs({
                   {contractQty} {contractQty === 1 ? 'Contract' : 'Contracts'} ({contractQty * 100} shares)
                 </span>
               </div>
-              <input
-                type="range"
-                min="1"
-                max="25"
-                step="1"
+              <GlassSlider
+                min={1}
+                max={25}
+                step={1}
                 value={contractQty}
-                onChange={(e) => setContractQty(parseInt(e.target.value, 10))}
-                style={{ width: '100%', accentColor: 'var(--primary)', cursor: 'pointer' }}
+                onChange={setContractQty}
+                format={(v) => `${v}`}
+                ariaLabel="Number of contracts"
               />
               <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: 'var(--text-subtle)', fontFamily: 'var(--font-mono)' }}>
                 <span>1 contract</span>

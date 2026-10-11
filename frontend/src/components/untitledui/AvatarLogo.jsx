@@ -29,7 +29,13 @@ export function AvatarLogo({
   className = '',
 }) {
   const [hasError, setHasError] = useState(false);
-  const initials = (symbol || alt || 'US').slice(0, 2).toUpperCase();
+  const rawLabel = (symbol || alt || 'US').trim().replace(/[^A-Za-z0-9]/g, '');
+  const label = rawLabel.slice(0, 4).toUpperCase();
+  const fontSize = label.length <= 2 
+    ? Math.round(size * 0.38) 
+    : label.length === 3 
+      ? Math.round(size * 0.31) 
+      : Math.round(size * 0.25);
 
   React.useEffect(() => {
     setHasError(false);
@@ -74,12 +80,13 @@ export function AvatarLogo({
             justifyContent: 'center',
             background: getTickerGradient(symbol),
             color: '#ffffff',
-            fontFamily: "'JetBrains Mono', monospace",
+            fontFamily: "'JetBrains Mono', -apple-system, BlinkMacSystemFont, monospace",
             fontWeight: 800,
-            fontSize: `${Math.round(size * 0.35)}px`,
+            fontSize: `${fontSize}px`,
+            letterSpacing: '0.03em',
           }}
         >
-          {initials}
+          {label}
         </div>
       )}
     </div>

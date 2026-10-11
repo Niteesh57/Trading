@@ -23,17 +23,18 @@ export default function IndicatorModal({
   onToggle,
   onClose,
 }) {
-  if (!indicator) return null;
-
   const [activeTab, setActiveTab] = useState('inputs'); // 'inputs', 'style', 'about'
-  const [params, setParams] = useState(indicator.defaultParams || {});
-  const [selectedColor, setSelectedColor] = useState(indicator.color || '#2563eb');
+  const [params, setParams] = useState(indicator?.defaultParams || {});
+  const [selectedColor, setSelectedColor] = useState(indicator?.color || '#2563eb');
   const [lineStyle, setLineStyle] = useState('solid'); // 'solid', 'dashed'
 
   // Calculate live values with current parameters
   const calculation = useMemo(() => {
+    if (!indicator?.id) return null;
     return calculateIndicator(indicator.id, candles, params);
-  }, [indicator.id, candles, params]);
+  }, [indicator?.id, candles, params]);
+
+  if (!indicator) return null;
 
   const handleParamChange = (key, value) => {
     setParams((prev) => ({

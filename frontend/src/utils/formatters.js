@@ -58,3 +58,48 @@ export function formatTimeAgo(dateStr) {
     return '';
   }
 }
+
+/**
+ * Format timestamp or date for chart crosshair / OHLCV legend
+ * Handles Unix epoch numbers (in seconds), 'YYYY-MM-DD', or { year, month, day } objects
+ */
+export function formatLegendDate(timeVal) {
+  if (timeVal === null || timeVal === undefined) return '—';
+  try {
+    if (typeof timeVal === 'number') {
+      const d = new Date(timeVal * 1000);
+      if (isNaN(d.getTime())) return String(timeVal);
+      return d.toLocaleDateString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    }
+    if (typeof timeVal === 'object' && timeVal.year) {
+      const d = new Date(timeVal.year, timeVal.month - 1, timeVal.day);
+      return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    }
+    if (typeof timeVal === 'string') {
+      const num = Number(timeVal);
+      if (!isNaN(num) && num > 100000000) {
+        return formatLegendDate(num);
+      }
+      if (/^\d{4}-\d{2}-\d{2}$/.test(timeVal)) {
+        const [y, m, d] = timeVal.split('-').map(Number);
+        const dateObj = new Date(y, m - 1, d);
+        return dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+      const d = new Date(timeVal);
+      if (!isNaN(d.getTime())) {
+        return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+      }
+      return timeVal;
+    }
+    return String(timeVal);
+  } catch (e) {
+    return String(timeVal);
+  }
+}

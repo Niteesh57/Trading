@@ -6,12 +6,30 @@ import { MetricCard, TrendBadge } from './untitledui/MetricCard';
 import { formatCurrency, formatPercent, formatLargeNumber, formatVolume } from '../utils/formatters';
 import { StockHeroSkeleton } from './ui_layouts/GlassSkeleton';
 
-export default function StockHero({ overview, loading }) {
+function StockHero({ overview, loading }) {
+  const currPrice = overview?.currentPrice;
+
+  // Track real-time price tick flashes
+  const [priceFlash, setPriceFlash] = React.useState(null);
+  const prevPriceRef = React.useRef(currPrice);
+
+  React.useEffect(() => {
+    if (prevPriceRef.current !== undefined && currPrice !== undefined && prevPriceRef.current !== currPrice) {
+      if (currPrice > prevPriceRef.current) {
+        setPriceFlash('up');
+      } else {
+        setPriceFlash('down');
+      }
+      const timer = setTimeout(() => setPriceFlash(null), 650);
+      prevPriceRef.current = currPrice;
+      return () => clearTimeout(timer);
+    }
+    prevPriceRef.current = currPrice;
+  }, [currPrice]);
+
   if (loading || !overview) {
     return <StockHeroSkeleton />;
   }
-
-  if (!overview) return null;
 
   const isPositive = (overview.priceChange || 0) >= 0;
   const priceChangeText = `${isPositive ? '+' : ''}${formatCurrency(overview.priceChange)} (${formatPercent(overview.priceChangePct)})`;
@@ -19,7 +37,6 @@ export default function StockHero({ overview, loading }) {
   // 52-Week Range calculation
   const low52 = overview.fiftyTwoWeekLow;
   const high52 = overview.fiftyTwoWeekHigh;
-  const currPrice = overview.currentPrice;
   let rangePercent = 50;
   if (low52 && high52 && currPrice && high52 > low52) {
     rangePercent = Math.max(0, Math.min(100, ((currPrice - low52) / (high52 - low52)) * 100));
@@ -171,10 +188,50 @@ export default function StockHero({ overview, loading }) {
         {/* 3. Right Column: Real-Time Price & Momentum Badge */}
         <div className="hero-pricing-column">
           <div className="hero-price-display">
-            <span className="hero-price-label">Real-Time Price (USD)</span>
-            <div className="hero-current-price-val">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: '0.45rem' }}>
+              <span className="hero-price-label">Real-Time Price (USD)</span>
+              {overview.isLive && (
+                <span
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '4px',
+                    fontSize: '0.62rem',
+                    fontWeight: 700,
+                    color: '#10b981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                    padding: '1px 6px',
+                    borderRadius: '10px',
+                    border: '1px solid rgba(16, 185, 129, 0.3)',
+                    letterSpacing: '0.04em',
+                  }}
+                  title="Live real-time market stream active"
+                >
+                  <span
+                    style={{
+                      width: 5,
+                      height: 5,
+                      borderRadius: '50%',
+                      backgroundColor: '#10b981',
+                      boxShadow: '0 0 6px #10b981',
+                    }}
+                  />
+                  LIVE
+                </span>
+              )}
+            </div>
+
+            <div
+              className="hero-current-price-val"
+              style={{
+                transition: 'color 0.25s ease, text-shadow 0.25s ease',
+                color: priceFlash === 'up' ? '#10b981' : priceFlash === 'down' ? '#ef4444' : undefined,
+                textShadow: priceFlash === 'up' ? '0 0 12px rgba(16, 185, 129, 0.4)' : priceFlash === 'down' ? '0 0 12px rgba(239, 68, 68, 0.4)' : undefined,
+              }}
+            >
               {formatCurrency(overview.currentPrice)}
             </div>
+
             {overview.priceChange !== null && overview.priceChange !== undefined && (
               <TrendBadge
                 value={priceChangeText}
@@ -226,3 +283,6 @@ export default function StockHero({ overview, loading }) {
     </div>
   );
 }
+
+export default React.memo(StockHero);
+

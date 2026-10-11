@@ -15,7 +15,83 @@ import { formatCurrency, formatPercent } from '../../utils/formatters';
 import IndexVectorLogo from './IndexVectorLogo';
 import { IndexRibbonCardSkeleton } from '../ui_layouts/GlassSkeleton';
 
-export default function TopIndicesBar({
+function RefreshCountdownRing({ autoRefreshEnabled, onRefresh, isOpen, isRefreshing }) {
+  const [seconds, setSeconds] = useState(60);
+
+  useEffect(() => {
+    if (isRefreshing) {
+      setSeconds(60);
+    }
+  }, [isRefreshing]);
+
+  useEffect(() => {
+    if (!autoRefreshEnabled) return;
+    let timer = null;
+
+    const startTimer = () => {
+      if (timer) return;
+      timer = setInterval(() => {
+        setSeconds((prev) => {
+          if (prev <= 1) {
+            onRefresh?.();
+            return 60;
+          }
+          return prev - 1;
+        });
+      }, 1000);
+    };
+
+    const stopTimer = () => {
+      if (timer) {
+        clearInterval(timer);
+        timer = null;
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) stopTimer();
+      else startTimer();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    if (!document.hidden) startTimer();
+
+    return () => {
+      stopTimer();
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [autoRefreshEnabled, onRefresh]);
+
+  return (
+    <div className="refresh-countdown-pill" title="1-minute auto-refresh cycle">
+      <div className="refresh-ring-wrapper">
+        <svg className="refresh-ring-svg" width="18" height="18" viewBox="0 0 36 36">
+          <path
+            className="refresh-ring-bg"
+            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+            fill="none"
+            stroke="#e2e8f0"
+            strokeWidth="3.5"
+          />
+          <path
+            className="refresh-ring-progress"
+            strokeDasharray={`${((60 - seconds) / 60) * 100}, 100`}
+            d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+            fill="none"
+            stroke={isOpen ? '#10b981' : '#3b82f6'}
+            strokeWidth="3.5"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+      <span className="refresh-seconds-text">
+        {autoRefreshEnabled ? `${seconds}s` : 'Paused'}
+      </span>
+    </div>
+  );
+}
+
+function TopIndicesBar({
   indices = [],
   marketStatus = null,
   selectedIndex = 'SP500',
@@ -24,7 +100,6 @@ export default function TopIndicesBar({
   isRefreshing = false,
   autoRefreshEnabled = true,
   onToggleAutoRefresh,
-  secondsUntilRefresh = 60,
 }) {
   const scrollRef = useRef(null);
   const [previousPrices, setPreviousPrices] = useState({});
@@ -152,32 +227,12 @@ export default function TopIndicesBar({
 
         {/* 2. Auto-Refresh Controls & Timer */}
         <div className="indices-meta-right">
-          <div className="refresh-countdown-pill" title="1-minute auto-refresh cycle">
-            {/* Circular Progress Ring */}
-            <div className="refresh-ring-wrapper">
-              <svg className="refresh-ring-svg" width="18" height="18" viewBox="0 0 36 36">
-                <path
-                  className="refresh-ring-bg"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  fill="none"
-                  stroke="#e2e8f0"
-                  strokeWidth="3.5"
-                />
-                <path
-                  className="refresh-ring-progress"
-                  strokeDasharray={`${((60 - secondsUntilRefresh) / 60) * 100}, 100`}
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  fill="none"
-                  stroke={isOpen ? "#10b981" : "#3b82f6"}
-                  strokeWidth="3.5"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </div>
-            <span className="refresh-seconds-text">
-              {autoRefreshEnabled ? `${secondsUntilRefresh}s` : 'Paused'}
-            </span>
-          </div>
+          <RefreshCountdownRing
+            autoRefreshEnabled={autoRefreshEnabled}
+            onRefresh={onRefresh}
+            isOpen={isOpen}
+            isRefreshing={isRefreshing}
+          />
 
           {/* Pause / Resume Button */}
           <button
@@ -289,3 +344,5 @@ export default function TopIndicesBar({
     </div>
   );
 }
+
+export default React.memo(TopIndicesBar);

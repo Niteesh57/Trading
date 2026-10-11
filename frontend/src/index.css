@@ -600,8 +600,8 @@ body {
 .chart-card {
   position: relative;
   background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
   border: 1px solid rgba(226, 232, 240, 0.9);
   border-radius: 18px;
   box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.06), 0 2px 8px -2px rgba(15, 23, 42, 0.03);
@@ -614,6 +614,7 @@ body {
 
 .chart-viewport {
   position: relative;
+  z-index: 1;
   width: 100%;
   min-height: 450px;
   height: 450px;
@@ -638,6 +639,8 @@ body {
 }
 
 .chart-toolbar {
+  position: relative;
+  z-index: 50;
   padding: 0.75rem 1.25rem;
   border-bottom: 1px solid rgba(226, 232, 240, 0.85);
   display: flex;
@@ -3351,8 +3354,8 @@ body {
 .ui-liquid-glass {
   position: relative;
   background: rgba(255, 255, 255, 0.75);
-  backdrop-filter: blur(16px) saturate(180%);
-  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
   border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 14px;
   box-shadow: 
@@ -3372,8 +3375,8 @@ body {
 
 .ui-liquid-glass.high {
   background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(20px) saturate(190%);
-  -webkit-backdrop-filter: blur(20px) saturate(190%);
+  backdrop-filter: blur(10px) saturate(155%);
+  -webkit-backdrop-filter: blur(10px) saturate(155%);
 }
 
 .liquid-glass-specular {
@@ -3453,8 +3456,8 @@ body {
   right: 0;
   min-width: 205px;
   background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px) saturate(180%);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
   border: 1px solid rgba(226, 232, 240, 0.95);
   border-radius: 12px;
   box-shadow: 0 14px 34px -4px rgba(15, 23, 42, 0.14), 0 4px 12px -2px rgba(15, 23, 42, 0.04);
@@ -3630,8 +3633,8 @@ body {
 .glass-panel-elevated {
   position: relative;
   background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(18px) saturate(180%);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
   border: 1px solid rgba(226, 232, 240, 0.9);
   border-radius: 18px;
   box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.06), 0 2px 8px -2px rgba(15, 23, 42, 0.03);
@@ -3658,8 +3661,8 @@ body {
   gap: 0.35rem;
   padding: 6px;
   background: rgba(241, 245, 249, 0.7);
-  backdrop-filter: blur(14px) saturate(180%);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
   border: 1px solid rgba(226, 232, 240, 0.9);
   border-radius: 14px;
   box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.04);
@@ -3965,8 +3968,8 @@ body {
   height: 38px;
   padding: 0 1rem;
   background: rgba(255, 255, 255, 0.88);
-  backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  backdrop-filter: blur(12px) saturate(150%);
+  -webkit-backdrop-filter: blur(12px) saturate(150%);
   border: 1px solid rgba(226, 232, 240, 0.95);
   border-radius: 10px;
   color: #334155;
@@ -4003,8 +4006,8 @@ body {
 
 .glass-dropdown-menu {
   background: rgba(255, 255, 255, 0.97);
-  backdrop-filter: blur(24px) saturate(190%);
-  -webkit-backdrop-filter: blur(24px) saturate(190%);
+  backdrop-filter: blur(12px) saturate(155%);
+  -webkit-backdrop-filter: blur(12px) saturate(155%);
   border: 1px solid rgba(226, 232, 240, 0.95);
   border-radius: 14px;
   box-shadow: 0 18px 45px -4px rgba(15, 23, 42, 0.22), 0 6px 18px rgba(15, 23, 42, 0.08);
@@ -6106,6 +6109,94 @@ body {
   background: #10b981;
 }
 
+.sector-heatmap-cell {
+  cursor: pointer;
+}
+
+.sector-heatmap-cell.active-sector {
+  outline: 2px solid #6366f1;
+  box-shadow: 0 0 12px rgba(99, 102, 241, 0.35);
+  transform: translateY(-2px);
+}
+
+.sector-etf-tag {
+  font-size: 0.65rem;
+  font-weight: 700;
+  color: #475569;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+}
+
+.sector-theme-tag {
+  font-size: 0.62rem;
+  font-weight: 700;
+  color: #8b5cf6;
+  background: rgba(139, 92, 246, 0.12);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.reset-sector-filter-btn {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #ef4444;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.reset-sector-filter-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+}
+
+.movers-sector-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 4px 2px 14px 2px;
+  scrollbar-width: thin;
+}
+
+.mover-sector-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid var(--border-light, #e2e8f0);
+  background: rgba(255, 255, 255, 0.75);
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.mover-sector-pill:hover {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+  transform: translateY(-1px);
+}
+
+.mover-sector-pill.active {
+  background: #6366f1;
+  color: #ffffff;
+  border-color: #6366f1;
+  box-shadow: 0 3px 10px rgba(99, 102, 241, 0.35);
+}
+
+
 /* Constituents Tab Layout */
 .constituents-tab-layout {
   display: flex;
@@ -6549,9 +6640,9 @@ body {
   --glass-bg-dense:    rgba(255, 255, 255, 0.92);
   --glass-bg-light:    rgba(255, 255, 255, 0.68);
   --glass-bg-ultra:    rgba(255, 255, 255, 0.97);
-  --glass-blur:        blur(22px) saturate(180%);
+  --glass-blur:        blur(22px) saturate(150%);
   --glass-blur-light:  blur(14px) saturate(150%);
-  --glass-blur-heavy:  blur(32px) saturate(200%);
+  --glass-blur-heavy:  blur(16px) saturate(160%);
   --glass-border:      1px solid rgba(255, 255, 255, 0.78);
   --glass-border-soft: 1px solid rgba(226, 232, 240, 0.65);
   --glass-border-rim:  1px solid rgba(255, 255, 255, 0.90);
@@ -6573,8 +6664,8 @@ html, body, #root {
    ========================================================= */
 .top-header {
   background: rgba(255, 255, 255, 0.88) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border-bottom: 1px solid rgba(226, 232, 240, 0.55) !important;
   box-shadow: 0 1px 0 rgba(255,255,255,0.9), 0 4px 16px -4px rgba(15,23,42,0.04) !important;
 }
@@ -6600,8 +6691,8 @@ html, body, #root {
 /* Search Autocomplete Dropdown — Image 3 floating card style */
 .search-results-dropdown {
   background: rgba(255, 255, 255, 0.95) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  backdrop-filter: blur(12px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
   border: 1px solid rgba(226, 232, 240, 0.60) !important;
   border-radius: 16px !important;
   box-shadow: 0 20px 48px -8px rgba(15,23,42,0.08), 0 8px 16px -4px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.95) !important;
@@ -6616,8 +6707,8 @@ html, body, #root {
    ========================================================= */
 .watchlist-sidebar {
   background: rgba(248, 250, 252, 0.88) !important;
-  backdrop-filter: blur(24px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(180%) !important;
+  backdrop-filter: blur(12px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(150%) !important;
   border-right: 1px solid rgba(226, 232, 240, 0.55) !important;
   box-shadow: 2px 0 24px -4px rgba(15, 23, 42, 0.04) !important;
 }
@@ -6678,8 +6769,8 @@ html, body, #root {
    ========================================================= */
 .chart-card {
   background: rgba(255, 255, 255, 0.92) !important;
-  backdrop-filter: blur(24px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(200%) !important;
+  backdrop-filter: blur(12px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.60) !important;
   border-radius: 20px !important;
   box-shadow: var(--glass-shadow-md), inset 0 1px 0 rgba(255,255,255,0.96) !important;
@@ -6687,6 +6778,8 @@ html, body, #root {
 
 /* Chart Toolbar — glacial frosted header */
 .chart-toolbar {
+  position: relative !important;
+  z-index: 50 !important;
   background: rgba(248, 250, 252, 0.82) !important;
   backdrop-filter: blur(16px) !important;
   -webkit-backdrop-filter: blur(16px) !important;
@@ -6742,8 +6835,8 @@ html, body, #root {
 .stats-card,
 .signal-verdict-card {
   background: rgba(255,255,255,0.88) !important;
-  backdrop-filter: blur(18px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  backdrop-filter: blur(10px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   border-radius: 16px !important;
   box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,0.95) !important;
@@ -6803,8 +6896,8 @@ html, body, #root {
    ========================================================= */
 .tabs-navigation-strip {
   background: rgba(255,255,255,0.88) !important;
-  backdrop-filter: blur(18px) !important;
-  -webkit-backdrop-filter: blur(18px) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
   border: 1px solid rgba(226,232,240,0.60) !important;
   border-bottom: none !important;
   border-radius: 14px 14px 0 0 !important;
@@ -6823,8 +6916,8 @@ html, body, #root {
    ========================================================= */
 .glass-metric-card-elevated {
   background: rgba(255,255,255,0.86) !important;
-  backdrop-filter: blur(18px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  backdrop-filter: blur(10px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
   border: 1px solid rgba(226,232,240,0.65) !important;
   border-radius: 14px !important;
   box-shadow: var(--glass-shadow), inset 0 1px 0 rgba(255,255,255,0.96) !important;
@@ -6839,8 +6932,8 @@ html, body, #root {
 /* Modern Stock Hero — glacial elevated panel */
 .modern-stock-hero {
   background: rgba(255,255,255,0.90) !important;
-  backdrop-filter: blur(24px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(24px) saturate(200%) !important;
+  backdrop-filter: blur(12px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(12px) saturate(160%) !important;
   border: 1px solid rgba(226,232,240,0.65) !important;
   border-radius: 20px !important;
   box-shadow: var(--glass-shadow-md), inset 0 1px 1.5px rgba(255,255,255,0.98) !important;
@@ -6851,8 +6944,8 @@ html, body, #root {
    ========================================================= */
 .MuiDialog-paper {
   background: rgba(255,255,255,0.96) !important;
-  backdrop-filter: blur(32px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(200%) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
   border: 1px solid rgba(226,232,240,0.60) !important;
   border-radius: 24px !important;
   box-shadow: var(--glass-shadow-lg), inset 0 1px 0 rgba(255,255,255,1) !important;
@@ -6863,8 +6956,8 @@ html, body, #root {
    ========================================================= */
 .glass-bento-stock-card {
   background: rgba(255,255,255,0.82) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
   border: 1px solid rgba(226,232,240,0.70) !important;
   border-radius: 16px !important;
   box-shadow: 0 4px 16px -2px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.90) !important;
@@ -6900,8 +6993,8 @@ html, body, #root {
    ========================================================= */
 .top-indices-bar {
   background: rgba(255,255,255,0.84) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
   border-bottom: 1px solid rgba(226,232,240,0.55) !important;
   box-shadow: 0 2px 12px -4px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.95) !important;
 }
@@ -6925,8 +7018,8 @@ html, body, #root {
    ========================================================= */
 .glass-dropdown-menu {
   background: rgba(255,255,255,0.96) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226,232,240,0.60) !important;
   border-radius: 16px !important;
   box-shadow: 0 20px 48px -8px rgba(15,23,42,0.08), 0 8px 16px -4px rgba(15,23,42,0.04), inset 0 1px 0 rgba(255,255,255,0.96) !important;
@@ -6997,8 +7090,8 @@ html, body, #root {
    ========================================================= */
 .top-indices-bar-container {
   background: rgba(255,255,255,0.86) !important;
-  backdrop-filter: blur(20px) !important;
-  -webkit-backdrop-filter: blur(20px) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
 }
 .indices-meta-strip {
   background: rgba(248,250,252,0.80) !important;
@@ -7126,8 +7219,8 @@ html, body, #root {
   margin-bottom: 1.15rem !important;
   border-radius: 22px !important;
   background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow:
     0 4px 16px -2px rgba(15, 23, 42, 0.025),
@@ -7150,8 +7243,8 @@ html, body, #root {
   min-width: 215px !important;
   border-radius: 20px !important;
   background: rgba(255, 255, 255, 0.72) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
   border: 1px solid rgba(255, 255, 255, 0.85) !important;
   box-shadow:
     0 4px 16px -2px rgba(15, 23, 42, 0.03),
@@ -7193,8 +7286,8 @@ html, body, #root {
   padding: 1.85rem 2.4rem !important;
   border-radius: 24px !important;
   background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow:
     0 6px 20px -3px rgba(15, 23, 42, 0.035),
@@ -7277,8 +7370,8 @@ html, body, #root {
   padding: 1.25rem 1.4rem !important;
   border-radius: 20px !important;
   background: rgba(255, 255, 255, 0.70) !important;
-  backdrop-filter: blur(18px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+  backdrop-filter: blur(10px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(150%) !important;
   border: 1px solid rgba(255, 255, 255, 0.85) !important;
   box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.03), inset 0 1px 1px rgba(255, 255, 255, 0.95) !important;
   min-height: 110px !important;
@@ -7345,8 +7438,8 @@ html, body, #root {
   padding: 1.6rem 2.2rem !important;
   border-radius: 24px !important;
   background: rgba(255, 255, 255, 0.82) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.04), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
   margin-bottom: 0 !important;
@@ -7363,8 +7456,8 @@ html, body, #root {
   padding: 1.8rem 2.4rem !important;
   border-radius: 26px !important;
   background: rgba(255, 255, 255, 0.82) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.04), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
   margin-bottom: 0 !important;
@@ -7390,8 +7483,8 @@ html, body, #root {
   padding: 1.8rem 2.2rem !important;
   border-radius: 26px !important;
   background: rgba(255, 255, 255, 0.82) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.04), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
 }
@@ -7428,8 +7521,8 @@ html, body, #root {
   padding: 1.85rem 2.4rem !important;
   border-radius: 24px !important;
   background: rgba(255, 255, 255, 0.94) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow:
     0 6px 20px -3px rgba(15, 23, 42, 0.035),
@@ -7499,8 +7592,8 @@ html, body, #root {
 .hero-range-glass-card {
   padding: 1.1rem 1.4rem !important;
   background: rgba(248, 250, 252, 0.70) !important;
-  backdrop-filter: blur(20px) saturate(190%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(190%) !important;
+  backdrop-filter: blur(10px) saturate(155%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(155%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   border-radius: 20px !important;
   box-shadow:
@@ -7685,8 +7778,8 @@ html, body, #root {
 .chart-card {
   border-radius: 26px !important;
   background: rgba(255, 255, 255, 0.88) !important;
-  backdrop-filter: blur(32px) saturate(210%) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(210%) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow:
     0 24px 56px -12px rgba(15, 23, 42, 0.05),
@@ -7697,6 +7790,8 @@ html, body, #root {
   overflow: hidden !important;
 }
 .chart-toolbar {
+  position: relative !important;
+  z-index: 50 !important;
   padding: 1.1rem 1.6rem !important;
   gap: 1rem !important;
   background: rgba(248, 250, 252, 0.70) !important;
@@ -7721,8 +7816,8 @@ html, body, #root {
   gap: 0.55rem !important;
   border-radius: 22px !important;
   background: rgba(255, 255, 255, 0.85) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow:
     0 12px 32px -6px rgba(15, 23, 42, 0.06),
@@ -7761,8 +7856,8 @@ html, body, #root {
   padding: 1.85rem 2.2rem !important;
   border-radius: 26px !important;
   background: rgba(255, 255, 255, 0.82) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   box-shadow:
     0 16px 40px -10px rgba(15, 23, 42, 0.04),
@@ -7790,8 +7885,8 @@ html, body, #root {
   height: 64px !important;
   padding: 0 2rem !important;
   background: rgba(255, 255, 255, 0.86) !important;
-  backdrop-filter: blur(32px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(32px) saturate(200%) !important;
+  backdrop-filter: blur(16px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(160%) !important;
   border-bottom: 1px solid rgba(226, 232, 240, 0.55) !important;
   box-shadow:
     0 1px 0 rgba(255, 255, 255, 0.95),
@@ -7809,8 +7904,8 @@ html, body, #root {
 /* ── Watchlist Sidebar: Apple Translucent Sidebar ── */
 .modern-sidebar {
   background: rgba(248, 250, 252, 0.86) !important;
-  backdrop-filter: blur(28px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(180%) !important;
+  backdrop-filter: blur(14px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(150%) !important;
   border-right: 1px solid rgba(226, 232, 240, 0.55) !important;
   box-shadow: 4px 0 28px -6px rgba(15, 23, 42, 0.05) !important;
 }
@@ -7870,8 +7965,8 @@ html, body, #root {
 }
 .constituents-toolbar-glass {
   background: rgba(255, 255, 255, 0.82) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   border-radius: 22px !important;
   padding: 1.15rem 1.6rem !important;
@@ -7902,8 +7997,8 @@ html, body, #root {
 }
 .constituents-table-container {
   background: rgba(255, 255, 255, 0.84) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   border-radius: 26px !important;
   box-shadow:
@@ -7936,8 +8031,8 @@ html, body, #root {
 /* ── Options Chain Glass Polishing ── */
 .glass-metric-tile {
   background: rgba(255, 255, 255, 0.75) !important;
-  backdrop-filter: blur(16px) saturate(180%) !important;
-  -webkit-backdrop-filter: blur(16px) saturate(180%) !important;
+  backdrop-filter: blur(16px) saturate(150%) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(150%) !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   border-radius: 18px !important;
   padding: 0.75rem 1.15rem !important;
@@ -7949,8 +8044,8 @@ html, body, #root {
   overflow: hidden !important;
   border: 1px solid rgba(226, 232, 240, 0.65) !important;
   background: rgba(255, 255, 255, 0.84) !important;
-  backdrop-filter: blur(28px) saturate(200%) !important;
-  -webkit-backdrop-filter: blur(28px) saturate(200%) !important;
+  backdrop-filter: blur(14px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(160%) !important;
   box-shadow: 0 16px 40px -10px rgba(15, 23, 42, 0.04), inset 0 1px 1.5px rgba(255, 255, 255, 1) !important;
 }
 .styled-data-table th {
@@ -9639,3 +9734,214 @@ html, body, #root {
   align-items: center;
   gap: 0.5rem;
 }
+
+/* ==========================================================================
+   StockLogo Fallback Naming & Sector Treemap Heatmap Styles
+   ========================================================================== */
+
+.stock-naming-badge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.stock-naming-badge:hover {
+  transform: scale(1.04);
+}
+
+.stock-naming-text {
+  color: #ffffff;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  font-family: 'JetBrains Mono', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, monospace;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.stock-logo-frame {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.stock-logo-img {
+  object-fit: contain;
+}
+
+/* Sector View Toggle Group */
+.sector-view-toggle-group {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  gap: 2px;
+}
+
+.sector-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.sector-toggle-btn:hover {
+  color: #1e293b;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.sector-toggle-btn.active {
+  color: #0f172a;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+/* Finviz / TradingView Sector Treemap */
+.sector-treemap-outer {
+  background: #0d1117;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin-top: 0.75rem;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.22);
+}
+
+.sector-treemap-container {
+  position: relative;
+  width: 100%;
+  user-select: none;
+  background: #0d1117;
+}
+
+.treemap-tile {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid #0d1117;
+  cursor: pointer;
+  transition: filter 0.15s ease, transform 0.1s ease;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.treemap-tile:hover {
+  filter: brightness(1.22);
+  z-index: 5;
+}
+
+.treemap-tile.selected {
+  outline: 2px solid #38bdf8;
+  z-index: 10;
+  box-shadow: inset 0 0 14px rgba(56, 189, 248, 0.45);
+}
+
+.treemap-tile-inner {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 4px;
+  text-align: center;
+  box-sizing: border-box;
+}
+
+.treemap-tile-title {
+  color: #ffffff;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  line-height: 1.15;
+  margin: 0;
+  letter-spacing: -0.01em;
+}
+
+.treemap-tile-title.large {
+  font-size: 1.35rem;
+}
+
+.treemap-tile-title.medium {
+  font-size: 0.95rem;
+}
+
+.treemap-tile-title.small {
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 90%;
+}
+
+.treemap-tile-title.tiny {
+  font-size: 0.65rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 95%;
+}
+
+.treemap-tile-pct {
+  color: #ffffff;
+  font-family: 'JetBrains Mono', -apple-system, BlinkMacSystemFont, monospace;
+  font-weight: 700;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  letter-spacing: -0.01em;
+}
+
+.treemap-tile-pct.large {
+  font-size: 1.1rem;
+  margin-top: 4px;
+}
+
+.treemap-tile-pct.medium {
+  font-size: 0.85rem;
+  margin-top: 3px;
+}
+
+.treemap-tile-pct.small {
+  font-size: 0.7rem;
+  margin-top: 2px;
+}
+
+.treemap-tile-meta {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 5px;
+}
+
+.treemap-tile-badge {
+  font-size: 0.62rem;
+  font-weight: 800;
+  background: rgba(255, 255, 255, 0.2);
+  color: #f8fafc;
+  padding: 1px 5px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+}
+
+.treemap-tile-weight {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.75);
+  font-weight: 600;
+}
+

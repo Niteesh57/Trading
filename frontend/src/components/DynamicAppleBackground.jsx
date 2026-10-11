@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { getCurrentHourGradient, getHourlyGradient } from '../data/hourlyAppleGradients';
+import { getHourlyGradient } from '../data/hourlyAppleGradients';
+import { getUSEasternHour } from '../utils/usEasternTime';
 
 /**
  * DynamicAppleBackground
@@ -13,7 +14,7 @@ import { getCurrentHourGradient, getHourlyGradient } from '../data/hourlyAppleGr
  *    or syncing with live clock via 'reset-apple-hour-live'.
  */
 export default function DynamicAppleBackground() {
-  const [currentHour, setCurrentHour] = useState(() => new Date().getHours());
+  const [currentHour, setCurrentHour] = useState(() => getUSEasternHour());
   const [isManualOverride, setIsManualOverride] = useState(false);
   const [manualHour, setManualHour] = useState(null);
 
@@ -43,7 +44,7 @@ export default function DynamicAppleBackground() {
     const handleResetLive = () => {
       setIsManualOverride(false);
       setManualHour(null);
-      setCurrentHour(new Date().getHours());
+      setCurrentHour(getUSEasternHour());
     };
 
     window.addEventListener('set-apple-hour-preview', handleSetPreview);
@@ -58,8 +59,7 @@ export default function DynamicAppleBackground() {
   // Automatic hourly check: syncs with live clock every 30 seconds
   useEffect(() => {
     const checkClock = () => {
-      const now = new Date();
-      const currentH = now.getHours();
+      const currentH = getUSEasternHour();
       setCurrentHour((prev) => (prev !== currentH ? currentH : prev));
     };
 
@@ -71,6 +71,8 @@ export default function DynamicAppleBackground() {
     return () => clearInterval(interval);
   }, []);
 
+  const [isTransitioning, setIsTransitioning] = useState(false);
+
   // Whenever displayHour changes, smoothly crossfade between Layer A and Layer B
   useEffect(() => {
     if (prevHourRef.current === displayHour) {
@@ -81,6 +83,7 @@ export default function DynamicAppleBackground() {
 
     prevHourRef.current = displayHour;
     applyCssVariables(activePreset);
+    setIsTransitioning(true);
 
     setLayers((prev) => {
       if (prev.activeLayer === 'A') {
@@ -99,31 +102,35 @@ export default function DynamicAppleBackground() {
         };
       }
     });
+
+    const timer = setTimeout(() => {
+      setIsTransitioning(false);
+    }, 2600);
+
+    return () => clearTimeout(timer);
   }, [displayHour, activePreset]);
 
   return (
     <div className="dynamic-apple-background-canvas" aria-hidden="true">
-      {/* Layer A */}
+      {/* Layer A - Pure CSS Gradient (No heavy blurred orbs/canvases) */}
       <div
         className="dynamic-apple-layer"
         style={{
           background: layers.layerA.preset.gradient,
           opacity: layers.layerA.opacity,
+          willChange: isTransitioning ? 'opacity' : 'auto',
         }}
-      >
-        <AmbientOrbs orbs={layers.layerA.preset.orbs} />
-      </div>
+      />
 
-      {/* Layer B */}
+      {/* Layer B - Pure CSS Gradient */}
       <div
         className="dynamic-apple-layer"
         style={{
           background: layers.layerB.preset.gradient,
           opacity: layers.layerB.opacity,
+          willChange: isTransitioning ? 'opacity' : 'auto',
         }}
-      >
-        <AmbientOrbs orbs={layers.layerB.preset.orbs} />
-      </div>
+      />
 
       {/* Subtle Apple-style tactile noise/sheen overlay */}
       <div className="dynamic-apple-sheen" />

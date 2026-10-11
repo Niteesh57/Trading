@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import {
   Calendar,
   Filter,
@@ -14,7 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { formatCurrency, formatPercent, formatVolume } from '../../utils/formatters';
-import OptionsGraphs from './OptionsGraphs';
+const OptionsGraphs = lazy(() => import('./OptionsGraphs'));
 import OptionGeminiButton from '../Agent/OptionGeminiButton';
 import OptionsAgentModal from '../Agent/OptionsAgentModal';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
@@ -397,14 +397,16 @@ export default function OptionsTab({
 
       {/* 2. Visual Options Analytics & Payoff Simulator */}
       {(activeViewMode === 'graphs' || activeViewMode === 'both') && (
-        <OptionsGraphs
-          calls={calls}
-          puts={puts}
-          currentPrice={effectiveSpotPrice}
-          selectedExpiration={selected_expiration}
-          summary={summary}
-          onAnalyzeOption={(contract, type, strike) => handleOpenAgent(contract, type, strike)}
-        />
+        <Suspense fallback={<div className="glass-panel" style={{ padding: '32px', textAlign: 'center', opacity: 0.6, fontSize: '0.85rem' }}>Loading Options Analytics & Graphs…</div>}>
+          <OptionsGraphs
+            calls={calls}
+            puts={puts}
+            currentPrice={effectiveSpotPrice}
+            selectedExpiration={selected_expiration}
+            summary={summary}
+            onAnalyzeOption={(contract, type, strike) => handleOpenAgent(contract, type, strike)}
+          />
+        </Suspense>
       )}
 
       {/* 3. Options Data Table with Gemini AI Buttons */}

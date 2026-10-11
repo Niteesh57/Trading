@@ -518,11 +518,14 @@ def get_index_constituents(index_id: str, limit: int = 100, offset: int = 0) -> 
                 data_sql = """
                 SELECT 
                     c.symbol,
-                    COALESCE(p.name, s.name) AS company_name,
+                    CASE 
+                        WHEN s.name LIKE '%Class%' THEN s.name 
+                        ELSE COALESCE(p.name, s.name) 
+                    END AS company_name,
                     p.market_capitalization,
                     p.market_cap_tier,
-                    COALESCE(p.sector, c.sector) AS sector,
-                    p.sub_industry,
+                    COALESCE(c.sector, p.sector) AS sector,
+                    COALESCE(c.sub_industry, p.sub_industry) AS sub_industry,
                     p.logo_url,
                     p.current_price,
                     p.price_change_pct,
@@ -540,11 +543,14 @@ def get_index_constituents(index_id: str, limit: int = 100, offset: int = 0) -> 
                 data_sql = """
                 SELECT 
                     c.symbol,
-                    COALESCE(p.name, s.name) AS company_name,
+                    CASE 
+                        WHEN s.name LIKE '%Class%' THEN s.name 
+                        ELSE COALESCE(p.name, s.name) 
+                    END AS company_name,
                     p.market_capitalization,
                     p.market_cap_tier,
-                    COALESCE(p.sector, c.sector) AS sector,
-                    p.sub_industry,
+                    COALESCE(c.sector, p.sector) AS sector,
+                    COALESCE(c.sub_industry, p.sub_industry) AS sub_industry,
                     p.logo_url,
                     p.current_price,
                     p.price_change_pct,

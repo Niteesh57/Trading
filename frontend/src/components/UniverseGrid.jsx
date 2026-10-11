@@ -1,9 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search,
-  Eye,
-  EyeOff,
-  Layers,
   ArrowUpDown,
   X,
   ChevronLeft,
@@ -11,11 +8,9 @@ import {
   Compass,
   Sparkles
 } from 'lucide-react';
-import { Chip, Button, Tooltip } from '@mui/material';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BentoGrid } from './ui_layouts/BentoGrid';
 import { GlassDropdown } from './ui_layouts/GlassDropdown';
-import { ButtonCreativeTop } from './ui_layouts/ButtonCreativeTop';
 import StockSquareCard from './StockSquareCard';
 import { BentoStockCardSkeleton } from './ui_layouts/GlassSkeleton';
 import { matchesSector, GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
@@ -29,7 +24,7 @@ const SORT_OPTIONS = [
   { value: 'change', label: 'Top Movers (% Change)' },
 ];
 
-export default function UniverseGrid({
+function UniverseGrid({
   title = 'S&P 500 Index',
   subtitle = '500 Leading US Public Equities',
   stocks = [],
@@ -40,13 +35,6 @@ export default function UniverseGrid({
   onSelectSector,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [showPrices, setShowPrices] = useState(() => {
-    try {
-      return localStorage.getItem('quantpulse_universe_show_prices') === 'true';
-    } catch (e) {
-      return false;
-    }
-  });
   const [sortBy, setSortBy] = useState(() => {
     try {
       return localStorage.getItem('quantpulse_universe_sort_by') || 'market_cap';
@@ -54,39 +42,20 @@ export default function UniverseGrid({
       return 'market_cap';
     }
   });
-  const [visibleCount, setVisibleCount] = useState(BATCH_SIZE);
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Sync to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem('quantpulse_universe_show_prices', showPrices);
       localStorage.setItem('quantpulse_universe_sort_by', sortBy);
     } catch (e) {}
-  }, [showPrices, sortBy]);
+  }, [sortBy]);
 
   const sectorScrollRef = useRef(null);
-  const loadMoreSentinelRef = useRef(null);
 
-  // Compute live sector counts from all current stocks in this universe
-  const sectorCounts = useMemo(() => {
-    return computeSectorCounts(stocks || []);
-  }, [stocks]);
-
-  // Extract unique sectors that exist in current stocks list
-  const availableSectors = useMemo(() => {
-    const list = [{ name: 'All', count: stocks.length }];
-    GICS_SECTORS.forEach((sec) => {
-      const count = sectorCounts[sec.name] || 0;
-      if (count > 0) {
-        list.push({ name: sec.name, count });
-      }
-    });
-    return list;
-  }, [stocks, sectorCounts]);
-
-  // Reset visibleCount to 28 whenever stocks, search query, sector, or sort changes
+  // Reset currentPage to 1 whenever stocks, search query, sector, or sort changes
   useEffect(() => {
-    setVisibleCount(BATCH_SIZE);
+    setCurrentPage(1);
   }, [stocks, searchQuery, selectedSector, sortBy]);
 
   // Filter and sort stocks
@@ -127,32 +96,31 @@ export default function UniverseGrid({
     return result;
   }, [stocks, searchQuery, selectedSector, sortBy]);
 
-  // Sliced stocks for infinite scroll
+  // Compute live sector counts from all current stocks in this universe
+  const sectorCounts = useMemo(() => {
+    return computeSectorCounts(stocks || []);
+  }, [stocks]);
+
+  // Extract unique sectors that exist in current stocks list
+  const availableSectors = useMemo(() => {
+    const list = [{ name: 'All', count: stocks.length }];
+    GICS_SECTORS.forEach((sec) => {
+      const count = sectorCounts[sec.name] || 0;
+      if (count > 0) {
+        list.push({ name: sec.name, count });
+      }
+    });
+    return list;
+  }, [stocks, sectorCounts]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredAndSortedStocks.length / BATCH_SIZE));
+
+  // Current page stocks — maximum 28 items in DOM at any time
   const displayedStocks = useMemo(() => {
-    return filteredAndSortedStocks.slice(0, visibleCount);
-  }, [filteredAndSortedStocks, visibleCount]);
-
-  // Infinite Scroll IntersectionObserver
-  useEffect(() => {
-    if (!loadMoreSentinelRef.current) return;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries[0].isIntersecting) {
-          setVisibleCount((prev) => {
-            if (prev < filteredAndSortedStocks.length) {
-              return Math.min(prev + BATCH_SIZE, filteredAndSortedStocks.length);
-            }
-            return prev;
-          });
-        }
-      },
-      { rootMargin: '350px' }
-    );
-
-    observer.observe(loadMoreSentinelRef.current);
-    return () => observer.disconnect();
-  }, [filteredAndSortedStocks.length]);
+    const safePage = Math.min(currentPage, totalPages);
+    const startIdx = (safePage - 1) * BATCH_SIZE;
+    return filteredAndSortedStocks.slice(startIdx, startIdx + BATCH_SIZE);
+  }, [filteredAndSortedStocks, currentPage, totalPages]);
 
   // Horizontal scroll buttons for Sector Bar
   const handleScrollSectors = (direction) => {
@@ -167,24 +135,6 @@ export default function UniverseGrid({
       {/* 1. Header Banner */}
       <div className="universe-header-banner">
         <div className="universe-title-area">
-          <div className="universe-badge-row">
-            <span className="universe-type-tag">
-              <Layers size={13} />
-              Universe Explorer
-            </span>
-            <Chip
-              label={`${filteredAndSortedStocks.length} Constituents`}
-              size="small"
-              sx={{
-                height: 22,
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                backgroundColor: 'rgba(226, 232, 240, 0.7)',
-                backdropFilter: 'blur(8px)',
-                color: '#334155',
-              }}
-            />
-          </div>
           <h1 className="universe-main-title">{title}</h1>
           <p className="universe-subtitle">{subtitle}</p>
         </div>
@@ -210,17 +160,6 @@ export default function UniverseGrid({
               </button>
             )}
           </div>
-
-          {/* Toggle Prices vs Icon-Only using UI-Layouts ButtonCreativeTop */}
-          <ButtonCreativeTop
-            text={showPrices ? 'Prices Shown' : 'Icons Only'}
-            hoverText={showPrices ? 'Hide Prices' : 'Show Live Prices'}
-            icon={showPrices ? Eye : EyeOff}
-            variant={showPrices ? 'blue' : 'dark'}
-            active={showPrices}
-            size="sm"
-            onClick={() => setShowPrices(!showPrices)}
-          />
 
           {/* Custom Styled Liquid Glass Dropdown Menu */}
           <GlassDropdown
@@ -285,22 +224,22 @@ export default function UniverseGrid({
         </div>
       ) : filteredAndSortedStocks.length === 0 ? (
         <div className="universe-empty-state-glass">
-          <Layers size={40} color="var(--text-subtle)" />
+          <Search size={36} color="var(--text-subtle)" />
           <h3>No stocks match your filter</h3>
           <p>
             {selectedSector !== 'All' ? `No constituents found under "${selectedSector}".` : 'Try clearing your search query.'}
           </p>
-          <Button
-            variant="outlined"
-            size="small"
+          <button
+            type="button"
+            className="universe-clear-search-btn"
+            style={{ marginTop: '0.75rem', padding: '6px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem', color: '#475569' }}
             onClick={() => {
               setSearchQuery('');
               if (onSelectSector) onSelectSector('All');
             }}
-            sx={{ mt: 2, textTransform: 'none', fontWeight: 600 }}
           >
             Reset All Filters
-          </Button>
+          </button>
         </div>
       ) : (
         <>
@@ -310,20 +249,65 @@ export default function UniverseGrid({
                 key={stock.symbol}
                 stock={stock}
                 isSelected={stock.symbol === activeSymbol}
-                showPrice={showPrices}
                 onClick={onSelectStock}
               />
             ))}
           </BentoGrid>
 
-          {/* Sentinel element for Infinite Scroll */}
-          <div ref={loadMoreSentinelRef} className="universe-infinite-sentinel" />
+          {/* Tactical Bounded Pagination (Caps rendered DOM elements to max 28) */}
+          {totalPages > 1 && (
+            <div className="universe-pagination-glass" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', marginTop: '1.75rem', padding: '12px 20px', background: 'rgba(255,255,255,0.85)', borderRadius: '14px', border: '1px solid rgba(226,232,240,0.85)', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
+              <button
+                type="button"
+                className="pagination-btn"
+                disabled={currentPage <= 1}
+                onClick={() => {
+                  setCurrentPage((p) => Math.max(1, p - 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                style={{
+                  padding: '6px 16px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
+                  opacity: currentPage <= 1 ? 0.45 : 1,
+                  fontWeight: 600,
+                  fontSize: '0.8rem',
+                  color: '#334155',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                Previous
+              </button>
 
-          {/* Infinite Scroll Progress Indicator */}
-          {visibleCount < filteredAndSortedStocks.length && (
-            <div className="universe-infinite-loader-glass">
-              <div className="loading-spinner-small" />
-              <span>Showing {visibleCount} of {filteredAndSortedStocks.length} stocks • Scroll down to auto-load more</span>
+              <span style={{ fontSize: '0.82rem', color: '#475569', fontWeight: 600 }}>
+                Page {currentPage} of {totalPages} <span style={{ opacity: 0.6 }}>• ({filteredAndSortedStocks.length} constituents)</span>
+              </span>
+
+              <button
+                type="button"
+                className="pagination-btn"
+                disabled={currentPage >= totalPages}
+                onClick={() => {
+                  setCurrentPage((p) => Math.min(totalPages, p + 1));
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                style={{
+                  padding: '6px 16px',
+                  borderRadius: '8px',
+                  border: '1px solid #cbd5e1',
+                  background: '#ffffff',
+                  cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
+                  opacity: currentPage >= totalPages ? 0.45 : 1,
+                  fontWeight: 600,
+                  fontSize: '0.8rem',
+                  color: '#334155',
+                  transition: 'all 0.15s ease',
+                }}
+              >
+                Next
+              </button>
             </div>
           )}
         </>
@@ -331,3 +315,6 @@ export default function UniverseGrid({
     </div>
   );
 }
+
+export default React.memo(UniverseGrid);
+
