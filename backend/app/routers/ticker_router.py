@@ -7,7 +7,8 @@ from ..services.yfinance_service import (
     get_ticker_financials,
     get_ticker_analysts,
     get_ticker_news,
-    get_ticker_holders
+    get_ticker_holders,
+    get_ticker_estimates
 )
 
 router = APIRouter(prefix="/api/ticker", tags=["Yahoo Finance Ticker Intelligence"])
@@ -52,6 +53,12 @@ def get_analysts_endpoint(symbol: str):
     analyst_data = get_ticker_analysts(symbol)
     return analyst_data
 
+@router.get("/{symbol}/estimates")
+def get_estimates_endpoint(symbol: str):
+    """Get consensus EPS and revenue estimates, revision trends, and growth forecasts."""
+    estimates_data = get_ticker_estimates(symbol)
+    return estimates_data
+
 @router.get("/{symbol}/news")
 def get_news_endpoint(symbol: str):
     """Get recent news articles and media releases for the stock."""
@@ -63,3 +70,4 @@ def get_holders_endpoint(symbol: str):
     """Get institutional holders, major holders, and insider buy/sell transactions."""
     holders_data = get_ticker_holders(symbol)
     return holders_data
+

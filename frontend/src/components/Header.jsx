@@ -13,7 +13,8 @@ import {
   Sparkles,
   Users,
   Activity,
-  Calendar
+  Calendar,
+  Flame
 } from 'lucide-react';
 import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
@@ -53,10 +54,12 @@ export default function Header({
   // View switcher options for GlacialSwitch
   const viewOptions = [
     { value: 'indices',   label: 'Indices',       icon: Activity },
+    { value: 'scanner',   label: 'Scanner',       icon: Flame },
     { value: 'calendar',  label: 'Events & News', icon: Calendar },
     { value: 'universe',  label: 'Universe',      icon: LayoutGrid },
-    { value: 'investors', label: 'Profiles', icon: Users },
+    { value: 'investors', label: 'Profiles',      icon: Users },
   ];
+
 
   // Debounced search
   useEffect(() => {
@@ -100,7 +103,7 @@ export default function Header({
   };
 
   // Determine effective view for the switch (collapse 'ticker' into its parent context, highlight nothing)
-  const switchValue = ['indices', 'universe', 'investors', 'calendar'].includes(currentView) ? currentView : null;
+  const switchValue = ['indices', 'scanner', 'universe', 'investors', 'calendar'].includes(currentView) ? currentView : null;
 
   return (
     <header className="top-header">

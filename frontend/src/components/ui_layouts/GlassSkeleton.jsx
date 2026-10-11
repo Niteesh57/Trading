@@ -406,3 +406,45 @@ export function IndexStudioSkeleton() {
     </div>
   );
 }
+
+/**
+ * Estimates Tab Skeleton
+ */
+export function EstimatesTabSkeleton() {
+  return (
+    <div className="tab-content-panel glass-skeleton-card-wrap" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+      {/* 4 Top KPI Cards */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="stats-card" style={{ padding: '1.25rem' }}>
+            <GlassSkeleton width="110px" height="13px" borderRadius="4px" style={{ marginBottom: '8px' }} />
+            <GlassSkeleton width="85px" height="28px" borderRadius="6px" style={{ marginBottom: '6px' }} />
+            <GlassSkeleton width="140px" height="12px" borderRadius="4px" />
+          </div>
+        ))}
+      </div>
+
+      {/* Main Table Skeleton */}
+      <div className="stats-card" style={{ padding: '1.5rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+          <GlassSkeleton width="220px" height="18px" borderRadius="6px" />
+          <GlassSkeleton width="90px" height="18px" borderRadius="6px" />
+        </div>
+        <TableSkeleton rows={5} cols={6} />
+      </div>
+
+      {/* 2 Side-by-Side Panels */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
+        <div className="stats-card" style={{ padding: '1.5rem' }}>
+          <GlassSkeleton width="180px" height="18px" borderRadius="6px" style={{ marginBottom: '1.25rem' }} />
+          <TableSkeleton rows={4} cols={5} />
+        </div>
+        <div className="stats-card" style={{ padding: '1.5rem' }}>
+          <GlassSkeleton width="180px" height="18px" borderRadius="6px" style={{ marginBottom: '1.25rem' }} />
+          <TableSkeleton rows={4} cols={4} />
+        </div>
+      </div>
+    </div>
+  );
+}
+

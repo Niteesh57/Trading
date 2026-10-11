@@ -223,6 +223,28 @@ export async function getTickerHolders(symbol, signal = undefined) {
   return _fetch(url, CACHE_TTL.default, signal);
 }
 
+export async function getTickerEstimates(symbol, signal = undefined) {
+  const url = `${API_BASE}/ticker/${encodeURIComponent(symbol)}/estimates`;
+  return _fetch(url, CACHE_TTL.default, signal);
+}
+
+export async function getMorningScanner({ limit = 35, refresh = false } = {}, signal = undefined) {
+  const url = `${API_BASE}/scanner/morning?limit=${limit}${refresh ? '&refresh=true' : ''}`;
+  return _fetch(url, refresh ? 0 : CACHE_TTL.default, signal);
+}
+
+export async function getRvolLeaders({ minRvol = 1.5, limit = 25 } = {}, signal = undefined) {
+  const url = `${API_BASE}/scanner/rvol?min_rvol=${minRvol}&limit=${limit}`;
+  return _fetch(url, CACHE_TTL.default, signal);
+}
+
+export async function getOrbBreakouts({ direction = 'bullish', limit = 25 } = {}, signal = undefined) {
+  const url = `${API_BASE}/scanner/breakouts?direction=${direction}&limit=${limit}`;
+  return _fetch(url, CACHE_TTL.default, signal);
+}
+
+
+
 export async function getInvestors({ type = null, category = null, query = '', limit = 24, offset = 0 } = {}) {
   const params = new URLSearchParams();
   if (type && type !== 'ALL') params.set('type', type);

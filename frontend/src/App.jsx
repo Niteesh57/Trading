@@ -13,12 +13,14 @@ const IndicatorModalCenter = lazy(() => import('./components/IndicatorModalCente
 const InvestorsHub       = lazy(() => import('./components/Investors/InvestorsHub'));
 const IndexStudio        = lazy(() => import('./components/Indices/IndexStudio'));
 const MarketCalendar     = lazy(() => import('./components/Calendar/MarketCalendar'));
+const MorningScanner       = lazy(() => import('./components/Scanner/MorningScanner'));
 
 // ─── Lazy-loaded tab panels (only parsed when the tab is first opened) ───────
 const OverviewTab    = lazy(() => import('./components/Tabs/OverviewTab'));
 const OptionsTab     = lazy(() => import('./components/Tabs/OptionsTab'));
 const FinancialsTab  = lazy(() => import('./components/Tabs/FinancialsTab'));
 const AnalystsTab    = lazy(() => import('./components/Tabs/AnalystsTab'));
+const EstimatesTab   = lazy(() => import('./components/Tabs/EstimatesTab'));
 const NewsTab        = lazy(() => import('./components/Tabs/NewsTab'));
 const HoldersTab     = lazy(() => import('./components/Tabs/HoldersTab'));
 
@@ -31,6 +33,7 @@ import {
   getTickerOptions,
   getTickerFinancials,
   getTickerAnalysts,
+  getTickerEstimates,
   getTickerNews,
   getTickerHolders,
   getIndexConstituents,
@@ -45,6 +48,7 @@ import {
   Layers,
   FileText,
   Target,
+  DollarSign,
   Newspaper,
   ShieldCheck,
   LayoutGrid
@@ -133,6 +137,7 @@ function getLabelForState(state) {
   if (!state) return 'Indices Hub';
   const { view, symbol, selectedIndex, selectedTier, selectedInvestorId } = state;
   if (view === 'calendar') return 'Market Calendar';
+  if (view === 'scanner') return 'Morning Scanner';
   if (view === 'ticker') return symbol ? symbol.toUpperCase() : 'Stock Studio';
   if (view === 'indices') {
     const idxMap = {
@@ -586,6 +591,7 @@ export default function App() {
   const [optionsData, setOptionsData] = useState(null);
   const [financials, setFinancials] = useState(null);
   const [analystData, setAnalystData] = useState(null);
+  const [estimatesData, setEstimatesData] = useState(null);
   const [newsData, setNewsData] = useState(null);
   const [holdersData, setHoldersData] = useState(null);
 
@@ -595,6 +601,7 @@ export default function App() {
   const [loadingOptions, setLoadingOptions] = useState(false);
   const [loadingFinancials, setLoadingFinancials] = useState(false);
   const [loadingAnalysts, setLoadingAnalysts] = useState(false);
+  const [loadingEstimates, setLoadingEstimates] = useState(false);
   const [loadingNews, setLoadingNews] = useState(false);
   const [loadingHolders, setLoadingHolders] = useState(false);
 
@@ -639,6 +646,7 @@ export default function App() {
       setOptionsData(null);
       setFinancials(null);
       setAnalystData(null);
+      setEstimatesData(null);
       setNewsData(null);
       setHoldersData(null);
 
@@ -734,6 +742,10 @@ export default function App() {
           setLoadingAnalysts(true);
           const res = await getTickerAnalysts(activeSymbol, controller.signal);
           setAnalystData(res);
+        } else if (activeTab === 'estimates' && !estimatesData) {
+          setLoadingEstimates(true);
+          const res = await getTickerEstimates(activeSymbol, controller.signal);
+          setEstimatesData(res);
         } else if (activeTab === 'news' && !newsData) {
           setLoadingNews(true);
           const res = await getTickerNews(activeSymbol, controller.signal);
@@ -751,6 +763,7 @@ export default function App() {
         setLoadingOptions(false);
         setLoadingFinancials(false);
         setLoadingAnalysts(false);
+        setLoadingEstimates(false);
         setLoadingNews(false);
         setLoadingHolders(false);
       }
@@ -758,7 +771,7 @@ export default function App() {
 
     loadTabData();
     return () => { controller.abort(); };
-  }, [activeTab, activeSymbol, optionsData, financials, analystData, newsData, holdersData]);
+  }, [activeTab, activeSymbol, optionsData, financials, analystData, estimatesData, newsData, holdersData]);
 
   // 5. Indicator Toggle & Presets Handlers
   const handleToggleIndicator = (indicatorId) => {
@@ -847,7 +860,7 @@ export default function App() {
     navigateTo({
       view,
       selectedInvestorId: view === 'investors' ? null : selectedInvestorId,
-      navSection: view === 'calendar' ? 'indices' : navSection,
+      navSection: (view === 'calendar' || view === 'scanner') ? 'indices' : navSection,
     }, { push: true });
   }, [navigateTo, selectedInvestorId, navSection]);
 
@@ -872,6 +885,13 @@ export default function App() {
   const handleOpenCalendarView = useCallback(() => {
     navigateTo({
       view: 'calendar',
+      navSection: 'indices',
+    }, { push: true });
+  }, [navigateTo]);
+
+  const handleOpenScannerView = useCallback(() => {
+    navigateTo({
+      view: 'scanner',
       navSection: 'indices',
     }, { push: true });
   }, [navigateTo]);
@@ -961,6 +981,7 @@ export default function App() {
           universeStocks={universeStocks}
           currentView={currentView}
           onOpenCalendarView={handleOpenCalendarView}
+          onOpenScannerView={handleOpenScannerView}
         />
 
         {/* Content Workspace */}
@@ -983,6 +1004,13 @@ export default function App() {
             /* ================= VIEW 4: UNTITLED UI FINANCIAL CALENDAR ================= */
             <Suspense fallback={<TabFallback />}>
               <MarketCalendar onSelectStock={handleSelectStock} />
+            </Suspense>
+          )}
+
+          {currentView === 'scanner' && (
+            /* ================= VIEW: MORNING INTRADAY MOMENTUM SCANNER ================= */
+            <Suspense fallback={<TabFallback />}>
+              <MorningScanner onSelectStock={handleSelectStock} />
             </Suspense>
           )}
 
@@ -1094,6 +1122,14 @@ export default function App() {
                 </button>
 
                 <button
+                  className={`tab-nav-btn ${activeTab === 'estimates' ? 'active' : ''}`}
+                  onClick={() => setActiveTab('estimates')}
+                >
+                  <IosGlassIcon icon={DollarSign} variant="teal" size={26} />
+                  <span>Estimates & Revisions</span>
+                </button>
+
+                <button
                   className={`tab-nav-btn ${activeTab === 'news' ? 'active' : ''}`}
                   onClick={() => setActiveTab('news')}
                 >
@@ -1141,6 +1177,14 @@ export default function App() {
                     analystData={analystData}
                     currentPrice={overview?.currentPrice}
                     loading={loadingAnalysts}
+                  />
+                )}
+
+                {activeTab === 'estimates' && (
+                  <EstimatesTab
+                    estimatesData={estimatesData}
+                    currentPrice={overview?.currentPrice}
+                    loading={loadingEstimates}
                   />
                 )}
 

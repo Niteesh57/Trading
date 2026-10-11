@@ -1,416 +1,367 @@
-# Trading Dashboard — Feature Improvement Plan
+# Implementation Plan: Trading Platform Feature Enhancement & Architecture Roadmap
 
-## What We're Building & Why
-
-After a thorough audit of the entire codebase, I've mapped out exactly what the app already has, what's weak, and what high-value features yfinance (and your existing stack) can unlock **right now** — without adding new external dependencies.
-
----
-
-## 🗺️ Current State Summary
-
-| Area | What Exists | Quality |
-|------|-------------|---------|
-| **Price Charts** | OHLCV + RSI, MACD, BB, SMA/EMA, ATR, CCI, Hull MA, Keltner, Donchian, Valeyre | ⭐⭐⭐⭐⭐ Excellent |
-| **Options Chain** | Full call/put chain, IV, OI, AI contract analyzer | ⭐⭐⭐⭐ Strong |
-| **Financials** | Income/Balance/CashFlow (annual + quarterly) | ⭐⭐⭐⭐ Strong |
-| **Analysts** | Price targets, recommendations, upgrades/downgrades | ⭐⭐⭐ Good |
-| **Holders** | Institutional, insider, major | ⭐⭐⭐ Good |
-| **Market Screener** | Sector/theme movers, gainers/losers | ⭐⭐⭐ Partial |
-| **Calendar** | Earnings, IPOs, splits, economic events | ⭐⭐⭐⭐ Strong |
-| **Investors Hub** | Profiles, holdings, activity | ⭐⭐⭐⭐ Strong |
-| **Live Streaming** | TradingView WebSocket → Yahoo fallback | ⭐⭐⭐⭐ Strong |
-| **Intraday Scanner** | ❌ Missing | — |
-| **Portfolio Watchlist** | Sidebar (watchlist only, no P&L) | ⭐⭐ Weak |
-| **EPS/Revenue Estimates** | ❌ Not exposed via API | — |
-| **ESG/Sustainability** | ❌ Missing | — |
-| **Relative Strength** | ❌ Missing | — |
-| **Multi-Stock Compare** | ❌ Missing | — |
-| **Stock Screener (Custom)** | ❌ No custom filter UI | — |
+## Goal Description
+Build the next major evolution of the QuantPulse Trading Platform. This plan updates the previous feature plan by:
+1. **Acknowledging Completed Work**: Formally integrating the completed **1-Minute Timeframe**, **Multi-Resolution Engine (1s to 1W)**, **All Candle Varieties** (Heikin-Ashi, Hollow, OHLC, Line, Area, Baseline), **Live WebSocket Aggregator**, and existing **Options Max Pain & Wall Analytics**.
+2. **Preserving Critical Code**: Explicitly retaining `WorkAround/`, `test.py`, and `test1.py` in the local codebase (scratch scrapers, sync pipelines, and diagnostic tools) as instructed by the user, while making Git tracking optional.
+3. **Phased Implementation of High-Value Features**:
+   - **Feature 1**: Morning Intraday Momentum Scanner (Top gappers, RVOL, VWAP, ORB breakouts).
+   - **Feature 2**: Custom Stock Screener UI (Visual drag-and-drop / filter builder using `yf.screen()` and `EquityQuery`).
+   - **Feature 3**: EPS & Revenue Estimates Tab (Analyst quarterly estimates, revisions heatmap, growth trends).
+   - **Feature 4**: Relative Strength & Multi-Stock Compare (Overlay 2–4 peers and benchmark % returns on chart).
+   - **Feature 5**: Portfolio Tracker & Watchlist Upgrade (Positions, cost basis, real-time unrealized P&L via WebSocket).
+   - **Feature 6**: ESG / Sustainability Tab (Environmental, Social, Governance risk scores and controversy level).
+   - **Feature 7**: Shared Architecture Utilities (`utils.py` consolidation for `clean_val` and `sanitize_for_json`).
 
 ---
 
-## 🔴 What to Remove / Deprecate
+## User Review Required
 
-| Item | Why Remove |
-|------|-----------|
-| `WorkAround/` directory | Appears to be scratch/debug files — dead code |
-| `test.py` / `test1.py` in root | Debug test files not part of the app |
-| Estimated gainers/losers (`gainers_est = 65 if chg_pct > 0.5...`) | Fake data in `screener_service.py` — replace with real yfinance advance/decline |
-| Duplicate `clean_val()` functions | Defined in 3 places (`yfinance_service.py`, `technical_analysis.py`, `calendar_service.py`) — consolidate into one shared `utils.py` |
+> [!IMPORTANT]
+> **Preservation of `WorkAround/` and `test.py` / `test1.py`**:
+> As instructed, `WorkAround/` (containing database scrapers, sync pipelines, and `trading.db`) and root test files (`test.py`, `test1.py`) **will NOT be deleted or modified**. They remain intact in the local project directory. In `.gitignore`, `test*` is already ignored, ensuring local debug scripts do not pollute version control.
 
----
-
-## ✅ Feature Roadmap (Prioritized)
-
----
-
-## Feature 1 — Morning Intraday Scanner 🔥 HIGH PRIORITY
-
-**What it does:** Every morning, ranks the top stocks by momentum score using relative volume, gap %, VWAP position, opening-range breakout, and market relative strength. Produces a **"Today's Watchlist"** view.
-
-**Why it matters:** This is the single most requested pattern in trading UIs — "what should I look at today?"
-
-### Backend: `backend/app/services/scanner_service.py` [NEW]
-
-```python
-# Computes for each stock:
-#   - gap_pct: (open - prev_close) / prev_close × 100
-#   - rvol: current_volume / avg_volume
-#   - vwap_position: price vs VWAP
-#   - opening_range_signal: ORB breakout detection
-#   - relative_strength: stock_return - index_return
-#   - momentum_score: composite 0-10 score
-```
-
-```python
-# Key yfinance calls used:
-yf.screen("most_actives", count=100)          # Universe
-yf.download(symbols, period="2d", interval="1m")  # Intraday data
-# RVOL = today's 10AM volume / historical avg 10AM volume
-# Gap = open vs prev close
-# VWAP = cumulative(price × volume) / cumulative(volume)
-```
-
-### Backend: `backend/app/routers/scanner_router.py` [NEW]
-```
-GET /api/scanner/morning    → Top 20 momentum stocks with scores
-GET /api/scanner/rvol       → High relative volume screener
-GET /api/scanner/breakouts  → ORB breakouts with options liquidity filter
-```
-
-### Frontend: `frontend/src/components/Scanner/MorningScanner.jsx` [NEW]
-```
-Scores displayed as colored rank bars (1–10)
-Each card shows: Symbol, Score, Gap%, RVOL, VWAP status, Options liquidity
-Click → opens Stock Studio for that ticker
-```
+> [!IMPORTANT]
+> **Implementation Priority Order**:
+> We recommend tackling the remaining features in the following order:
+> 1. **Phase 1: EPS & Revenue Estimates Tab** (Fastest high-value data addition — yfinance data is rich and ready).
+> 2. **Phase 2: Morning Intraday Momentum Scanner** (High trading value — directly leverages newly built 1m bars and WebSocket engine).
+> 3. **Phase 3: Custom Stock Screener UI** (Expands universe discovery with interactive multi-filter queries).
+> 4. **Phase 4: Multi-Stock Compare & Relative Strength** (Adds comparative intelligence to `TradingChart.jsx`).
+> 5. **Phase 5: Portfolio Tracker & Watchlist Upgrade** (Real-time P&L tracking from streaming ticks).
+> 6. **Phase 6: ESG / Sustainability Tab** (Corporate governance and sustainability ratings).
+> 7. **Phase 7: Codebase Utilities Consolidation** (Refactoring `clean_val` / `sanitize_for_json` into `backend/app/utils.py`).
 
 ---
 
-## Feature 2 — Custom Stock Screener UI 🔥 HIGH PRIORITY
+## 🗺️ Current Platform Status & Audit
 
-**What it does:** A drag-and-drop filter builder using `yf.screen()` with `EquityQuery` that lets users construct custom screens like "P/E < 20 AND Revenue Growth > 25% AND Market Cap > $10B".
-
-**Why it matters:** You have the backend screener infrastructure (`screener_service.py`) but zero UI for custom queries — it only shows predefined screens.
-
-### Backend: `backend/app/routers/screener_router.py` [NEW]
-
-```python
-POST /api/screener/custom
-{
-  "filters": [
-    {"field": "peratio.lasttwelvemonths", "op": "lte", "value": 20},
-    {"field": "epsgrowth.annual", "op": "gte", "value": 0.25}
-  ],
-  "sort_field": "percentchange",
-  "size": 50
-}
-```
-
-```python
-# Translates to:
-query = EquityQuery("and", [
-    EquityQuery("lte", ["peratio.lasttwelvemonths", 20]),
-    EquityQuery("gte", ["epsgrowth.annual", 0.25])
-])
-results = yf.screen(query, sortField="percentchange", size=50)
-```
-
-```
-GET /api/screener/presets   → List of built-in presets
-GET /api/screener/fields    → Available filter fields with type metadata
-```
-
-### Frontend: `frontend/src/components/Screener/StockScreener.jsx` [NEW]
-```
-Left panel:   Filter builder (add/remove conditions, field selector, operator, value)
-Right panel:  Live results table with sparklines
-Top bar:      Preset selector (aggressive_small_caps, growth_technology, etc.)
-Export:       Copy tickers to watchlist button
-```
+| Feature Area | Status in Codebase | Quality / Notes |
+| :--- | :--- | :--- |
+| **Price Charts & Timeframes** | ✅ **COMPLETE** | 1s, 2s, 3s, 5s, 15s, 30s, 1m, 2m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W with native & aggregated streaming |
+| **Candle Varieties** | ✅ **COMPLETE** | Solid Candles, Hollow, Heikin-Ashi, OHLC Bars, Line, Area, Baseline |
+| **Technical Indicators** | ✅ **COMPLETE** | 80+ indicators with dynamic oscillator sub-panes |
+| **Options Analytics** | ✅ **PARTIALLY COMPLETE** | Full chain, IV, OI, Calls vs Puts, Max Pain target & Institutional Walls already in `OptionsGraphs.jsx` |
+| **Financial Statements** | ✅ **COMPLETE** | Income, Balance Sheet, Cash Flow (Annual & Quarterly) |
+| **Analysts & Targets** | ✅ **COMPLETE** | Price targets, recommendation trends, upgrades/downgrades |
+| **Holders & Insiders** | ✅ **COMPLETE** | Institutional holders, insider transactions, major holders |
+| **Indices & Universe Hub** | ✅ **COMPLETE** | SP500, NASDAQ100, DJIA, SP400, SP600, Market Cap Tiers |
+| **Market Calendar** | ✅ **COMPLETE** | Earnings, IPOs, splits, economic events |
+| **Investors Hub** | ✅ **COMPLETE** | Institutional profiles, portfolios, 13F filings |
+| **Live WebSocket Streaming** | ✅ **COMPLETE** | Real-time quote ticks & bar updates via TradingView protocol |
+| **Morning Intraday Scanner** | ❌ **PLANNED** | High priority: RVOL, gap %, VWAP position, ORB breakout |
+| **Custom Stock Screener UI** | ❌ **PLANNED** | High priority: Visual filter builder with `yf.screen()` / `EquityQuery` |
+| **EPS & Revenue Estimates** | ❌ **PLANNED** | High priority: Forward EPS/Rev estimates, revisions, trend |
+| **Compare Mode / Relative Strength** | ❌ **PLANNED** | Medium-high priority: Multi-symbol overlay and RS vs SPY |
+| **Portfolio Tracker** | ❌ **PLANNED** | Medium priority: Positions, avg cost, real-time P&L |
+| **ESG / Sustainability Tab** | ❌ **PLANNED** | Medium priority: E/S/G risk breakdown, controversy level |
 
 ---
 
-## Feature 3 — EPS & Revenue Estimates + Earnings Momentum Tab 🔥 HIGH PRIORITY
-
-**What it does:** Exposes the yfinance earnings estimates data (which is fully available but not wired up) — EPS estimates by quarter, revenue estimates, EPS revisions, EPS trend (7/30/60/90 day), and growth estimates.
-
-**Why it matters:** This is one of the richest datasets in yfinance and currently **completely absent** from the UI despite being used heavily by analysts.
-
-### Backend: Extend `yfinance_service.py` → `get_ticker_estimates()`
-
-```python
-def get_ticker_estimates(symbol: str) -> Dict[str, Any]:
-    t = yf.Ticker(symbol)
-    return {
-        "earnings_estimate": sanitize_for_json(t.earnings_estimate),
-        "revenue_estimate":  sanitize_for_json(t.revenue_estimate),
-        "eps_trend":         sanitize_for_json(t.eps_trend),
-        "eps_revisions":     sanitize_for_json(t.eps_revisions),
-        "growth_estimates":  sanitize_for_json(t.growth_estimates),
-    }
-```
-
-### Backend: New route in `ticker_router.py`
-```
-GET /api/ticker/{symbol}/estimates
-```
-
-### Frontend: New tab in Stock Studio
-```
-"Estimates" tab (between Analysts and News)
-Shows: EPS estimate table per quarter, Revenue estimate table,
-       EPS revision heatmap (up vs down 7/30/60/90d),
-       Growth estimate comparison (stock vs sector vs S&P)
-```
-
----
-
-## Feature 4 — Relative Strength & Multi-Stock Comparison 🔥 MEDIUM-HIGH
-
-**What it does:**
-1. **Relative Strength Panel**: In the chart view, overlay the stock's % return vs S&P 500 / sector ETF to show when a stock is leading or lagging the market.
-2. **Compare Mode**: Allow adding 2–4 tickers to overlay normalized % returns on a single chart.
-
-### Backend: Extend `yfinance_service.py` → `get_relative_strength()`
-
-```python
-def get_relative_strength(symbol: str, benchmark: str = "SPY", period: str = "6mo") -> Dict:
-    # Uses yf.download([symbol, benchmark], period=period, interval="1d")
-    # Calculates:
-    #   - stock_return_series: (price / price[0] - 1) × 100
-    #   - benchmark_return_series: same for benchmark
-    #   - relative_strength: stock_return - benchmark_return
-    #   - rs_score: current relative strength vs 52-week range
-```
-
-### Frontend: Extend `TradingChart.jsx`
-```
-"Compare" button in chart toolbar → opens symbol search
-Normalized % return overlay (rebased to 0%)
-Relative strength panel below main chart (existing sub-chart area)
-Color-coded: green when outperforming, red when underperforming
-```
-
----
-
-## Feature 5 — Watchlist → Portfolio Tracker Upgrade 🔥 MEDIUM
-
-**What it does:** Upgrades the existing `WatchlistSidebar` from a simple symbol list to a proper **Portfolio Tracker** with:
-- Position entry (buy price, quantity, date)
-- Real-time unrealized P&L with live price updates (already streaming!)
-- Total portfolio value, day P&L, total return
-- Allocation pie chart
-
-**Why it matters:** The live WebSocket infrastructure is already in place — it just streams prices that disappear into nowhere for portfolio tracking.
-
-### Frontend: Extend `WatchlistSidebar.jsx`
-
-```diff
-// Current: just symbol list
-- const [watchlist, setWatchlist] = useState(['AAPL', 'NVDA', ...])
-
-// New: positions with cost basis
-+ const [positions, setPositions] = useState([
-+   { symbol: 'AAPL', qty: 10, avgCost: 180.50, addedAt: '2024-01-15' }
-+ ])
-
-// New: portfolio metrics using live prices
-+ const portfolioValue = positions.reduce((sum, pos) => {
-+   const livePrice = livePrices[pos.symbol] || pos.avgCost
-+   return sum + (livePrice * pos.qty)
-+ }, 0)
-```
-
-### Data persistence: `localStorage` with JSON serialization (no backend changes needed)
-
----
-
-## Feature 6 — ESG / Sustainability Tab 🟡 MEDIUM
-
-**What it does:** Adds a new "ESG" tab to the Stock Studio using `stock.sustainability` from yfinance, showing environmental, social, governance scores, controversy scores, and peer comparison.
-
-**Why it matters:** Increasingly requested by institutional and retail investors for screening.
-
-### Backend: Extend `yfinance_service.py` → `get_ticker_esg()`
-
-```python
-def get_ticker_esg(symbol: str) -> Dict[str, Any]:
-    t = yf.Ticker(symbol)
-    sust = getattr(t, 'sustainability', None)
-    return {
-        "symbol": symbol,
-        "esg_scores": sanitize_for_json(sust) if sust is not None else {},
-        "has_esg": sust is not None and not (hasattr(sust, 'empty') and sust.empty)
-    }
-```
-
-### Frontend: New tab in Stock Studio (after HoldersTab)
-```
-Radial/gauge charts for E/S/G individual scores
-Controversy level badge
-ESG vs sector average comparison bar
-```
-
----
-
-## Feature 7 — Options Greeks & Max Pain Calculator 🟡 MEDIUM
-
-**What it does:** Adds computed options analytics on top of the existing option chain data:
-- **Max Pain**: the strike price at which option buyers lose the most (calculated from open interest)
-- **IV Skew**: ATM vs OTM IV comparison chart
-- **Put/Call Ratio trend**: P/C ratio over time across expirations
-- **Gamma exposure**: approximate dealer gamma by strike
-
-**Why it matters:** You already have the full option chain data — these analytics are pure computation on existing data with no new API calls.
-
-### Backend: New `options_analytics.py` utility
-
-```python
-def compute_max_pain(calls: List[Dict], puts: List[Dict], strikes: List[float]) -> Dict:
-    """
-    Max Pain = strike where total dollar loss to option buyers is minimized.
-    For each strike S:
-      call_loss = Σ (call OI × max(0, S - strike))
-      put_loss  = Σ (put OI × max(0, strike - S))
-      total     = call_loss + put_loss
-    Max pain = strike with minimum total.
-    """
-```
-
-### Frontend: Extend `OptionsTab.jsx`
-```
-New "Analytics" sub-panel below the chain table:
-  - Max Pain strike line on OI chart
-  - IV surface/skew chart (strike vs IV for calls and puts)
-  - P/C ratio gauge
-```
-
----
-
-## 🗑️ Files to Clean Up / Refactor
-
-### [DELETE] `c:\Users\venka\Trading\test.py`
-### [DELETE] `c:\Users\venka\Trading\test1.py`
-### [DELETE] `c:\Users\venka\Trading\WorkAround\` (entire directory if it's scratch)
-
-### [NEW] `backend/app/utils.py` — Shared utilities
-```diff
-+ def clean_val(v): ...          # Moved from 3 separate files
-+ def sanitize_for_json(obj): ... # Single canonical source
-+ def df_to_json_records(df): ...
-```
-
-### [MODIFY] `backend/app/services/screener_service.py`
-```diff
-- # Estimate advance/decline distribution per sector for clean mini-bar rendering
-- gainers_est = 65 if chg_pct > 0.5 else 55 if chg_pct > 0 else 40 if chg_pct > -0.5 else 25
-- losers_est = 100 - gainers_est
-+ # Fetch real advance/decline from yf.Sector() API
-+ sector_obj = yf.Sector(cfg["yfinance_sector"])
-+ real_advance = sector_obj.overview.get("advancers", None)
-```
-
----
-
-## Implementation Order (Recommended)
+## Architecture Flow
 
 ```mermaid
-graph TD
-    A[Phase 1 — Cleanup & Refactor] --> B[Phase 2 — EPS Estimates Tab]
-    B --> C[Phase 3 — Custom Screener UI]
-    C --> D[Phase 4 — Morning Scanner]
-    D --> E[Phase 5 — Portfolio Tracker]
-    E --> F[Phase 6 — Relative Strength]
-    F --> G[Phase 7 — ESG Tab]
-    G --> H[Phase 8 — Options Analytics]
-```
+flowchart TD
+    subgraph Data Sources
+        YF[Yahoo Finance API / yfinance]
+        TV[TradingView WebSocket Stream]
+        LDB[(SQLite / Azure SQL Database)]
+    end
 
-| Phase | Effort | Value |
-|-------|--------|-------|
-| 1. Cleanup/Refactor | 1–2h | Codebase health |
-| 2. EPS Estimates Tab | 2–3h | ⭐⭐⭐⭐⭐ High |
-| 3. Custom Screener UI | 4–6h | ⭐⭐⭐⭐⭐ High |
-| 4. Morning Scanner | 5–8h | ⭐⭐⭐⭐⭐ High |
-| 5. Portfolio Tracker | 3–4h | ⭐⭐⭐⭐ High |
-| 6. Relative Strength | 3–4h | ⭐⭐⭐⭐ High |
-| 7. ESG Tab | 2–3h | ⭐⭐⭐ Medium |
-| 8. Options Analytics | 3–5h | ⭐⭐⭐⭐ High |
+    subgraph Backend Services
+        HistSvc[yfinance_service.py: History & Fundamentals]
+        LiveSvc[live_market_service.py: 1m & Sub-Minute Ticks]
+        ScanSvc[NEW: scanner_service.py: RVOL, Gap, VWAP, ORB]
+        ScreenSvc[screener_service.py: Custom EquityQuery Screener]
+        Utils[NEW: utils.py: Cleaners & Sanitizers]
+    end
+
+    subgraph API Routers
+        TickerRtr[ticker_router.py: Estimates & ESG Endpoints]
+        ScanRtr[NEW: scanner_router.py: Intraday Scanner Endpoints]
+        ScreenRtr[NEW: screener_router.py: Custom Screen Endpoints]
+        WSRtr[websocket_router.py: Real-Time Broadcast]
+    end
+
+    subgraph Frontend Components
+        AppNav[App.jsx: Navigation Dock & State]
+        Chart[TradingChart.jsx: 1m/Seconds + Compare Mode + RS]
+        ScannerView[NEW: MorningScanner.jsx: Intraday Momentum]
+        ScreenerView[NEW: StockScreener.jsx: Visual Query Builder]
+        EstTab[NEW: EstimatesTab.jsx: EPS/Rev Estimates & Revisions]
+        ESGTab[NEW: ESGTab.jsx: Sustainability Ratings]
+        PortSidebar[WatchlistSidebar.jsx: Positions & Live P&L]
+    end
+
+    YF --> HistSvc
+    YF --> ScanSvc
+    YF --> ScreenSvc
+    TV --> LiveSvc
+    LDB --> HistSvc
+    LDB --> ScanSvc
+
+    HistSvc --> TickerRtr
+    ScanSvc --> ScanRtr
+    ScreenSvc --> ScreenRtr
+    LiveSvc --> WSRtr
+
+    TickerRtr --> EstTab
+    TickerRtr --> ESGTab
+    ScanRtr --> ScannerView
+    ScreenRtr --> ScreenerView
+    WSRtr --> Chart
+    WSRtr --> PortSidebar
+    HistSvc --> Chart
+    AppNav --> ScannerView
+    AppNav --> ScreenerView
+    AppNav --> EstTab
+    AppNav --> ESGTab
+```
 
 ---
 
-## Open Questions
+## Proposed Changes (By Feature Area)
 
-> [!IMPORTANT]
-> **Q1: Intraday Scanner — US stocks or Indian (NSE/BSE)?**
-> Your Gemini conversation references Indian options/NSE specifically. If NSE, yfinance has limited intraday reliability for Indian tickers — we'd need to scope this carefully or use `.NS` suffix stocks.
+---
 
-> [!IMPORTANT]
-> **Q2: Portfolio Tracker — localStorage only or DB-backed?**
-> LocalStorage is simple and instant (no backend work). DB-backed allows multi-device sync but needs auth. Which do you prefer?
+### Feature 1: Morning Intraday Momentum Scanner 🔥 HIGH PRIORITY
 
-> [!IMPORTANT]
-> **Q3: Screener — should it filter from your local SQLite DB first, or go directly to yfinance?**
-> Local DB is faster but limited to your pre-loaded universe. yfinance `EquityQuery` can screen the full US market.
+**Goal**: Calculate and deliver an actionable intraday watchlist ranked by momentum score every trading morning using 1-minute candles and real-time tick volume.
 
-> [!WARNING]
-> **Q4: Which features should we implement FIRST?** The plan above is ordered by my recommendation, but you should decide priority. Would you like to start with the **EPS Estimates** tab (easiest, highest data value), the **Morning Scanner** (most impactful for trading), or the **Custom Screener** (broadest utility)?
+#### [NEW] [backend/app/services/scanner_service.py](file:///c:/Users/venka/Trading/backend/app/services/scanner_service.py)
+* Universe selection: Top active US stocks from benchmark universe (`SP500` + `NASDAQ100` + most active liquid stocks).
+* Metrics calculated:
+  - **Gap %**: `(today_open - prev_close) / prev_close * 100`
+  - **RVOL (Relative Volume)**: `today_cumulative_volume / (20d_avg_volume_at_current_time)`
+  - **VWAP Position**: `(current_price - vwap) / vwap * 100` where $\text{VWAP} = \frac{\sum (P \times V)}{\sum V}$
+  - **Opening Range Breakout (ORB)**: Detects whether price is breaking above the high of the first 15m/30m of trading.
+  - **Relative Strength**: Stock session % return minus SPY session % return.
+  - **Composite Score (1–10)**: Weighted normalization of RVOL (30%), Gap% (25%), VWAP status (20%), and ORB breakout status (25%).
+
+#### [NEW] [backend/app/routers/scanner_router.py](file:///c:/Users/venka/Trading/backend/app/routers/scanner_router.py)
+* `GET /api/scanner/morning`: Returns top 20 momentum-ranked stocks with full metric breakdown.
+* `GET /api/scanner/rvol`: Filtered by `rvol >= 2.0` (unusual institutional accumulation).
+* `GET /api/scanner/breakouts`: Filtered by active ORB high breakouts.
+
+#### [NEW] [frontend/src/components/Scanner/MorningScanner.jsx](file:///c:/Users/venka/Trading/frontend/src/components/Scanner/MorningScanner.jsx)
+* Tactile iOS glass scanner interface with:
+  - KPI Stat Bar: "Top Gapper", "Highest RVOL Leader", "Active Breakouts Count".
+  - Filter chips: All Momentum, RVOL > 2x, Gap Up > 3%, ORB Breakouts.
+  - Stock cards and data table with animated momentum score badges (1–10 color graded).
+  - One-click navigation to open any ticker in Stock Studio.
+
+---
+
+### Feature 2: Custom Stock Screener UI 🔥 HIGH PRIORITY
+
+**Goal**: Enable users to visually build custom queries (e.g. `P/E < 25 AND Revenue Growth > 20% AND Market Cap > $10B`) using `yfinance.EquityQuery`.
+
+#### [NEW] [backend/app/routers/screener_router.py](file:///c:/Users/venka/Trading/backend/app/routers/screener_router.py)
+* `POST /api/screener/custom`: Accepts filter array and converts into nested `EquityQuery`:
+  ```json
+  {
+    "filters": [
+      { "field": "peratio.lasttwelvemonths", "op": "lte", "value": 25 },
+      { "field": "epsgrowth.annual", "op": "gte", "value": 0.20 },
+      { "field": "marketcap", "op": "gte", "value": 10000000000 }
+    ],
+    "sort_field": "percentchange",
+    "sort_order": "desc",
+    "size": 50
+  }
+  ```
+* `GET /api/screener/presets`: Built-in presets ("High Growth Tech", "Deep Value Multiples", "Dividend Aristocrats", "Small-Cap Momentum").
+* `GET /api/screener/fields`: Metadata list of screenable fields with human labels, types, and supported operators.
+
+#### [NEW] [frontend/src/components/Screener/StockScreener.jsx](file:///c:/Users/venka/Trading/frontend/src/components/Screener/StockScreener.jsx)
+* Split-view layout:
+  - **Left Panel (Filter Builder)**: Add/remove filter rules, select field, comparison operator (`<`, `<=`, `=`, `>=`, `>`), and threshold value.
+  - **Presets Bar**: One-click quick load of preset strategies.
+  - **Right Panel (Results Table)**: Responsive glass table showing Symbol, Name, Price, % Change, Market Cap, P/E, Rev Growth, and quick links.
+  - **Export / Watchlist Button**: Add screened tickers directly to portfolio watchlist.
+
+---
+
+### Feature 3: EPS & Revenue Estimates Tab 🔥 HIGH PRIORITY
+
+**Goal**: Expose yfinance's forward analyst estimates data, including quarterly earnings estimates, revenue targets, EPS revisions, and growth forecasts.
+
+#### [MODIFY] [backend/app/services/yfinance_service.py](file:///c:/Users/venka/Trading/backend/app/services/yfinance_service.py)
+* Implement `get_ticker_estimates(symbol: str) -> Dict[str, Any]`:
+  ```python
+  def get_ticker_estimates(symbol: str) -> Dict[str, Any]:
+      sym = symbol.strip().upper()
+      t = yf.Ticker(sym)
+      return {
+          "symbol": sym,
+          "earnings_estimate": sanitize_for_json(getattr(t, "earnings_estimate", None)),
+          "revenue_estimate": sanitize_for_json(getattr(t, "revenue_estimate", None)),
+          "eps_trend": sanitize_for_json(getattr(t, "eps_trend", None)),
+          "eps_revisions": sanitize_for_json(getattr(t, "eps_revisions", None)),
+          "growth_estimates": sanitize_for_json(getattr(t, "growth_estimates", None)),
+      }
+  ```
+
+#### [MODIFY] [backend/app/routers/ticker_router.py](file:///c:/Users/venka/Trading/backend/app/routers/ticker_router.py)
+* Add `GET /api/ticker/{symbol}/estimates` endpoint with caching.
+
+#### [NEW] [frontend/src/components/Tabs/EstimatesTab.jsx](file:///c:/Users/venka/Trading/frontend/src/components/Tabs/EstimatesTab.jsx)
+* Integrated into Stock Studio navigation strip.
+* Includes:
+  1. **Quarterly EPS Estimate Cards**: Average estimate, Low/High spread, Year-ago EPS, Projected EPS growth.
+  2. **Revenue Estimate Breakdown**: Average estimate, Sales growth %, Low/High range.
+  3. **EPS Trend & Revision Heatmap**: 7-day, 30-day, 60-day, and 90-day revisions showing upward vs downward analyst revisions.
+  4. **Growth vs Benchmark Radar/Bar**: Compare stock growth estimates against Industry, Sector, and S&P 500 averages.
+
+---
+
+### Feature 4: Relative Strength & Multi-Stock Compare 🔥 MEDIUM-HIGH
+
+**Goal**: Allow comparing 2–4 symbols on the same chart (normalized % return) and viewing a dedicated Relative Strength indicator panel against a benchmark (SPY).
+
+#### [MODIFY] [backend/app/services/yfinance_service.py](file:///c:/Users/venka/Trading/backend/app/services/yfinance_service.py)
+* Add `get_relative_strength(symbol: str, benchmark: str = "SPY", period: str = "6mo")`:
+  - Fetches both series, computes $(P_t / P_0 - 1) \times 100$, returns normalized series and spread ($Return_{stock} - Return_{benchmark}$).
+
+#### [MODIFY] [frontend/src/components/TradingChart.jsx](file:///c:/Users/venka/Trading/frontend/src/components/TradingChart.jsx)
+* Add "Compare" search button in the chart toolbar.
+* Add support for multi-symbol overlay series with distinct neon glass colorings.
+* Add sub-pane for Relative Strength (colored green when outperforming benchmark, red when lagging).
+
+---
+
+### Feature 5: Portfolio Tracker & Watchlist Upgrade 🔥 MEDIUM
+
+**Goal**: Transform `WatchlistSidebar` into a dual-mode **Watchlist & Live Portfolio Tracker**.
+
+#### [MODIFY] [frontend/src/components/WatchlistSidebar.jsx](file:///c:/Users/venka/Trading/frontend/src/components/WatchlistSidebar.jsx)
+* Add a 4th mode in the sidebar dock: **Portfolio** (alongside Indices, Tiers, Investors).
+* Users can add positions with:
+  - Ticker Symbol
+  - Share Quantity
+  - Average Cost Basis ($)
+* **Real-Time P&L Engine**:
+  - Connects to incoming WebSocket ticks (`latestTick` via `liveSocket.js`).
+  - Computes:
+    - Current Position Value: `shares * live_price`
+    - Unrealized Gain/Loss: `(live_price - avg_cost) * shares`
+    - Unrealized Return %: `((live_price - avg_cost) / avg_cost) * 100`
+    - Portfolio Total Value, Day Gain/Loss $, Total Unrealized P&L $.
+* Persisted in `localStorage` (`quantpulse_portfolio_positions`).
+
+---
+
+### Feature 6: ESG / Sustainability Tab 🟡 MEDIUM
+
+**Goal**: Expose corporate ESG risk metrics from yfinance.
+
+#### [MODIFY] [backend/app/services/yfinance_service.py](file:///c:/Users/venka/Trading/backend/app/services/yfinance_service.py)
+* Add `get_ticker_esg(symbol: str)` using `t.sustainability`.
+
+#### [MODIFY] [backend/app/routers/ticker_router.py](file:///c:/Users/venka/Trading/backend/app/routers/ticker_router.py)
+* Add `GET /api/ticker/{symbol}/esg`.
+
+#### [NEW] [frontend/src/components/Tabs/ESGTab.jsx](file:///c:/Users/venka/Trading/frontend/src/components/Tabs/ESGTab.jsx)
+* Total ESG Risk Score gauge (Negligible 0–10, Low 10–20, Medium 20–30, High 30–40, Severe 40+).
+* Individual risk bars for Environmental, Social, and Governance scores.
+* Controversy Rating badge (1 to 5) with flagged controversy topics.
+
+---
+
+### Feature 7: Codebase Health & Shared Utilities 🧹
+
+**Goal**: Centralize duplicate helper functions and eliminate fake simulated data **WITHOUT deleting any existing scripts or directories**.
+
+#### [NEW] [backend/app/utils.py](file:///c:/Users/venka/Trading/backend/app/utils.py)
+* Canonical `clean_val(v)` and `sanitize_for_json(obj)` utilities.
+* Exported and shared across `yfinance_service.py`, `technical_analysis.py`, `calendar_service.py`, and `screener_service.py`.
+
+#### [MODIFY] [backend/app/services/screener_service.py](file:///c:/Users/venka/Trading/backend/app/services/screener_service.py)
+* Replace hardcoded/estimated gainers (`gainers_est = 65 if chg_pct > 0.5...`) with real advance/decline values from `yf.Sector()`.
+
+> [!NOTE]
+> `WorkAround/` and `test.py` / `test1.py` will remain completely intact in the repository.
+
+---
+
+## Complete Target Platform Navigation Structure
+
+```
+QUANTPULSE TRADING INTELLIGENCE
+│
+├── Stock Studio (Ticker View)
+│   ├── Overview & Technicals (✅)
+│   ├── Options Chain & AI Analyzer (✅ includes Max Pain & Walls)
+│   ├── Financial Statements (✅)
+│   ├── Analysts & Price Targets (✅)
+│   ├── Estimates & Revisions (📋 Feature 3 — NEW)
+│   ├── News & Media (✅)
+│   ├── Holders & Insiders (✅)
+│   └── ESG & Sustainability (📋 Feature 6 — NEW)
+│
+├── Interactive Trading Chart
+│   ├── Multi-Resolution Engine: 1s, 2s, 3s, 5s, 15s, 30s, 1m, 2m, 3m, 5m, 15m, 30m, 1h, 4h, 1D, 1W (✅)
+│   ├── Candle Varieties: Solid, Hollow, Heikin-Ashi, OHLC, Line, Area, Baseline (✅)
+│   ├── 80+ Technical Indicators & Oscillators (✅)
+│   └── Multi-Stock Compare & Relative Strength (📋 Feature 4 — NEW)
+│
+├── Indices Hub & Sector Breadth (✅)
+│
+├── Morning Intraday Momentum Scanner (📋 Feature 1 — NEW)
+│   ├── Top Momentum Rankers (1–10 Score)
+│   ├── RVOL Surge Alerts (>2x)
+│   └── Opening Range Breakouts (ORB)
+│
+├── Custom Stock Screener (📋 Feature 2 — NEW)
+│   ├── Drag-and-Drop / Multi-Condition Filter Builder
+│   └── Strategy Presets
+│
+├── Market Universe & Benchmark Tiers (✅)
+│
+├── Investors & Institutional Profiles Hub (✅)
+│
+├── Live Portfolio Tracker & Watchlist (📋 Feature 5 — UPGRADE)
+│   ├── Cost Basis & Position Entry
+│   └── Real-Time Unrealized P&L via WebSocket
+│
+└── Market Calendar (✅ Earnings, IPOs, Splits, Economic Events)
+```
 
 ---
 
 ## Verification Plan
 
-### Automated Tests
+### Automated Verification
 ```bash
-# After each backend addition, verify endpoint works:
-curl http://127.0.0.1:8000/api/ticker/AAPL/estimates
-curl http://127.0.0.1:8000/api/scanner/morning
-curl -X POST http://127.0.0.1:8000/api/screener/custom -d '{"filters": [...]}'
+# 1. Verify Backend syntax and imports across all routers
+python -c "from backend.app.main import app; print('FastAPI app initialized successfully')"
+
+# 2. Verify Estimates endpoint
+curl -s http://127.0.0.1:8000/api/ticker/AAPL/estimates | grep -q "earnings_estimate"
+
+# 3. Verify Morning Scanner endpoint
+curl -s http://127.0.0.1:8000/api/scanner/morning | grep -q "momentum_score"
+
+# 4. Verify Frontend build passes without errors
+cd frontend && npm run build
 ```
 
 ### Manual Verification
-- Navigate to each new tab/view in the frontend
-- Confirm data loads without console errors
-- Verify charts render correctly with real data
-- Test with known tickers (AAPL, NVDA, SPY)
-- Test error states (invalid ticker, no options, no ESG data)
-
----
-
-## Architecture After All Features
-
-```
-TRADING DASHBOARD
-│
-├── Stock Studio (ticker view)
-│   ├── Overview (✅ exists)
-│   ├── Chart (✅ exists + Compare Mode NEW)
-│   ├── Options (✅ exists + Max Pain/IV Skew NEW)
-│   ├── Estimates (📋 NEW — EPS/Revenue/Revisions)
-│   ├── Financials (✅ exists)
-│   ├── Analysts (✅ exists)
-│   ├── Holders (✅ exists)
-│   ├── ESG (📋 NEW)
-│   └── News (✅ exists)
-│
-├── Indices Hub (✅ exists)
-│
-├── Morning Scanner (📋 NEW)
-│   ├── RVOL Breakouts
-│   ├── Gap Scanners
-│   └── Momentum Rankings
-│
-├── Stock Screener (📋 NEW)
-│   ├── Custom Filter Builder
-│   └── Preset Screens
-│
-├── Market Universe (✅ exists)
-│
-├── Investors Hub (✅ exists)
-│
-├── Portfolio Tracker (📋 UPGRADE from Watchlist)
-│   ├── Positions + P&L
-│   └── Allocation view
-│
-└── Market Calendar (✅ exists)
-```
+1. **Timeframe & Candles (Completed)**:
+   - Verify `1m`, `3s`, and other intervals switch cleanly.
+   - Verify all 7 candle varieties display without chart unmounting.
+2. **Estimates Tab**:
+   - Open `AAPL` or `NVDA` in Stock Studio.
+   - Click "Estimates" tab: verify quarterly EPS and Revenue consensus tables render with revision history.
+3. **Morning Scanner**:
+   - Navigate to Morning Scanner from navigation dock.
+   - Verify ranked cards show Gap%, RVOL, and VWAP position with live price tick updates.
+4. **Custom Screener**:
+   - Build a custom query (e.g. `P/E <= 25` and `Market Cap >= $10B`).
+   - Verify results table populates with matching tickers.
+5. **Compare Mode**:
+   - In `TradingChart.jsx`, open Compare and add `MSFT` to an `AAPL` chart.
+   - Verify both percentage return series overlay seamlessly.
+6. **Portfolio Tracker**:
+   - Enter a test position (`AAPL`, 10 shares @ $220.00).
+   - Verify live unrealized P&L updates in real-time as WebSocket ticks arrive.

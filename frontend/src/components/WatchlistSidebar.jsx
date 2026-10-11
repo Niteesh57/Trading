@@ -12,7 +12,8 @@ import {
   Compass,
   UserCheck,
   Users,
-  Calendar
+  Calendar,
+  Flame
 } from 'lucide-react';
 import { GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
 import { getInvestors } from '../services/api';
@@ -43,6 +44,7 @@ function WatchlistSidebar({
   universeStocks = [],
   currentView = 'indices',
   onOpenCalendarView,
+  onOpenScannerView,
 }) {
   // Sidebar Investor Profiles State
   const [sidebarInvestors, setSidebarInvestors] = useState([]);
@@ -291,6 +293,67 @@ function WatchlistSidebar({
                       <span className="index-name">Events & Market News</span>
                     </div>
                     <div className="index-desc">Calendar, Macro & Live News</div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="index-card-right">
+                <ChevronRight size={14} className="index-chevron" />
+              </div>
+            </div>
+
+            {/* Morning Momentum Scanner Navigation Card */}
+            <div
+              className={`index-nav-card scanner-nav-card ${currentView === 'scanner' ? 'active' : ''}`}
+              onClick={() => {
+                if (onOpenScannerView) onOpenScannerView();
+              }}
+              style={{
+                cursor: 'pointer',
+                marginTop: '0.5rem',
+                borderColor: currentView === 'scanner' ? '#f59e0b' : undefined,
+                background: currentView === 'scanner' ? 'rgba(245, 158, 11, 0.08)' : undefined,
+              }}
+            >
+              <div className="index-card-left">
+                <div
+                  className="index-color-bar"
+                  style={{ backgroundColor: '#f59e0b' }}
+                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                  <div
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 8,
+                      background: 'rgba(245, 158, 11, 0.12)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      color: '#f59e0b',
+                    }}
+                  >
+                    <Flame size={17} />
+                  </div>
+                  <div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <span className="index-name">Morning Scanner</span>
+                      <span
+                        style={{
+                          fontSize: '0.6rem',
+                          fontWeight: 800,
+                          padding: '1px 5px',
+                          borderRadius: '4px',
+                          background: 'rgba(245, 158, 11, 0.15)',
+                          color: '#d97706',
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em',
+                        }}
+                      >
+                        LIVE
+                      </span>
+                    </div>
+                    <div className="index-desc">RVOL, VWAP & Breakouts</div>
                   </div>
                 </div>
               </div>

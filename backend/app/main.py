@@ -13,6 +13,7 @@ from .routers.indices_router import router as indices_router
 from .routers.calendar_router import router as calendar_router
 from .routers.news_router import router as news_router
 from .routers.websocket_router import router as websocket_router
+from .routers.scanner_router import router as scanner_router
 
 from contextlib import asynccontextmanager
 import threading
@@ -56,6 +57,8 @@ app.include_router(investors_router)
 app.include_router(calendar_router)
 app.include_router(news_router)
 app.include_router(websocket_router)
+app.include_router(scanner_router)
+
 
 @app.get("/api/health")
 def health_check():

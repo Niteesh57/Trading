@@ -747,3 +747,47 @@ def get_ticker_holders(symbol: str) -> Dict[str, Any]:
             "major_holders": [],
             "error": str(e)
         }
+
+def get_ticker_estimates(symbol: str) -> Dict[str, Any]:
+    """Fetch analyst earnings estimates, revenue estimates, EPS trend, revisions, and growth forecasts."""
+    sym = symbol.strip().upper()
+    cache_key = f"estimates_{sym}"
+    cached = get_from_cache(cache_key)
+    if cached:
+        return cached
+
+    try:
+        t = yf.Ticker(sym)
+
+        earnings_est = df_to_json_records(getattr(t, 'earnings_estimate', None))
+        revenue_est = df_to_json_records(getattr(t, 'revenue_estimate', None))
+        eps_trend = df_to_json_records(getattr(t, 'eps_trend', None))
+        eps_revisions = df_to_json_records(getattr(t, 'eps_revisions', None))
+        growth_est = df_to_json_records(getattr(t, 'growth_estimates', None))
+
+        has_estimates = bool(earnings_est or revenue_est or eps_trend)
+
+        result = {
+            "symbol": sym,
+            "has_estimates": has_estimates,
+            "earnings_estimate": earnings_est,
+            "revenue_estimate": revenue_est,
+            "eps_trend": eps_trend,
+            "eps_revisions": eps_revisions,
+            "growth_estimates": growth_est,
+        }
+        set_in_cache(cache_key, result, CACHE_TTL_OVERVIEW)
+        return result
+    except Exception as e:
+        logger.error(f"Error fetching estimates for {sym}: {e}", exc_info=True)
+        return {
+            "symbol": sym,
+            "has_estimates": False,
+            "earnings_estimate": [],
+            "revenue_estimate": [],
+            "eps_trend": [],
+            "eps_revisions": [],
+            "growth_estimates": [],
+            "error": str(e)
+        }
+
