@@ -22,8 +22,8 @@ function StockSquareCard({
     <CardSpotlight
       className={`glass-bento-stock-card ${isSelected ? 'selected' : ''}`}
       onClick={() => onClick && onClick(symbol)}
-      spotlightColor="rgba(37, 99, 235, 0.15)"
-      borderColor="rgba(37, 99, 235, 0.45)"
+      spotlightColor="rgba(255, 255, 255, 0.08)"
+      borderColor={isSelected ? '#ffffff' : 'rgba(255, 255, 255, 0.08)'}
     >
       {/* Top row: Company Logo & Tier Badge (No overlapping button!) */}
       <div className="bento-card-top">

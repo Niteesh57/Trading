@@ -81,8 +81,8 @@ export function GlassToggle({
           alignItems: 'center',
           justifyContent: 'center',
           background: 'var(--g-control-thumb)',
-          backdropFilter: 'var(--g-blur-icon)',
-          WebkitBackdropFilter: 'var(--g-blur-icon)',
+          backdropFilter: 'none',
+          WebkitBackdropFilter: 'none',
           boxShadow:
             '0 1px 3px rgba(15, 23, 42, 0.20), 0 0 0 0.5px rgba(15, 23, 42, 0.05), inset 0 1px 1.5px rgba(255, 255, 255, 1)',
         }}

@@ -19,6 +19,7 @@ from .yfinance_service import (
     set_in_cache,
     sanitize_for_json,
     clean_val,
+    safe_fast_info,
 )
 from .screener_service import (
     get_market_movers,
@@ -175,69 +176,89 @@ def get_market_status() -> Dict[str, Any]:
     }
 
 
+def _fetch_single_index_quote(idx_id: str, cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """Robustly fetch current quote and 5-day sparkline for an index with ETF proxy fallback."""
+    sym = cfg["symbol"]
+    proxy = cfg.get("etf_proxy")
+    
+    last_p = None
+    prev_c = None
+    d_high = None
+    d_low = None
+    y_high = None
+    y_low = None
+    spark = []
+
+    # 1. Try direct index ticker
+    try:
+        t = yf.Ticker(sym)
+        fast = getattr(t, "fast_info", None)
+        last_p = clean_val(safe_fast_info(fast, "last_price"))
+        prev_c = clean_val(safe_fast_info(fast, "previous_close"))
+        d_high = clean_val(safe_fast_info(fast, "day_high"))
+        d_low = clean_val(safe_fast_info(fast, "day_low"))
+        y_high = clean_val(safe_fast_info(fast, "year_high"))
+        y_low = clean_val(safe_fast_info(fast, "year_low"))
+
+        # Fetch 5-day history for sparklines and fallback price
+        h = t.history(period="5d", interval="1d")
+        if not h.empty and "Close" in h.columns and len(h["Close"].dropna()) > 0:
+            spark = [round(float(v), 2) for v in h["Close"].dropna().tolist() if not (math.isnan(v) or math.isinf(v))]
+            if last_p is None and spark:
+                last_p = spark[-1]
+            if prev_c is None and len(spark) > 1:
+                prev_c = spark[-2]
+            if d_high is None and "High" in h.columns and not h["High"].empty:
+                d_high = clean_val(h["High"].iloc[-1])
+            if d_low is None and "Low" in h.columns and not h["Low"].empty:
+                d_low = clean_val(h["Low"].iloc[-1])
+    except Exception as e:
+        logger.warning(f"Error fetching quote for {sym}: {e}")
+
+    # 2. Fallback to ETF proxy if direct index quote was incomplete
+    if (last_p is None or prev_c is None) and proxy:
+        try:
+            pt = yf.Ticker(proxy)
+            pfast = getattr(pt, "fast_info", None)
+            if last_p is None:
+                last_p = clean_val(safe_fast_info(pfast, "last_price"))
+            if prev_c is None:
+                prev_c = clean_val(safe_fast_info(pfast, "previous_close"))
+            if not spark:
+                ph = pt.history(period="5d", interval="1d")
+                if not ph.empty and "Close" in ph.columns and len(ph["Close"].dropna()) > 0:
+                    spark = [round(float(v), 2) for v in ph["Close"].dropna().tolist() if not (math.isnan(v) or math.isinf(v))]
+                    if last_p is None and spark:
+                        last_p = spark[-1]
+                    if prev_c is None and len(spark) > 1:
+                        prev_c = spark[-2]
+        except Exception as e:
+            logger.warning(f"Error fetching proxy quote for {proxy}: {e}")
+
+    price_change = None
+    price_change_pct = None
+    if last_p is not None and prev_c is not None and prev_c > 0:
+        price_change = round(last_p - prev_c, 2)
+        price_change_pct = round(((last_p - prev_c) / prev_c) * 100, 2)
+
+    return {
+        "index_id": idx_id,
+        "symbol": sym,
+        "current_price": last_p,
+        "previous_close": prev_c,
+        "price_change": price_change,
+        "price_change_pct": price_change_pct,
+        "day_high": d_high,
+        "day_low": d_low,
+        "year_high": y_high,
+        "year_low": y_low,
+        "sparkline": spark,
+    }
+
+
 def _fetch_and_cache_summary() -> Dict[str, Any]:
-    """Internal synchronous worker that downloads fresh summary quotes and sparklines."""
-    symbols = [cfg["symbol"] for cfg in INDEX_CONFIG.values()]
-    symbols_str = " ".join(symbols)
-
-    quotes_map: Dict[str, Dict[str, Any]] = {}
-    sparklines_map: Dict[str, List[float]] = {}
-
-    # 1. Fetch real-time fast_info in batch
-    try:
-        tickers = yf.Tickers(symbols_str)
-        for sym, t in tickers.tickers.items():
-            try:
-                f = t.fast_info
-                last_price = clean_val(getattr(f, "last_price", None))
-                prev_close = clean_val(getattr(f, "previous_close", None))
-                day_high = clean_val(getattr(f, "day_high", None))
-                day_low = clean_val(getattr(f, "day_low", None))
-                year_high = clean_val(getattr(f, "year_high", None))
-                year_low = clean_val(getattr(f, "year_low", None))
-
-                price_change = None
-                price_change_pct = None
-                if last_price is not None and prev_close is not None and prev_close > 0:
-                    price_change = round(last_price - prev_close, 2)
-                    price_change_pct = round(((last_price - prev_close) / prev_close) * 100, 2)
-
-                quotes_map[sym] = {
-                    "current_price": last_price,
-                    "previous_close": prev_close,
-                    "price_change": price_change,
-                    "price_change_pct": price_change_pct,
-                    "day_high": day_high,
-                    "day_low": day_low,
-                    "year_high": year_high,
-                    "year_low": year_low,
-                }
-            except Exception as e:
-                logger.warning(f"Error fetching fast_info for {sym}: {e}")
-                quotes_map[sym] = {}
-    except Exception as e:
-        logger.error(f"Failed to fetch batch tickers fast_info: {e}")
-
-    # 2. Fetch 5-day sparklines batch
-    try:
-        hist_df = yf.download(
-            symbols,
-            period="5d",
-            interval="1d",
-            progress=False,
-            auto_adjust=True
-        )
-        if isinstance(hist_df, pd.DataFrame) and "Close" in hist_df.columns:
-            close_df = hist_df["Close"]
-            for sym in symbols:
-                if sym in close_df.columns:
-                    series = close_df[sym].dropna().tolist()
-                    clean_series = [round(float(v), 2) for v in series if not (math.isnan(v) or math.isinf(v))]
-                    sparklines_map[sym] = clean_series
-    except Exception as e:
-        logger.warning(f"Failed to download 5d sparklines: {e}")
-
-    # 3. Retrieve constituent counts from database
+    """Internal worker that downloads fresh summary quotes and sparklines in parallel."""
+    # 1. Retrieve constituent counts from database
     constituents_count_map = {}
     try:
         with get_db() as conn:
@@ -252,25 +273,29 @@ def _fetch_and_cache_summary() -> Dict[str, Any]:
     except Exception as e:
         logger.warning(f"Failed to load constituent counts from DB: {e}")
 
-    # 4. Construct enriched response list
+    # 2. Parallel fetch for all configured benchmark indices
+    quotes_results: Dict[str, Dict[str, Any]] = {}
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        futures = {
+            executor.submit(_fetch_single_index_quote, idx_id, cfg): idx_id
+            for idx_id, cfg in INDEX_CONFIG.items()
+        }
+        for future in as_completed(futures):
+            idx_id = futures[future]
+            try:
+                res = future.result()
+                quotes_results[idx_id] = res
+            except Exception as e:
+                logger.warning(f"Thread error fetching {idx_id}: {e}")
+                quotes_results[idx_id] = {}
+
+    # 3. Construct enriched response list
     indices_list = []
     for idx_id, cfg in INDEX_CONFIG.items():
-        sym = cfg["symbol"]
-        q = quotes_map.get(sym, {})
-        sparkline = sparklines_map.get(sym, [])
-
-        current_price = q.get("current_price")
-        prev_close = q.get("previous_close")
-        if (current_price is None or prev_close is None) and sparkline:
-            current_price = sparkline[-1] if sparkline else None
-            prev_close = sparkline[-2] if len(sparkline) > 1 else current_price
-            if current_price and prev_close:
-                q["price_change"] = round(current_price - prev_close, 2)
-                q["price_change_pct"] = round(((current_price - prev_close) / prev_close) * 100, 2)
-
+        q = quotes_results.get(idx_id, {})
         indices_list.append({
             "index_id": idx_id,
-            "symbol": sym,
+            "symbol": cfg["symbol"],
             "options_symbol": cfg["options_symbol"],
             "etf_proxy": cfg["etf_proxy"],
             "name": cfg["name"],
@@ -282,15 +307,15 @@ def _fetch_and_cache_summary() -> Dict[str, Any]:
             "description": cfg["description"],
             "icon_url": cfg["icon_url"],
             "active_constituents": constituents_count_map.get(idx_id, 0),
-            "current_price": current_price,
-            "previous_close": prev_close,
+            "current_price": q.get("current_price"),
+            "previous_close": q.get("previous_close"),
             "price_change": q.get("price_change"),
             "price_change_pct": q.get("price_change_pct"),
             "day_high": q.get("day_high"),
             "day_low": q.get("day_low"),
             "year_high": q.get("year_high"),
             "year_low": q.get("year_low"),
-            "sparkline": sparkline,
+            "sparkline": q.get("sparkline", []),
         })
 
     now_ts = time.time()
@@ -309,8 +334,12 @@ def _fetch_and_cache_summary() -> Dict[str, Any]:
     }
 
     cache_key = "indices_summary_all_v3"
-    set_cached_analytics(cache_key, "ALL", response, now_ts)
-    set_in_cache(cache_key, response, CACHE_TTL_INDICES_SUMMARY)
+    # Only cache if at least one index returned a valid price
+    has_valid_prices = any(idx.get("current_price") is not None for idx in indices_list)
+    if has_valid_prices:
+        set_cached_analytics(cache_key, "ALL", response, now_ts)
+        set_in_cache(cache_key, response, CACHE_TTL_INDICES_SUMMARY)
+
     return response
 
 
@@ -346,37 +375,45 @@ def get_all_indices_summary(force_refresh: bool = False) -> Dict[str, Any]:
         # 1. In-memory check for instantaneous sub-millisecond response
         mem_cached = get_from_cache(cache_key)
         if mem_cached:
-            res = dict(mem_cached)
-            res["cached"] = True
-            res["market_status"] = get_market_status()
-            res["is_syncing"] = "SUMMARY" in _ACTIVE_SYNCS
-            return res
+            indices = mem_cached.get("indices", [])
+            has_valid = any(i.get("current_price") is not None for i in indices)
+            if has_valid:
+                res = dict(mem_cached)
+                res["cached"] = True
+                res["market_status"] = get_market_status()
+                res["is_syncing"] = "SUMMARY" in _ACTIVE_SYNCS
+                return res
 
         # 2. Database persistent cache check (30 minutes)
         db_cached = get_cached_analytics(cache_key)
         if db_cached:
-            age = time.time() - db_cached["timestamp_unix"]
             data = dict(db_cached["data"])
-            data["cached"] = True
-            data["cache_age_seconds"] = int(age)
-            data["cache_ttl_seconds"] = CACHE_TTL_INDICES_SUMMARY
-            data["last_updated"] = db_cached.get("updated_at")
-            data["next_update_at"] = datetime.fromtimestamp(db_cached["timestamp_unix"] + CACHE_TTL_INDICES_SUMMARY, tz=timezone.utc).isoformat()
-            data["market_status"] = get_market_status()
-            data["is_syncing"] = "SUMMARY" in _ACTIVE_SYNCS
+            indices = data.get("indices", [])
+            has_valid = any(i.get("current_price") is not None for i in indices)
+            if has_valid:
+                age = time.time() - db_cached["timestamp_unix"]
+                data["cached"] = True
+                data["cache_age_seconds"] = int(age)
+                data["cache_ttl_seconds"] = CACHE_TTL_INDICES_SUMMARY
+                data["last_updated"] = db_cached.get("updated_at")
+                data["next_update_at"] = datetime.fromtimestamp(db_cached["timestamp_unix"] + CACHE_TTL_INDICES_SUMMARY, tz=timezone.utc).isoformat()
+                data["market_status"] = get_market_status()
+                data["is_syncing"] = "SUMMARY" in _ACTIVE_SYNCS
 
-            # If cache is still valid, return immediately
-            if age < CACHE_TTL_INDICES_SUMMARY:
-                set_in_cache(cache_key, data, int(CACHE_TTL_INDICES_SUMMARY - age))
+                # If cache is still valid, return immediately
+                if age < CACHE_TTL_INDICES_SUMMARY:
+                    set_in_cache(cache_key, data, int(CACHE_TTL_INDICES_SUMMARY - age))
+                    return data
+
+                # SWR: Cache is older than 30 mins -> Return stale data instantly & refresh in background!
+                trigger_background_summary_sync()
+                data["stale"] = True
+                data["is_syncing"] = True
                 return data
+            else:
+                logger.info("Purging invalid cached indices summary with null prices...")
 
-            # SWR: Cache is older than 30 mins -> Return stale data instantly & refresh in background!
-            trigger_background_summary_sync()
-            data["stale"] = True
-            data["is_syncing"] = True
-            return data
-
-    # 3. Synchronous fetch on initial cold boot if DB has no cache yet
+    # 3. Synchronous fetch on initial cold boot or when cache has null prices
     return _fetch_and_cache_summary()
 
 

@@ -11,20 +11,20 @@
 
 /* ── 1. Neutral tokens ─────────────────────────────────────────────────── */
 :root {
-  --g-ink-900: #2b3440;
-  --g-ink-700: #46505f;
-  --g-ink-600: #5b6675;
-  --g-ink-500: #6b7482;
-  --g-ink-400: #8b94a3;
-  --g-ink-300: #aab2be;
-  --g-ink-200: #c9d0da;
-  --g-ink-100: #e3e8ef;
+  --g-ink-900: var(--text-main);
+  --g-ink-700: var(--text-secondary);
+  --g-ink-600: var(--text-muted);
+  --g-ink-500: var(--text-subtle);
+  --g-ink-400: var(--text-faint);
+  --g-ink-300: var(--border-strong);
+  --g-ink-200: var(--border);
+  --g-ink-100: var(--bg-active);
 
-  --g-fill-ink: linear-gradient(180deg, var(--g-ink-600) 0%, var(--g-ink-900) 100%);
-  --g-frost-white: rgba(255, 255, 255, 0.96);
-  --g-track-groove: linear-gradient(180deg, rgba(226, 232, 240, 0.92) 0%, rgba(241, 245, 249, 0.92) 100%);
-  --g-ring-ink: rgba(43, 52, 64, 0.42);
-  --g-hover-edge: rgba(170, 178, 190, 0.55);
+  --g-fill-ink: var(--accent);
+  --g-frost-white: var(--bg-card);
+  --g-track-groove: var(--bg-nested);
+  --g-ring-ink: var(--border-strong);
+  --g-hover-edge: var(--border-strong);
 }
 
 /* ── 2. GlassSlider family ─────────────────────────────────────────────── */
@@ -244,7 +244,7 @@
 .gslider-band.is-active {
   background: var(--g-fill-ink);
   border-color: var(--g-ink-700);
-  color: #ffffff;
+  color: var(--on-accent);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 2px 8px rgba(15, 23, 42, 0.16);
 }
 .gslider-band:focus-visible {
@@ -284,33 +284,43 @@
   height: 28px;
   padding: 0 11px;
   border-radius: 9999px;
-  border: 1px solid rgba(226, 232, 240, 0.9);
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: var(--g-blur-icon);
-  -webkit-backdrop-filter: var(--g-blur-icon);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 1px solid #27272a !important;
+  background: #141418 !important;
+  box-shadow: none !important;
   cursor: pointer;
   font-size: 0.72rem;
-  font-weight: 500;
-  color: var(--g-ink-500);
-  transition: background 0.2s var(--g-ease), color 0.2s var(--g-ease), transform 0.12s ease;
+  font-weight: 600;
+  color: #a1a1aa !important;
+  transition: all 0.15s ease;
   -webkit-tap-highlight-color: transparent;
 }
 .gslider-chip:hover {
-  background: var(--g-frost-white);
-  color: var(--g-ink-700);
+  background: #1c1c22 !important;
+  color: #ffffff !important;
+  border-color: #3f3f46 !important;
 }
 .gslider-chip:active {
   transform: scale(0.96);
 }
 .gslider-chip.is-active {
-  background: var(--g-fill-ink);
-  border-color: var(--g-ink-700);
-  color: #ffffff;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  background: #ffffff !important;
+  border-color: #ffffff !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+}
+.gslider-chip.is-active .cat-count-pill {
+  background: rgba(0, 0, 0, 0.12) !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+}
+.gslider-chip:not(.is-active) .cat-count-pill {
+  background: #1f1f24 !important;
+  color: #a1a1aa !important;
+  border: 1px solid #27272a !important;
 }
 .gslider-chip:focus-visible {
-  outline: 2px solid var(--g-ring-ink);
+  outline: 2px solid #52525b;
   outline-offset: 1px;
 }
 
@@ -334,88 +344,87 @@
    the blue hover edges with a neutral ink + slate ramp. Gain / loss colour is
    intentionally left untouched. */
 
-/* Active pills, selected states → ink, not gradients */
+/* Active pills, selected states → crisp white on black */
 .category-pill-btn.active,
 .market-news-pill.active {
-  background: var(--g-fill-ink) !important;
-  border-color: var(--g-ink-700) !important;
-  color: #ffffff !important;
-  box-shadow: 0 4px 12px -3px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  background: var(--accent) !important;
+  border-color: var(--text-main) !important;
+  color: var(--on-accent) !important;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.2) !important;
 }
 .mini-day-cell.selected {
-  background: var(--g-fill-ink) !important;
-  color: #ffffff !important;
-  box-shadow: 0 3px 10px -2px rgba(15, 23, 42, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.2) !important;
 }
 
-/* Primary CTA buttons → ink */
+/* Primary CTA buttons → white with black text */
 .open-stock-studio-btn,
 .market-news-loadmore-btn {
-  background: var(--g-fill-ink) !important;
-  border-color: var(--g-ink-700) !important;
-  box-shadow: 0 6px 16px -4px rgba(15, 23, 42, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  background: var(--accent) !important;
+  border-color: var(--text-main) !important;
+  color: var(--on-accent) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.15) !important;
 }
 .open-stock-studio-btn:hover,
 .market-news-loadmore-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, var(--g-ink-900) 0%, #1f2731 100%) !important;
+  background: #e4e4e7 !important;
 }
 .inspector-action-btn.primary {
-  background: rgba(241, 245, 249, 0.9) !important;
-  border-color: rgba(201, 208, 218, 0.9) !important;
-  color: var(--g-ink-700) !important;
+  background: var(--accent) !important;
+  border-color: var(--text-main) !important;
+  color: var(--on-accent) !important;
 }
 .inspector-action-btn.primary:hover {
-  background: var(--g-ink-900) !important;
-  color: #ffffff !important;
+  background: #e4e4e7 !important;
 }
 .calendar-news-jump-btn {
-  background: rgba(244, 246, 249, 0.85) !important;
-  border-color: rgba(226, 232, 240, 0.9) !important;
-  color: var(--g-ink-600) !important;
+  background: var(--bg-well) !important;
+  border-color: var(--border) !important;
+  color: var(--text-secondary) !important;
 }
 .calendar-news-jump-btn:hover {
-  background: var(--g-ink-900) !important;
-  border-color: var(--g-ink-900) !important;
-  color: #ffffff !important;
+  background: #27272a !important;
+  color: var(--text-main) !important;
 }
 
-/* Active tab / segment text → ink */
+/* Active tab / segment text → crisp white */
 .tab-nav-btn.active,
 .index-tab-btn.active,
 .timeframe-btn.active,
 .sidebar-seg-btn.active,
 .filter-btn-pill.active {
-  background: #ffffff !important;
-  color: var(--g-ink-900) !important;
-  border-color: rgba(201, 208, 218, 0.85) !important;
-  box-shadow: var(--g-specular-top), 0 3px 12px rgba(15, 23, 42, 0.08) !important;
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: var(--text-main) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.15) !important;
 }
 .calendar-view-option.active {
-  background: rgba(241, 245, 249, 0.95) !important;
-  color: var(--g-ink-900) !important;
+  background: var(--bg-active) !important;
+  color: var(--text-main) !important;
+  border-color: var(--border-strong) !important;
 }
 
-/* Selected cards / rows → neutral ring, not blue or purple */
+/* Selected cards / rows → crisp dark with white focus */
 .fifteen-day-card.active {
-  background: rgba(248, 250, 252, 0.96) !important;
-  border-color: rgba(170, 178, 190, 0.75) !important;
-  box-shadow: 0 0 0 2px rgba(43, 52, 64, 0.16), var(--g-shadow-card) !important;
+  background: var(--bg-active) !important;
+  border-color: var(--text-main) !important;
+  box-shadow: 0 0 0 1px #ffffff, var(--g-shadow-card) !important;
 }
-/* Keep the session left rail on a selected event card */
 .untitledui-event-card.selected {
-  background: rgba(248, 250, 252, 0.96) !important;
-  border-top-color: rgba(170, 178, 190, 0.75) !important;
-  border-right-color: rgba(170, 178, 190, 0.75) !important;
-  border-bottom-color: rgba(170, 178, 190, 0.75) !important;
-  box-shadow: 0 0 0 2px rgba(43, 52, 64, 0.16), var(--g-shadow-card) !important;
+  background: var(--bg-active) !important;
+  border-color: var(--text-main) !important;
+  box-shadow: 0 0 0 1px #ffffff, var(--g-shadow-card) !important;
 }
 .index-nav-card.active,
 .index-ribbon-card.selected,
 .index-ticker-card.selected,
 .glass-bento-stock-card.selected {
-  background: rgba(248, 250, 252, 0.94) !important;
-  border-color: rgba(170, 178, 190, 0.7) !important;
-  box-shadow: 0 0 0 1.5px rgba(43, 52, 64, 0.16), var(--g-shadow-card) !important;
+  background: var(--bg-active) !important;
+  border-color: var(--text-main) !important;
+  box-shadow: 0 0 0 1px #ffffff, var(--g-shadow-card) !important;
 }
 
 /* Blue hover edges across the card fleet → neutral slate */
@@ -458,21 +467,24 @@
 .untitledui-event-card.session-reg { border-left-color: #10b981 !important; }
 .untitledui-event-card.session-post { border-left-color: #f59e0b !important; }
 
-/* Timing badge picks up the session hue */
+/* Timing badge picks up the session hue with white text */
 .session-pre .timing-badge {
-  color: #6d28d9 !important;
-  background-color: rgba(139, 92, 246, 0.10) !important;
+  color: #ffffff !important;
+  background-color: rgba(139, 92, 246, 0.25) !important;
+  border: 1px solid rgba(139, 92, 246, 0.4) !important;
 }
 .session-reg .timing-badge {
-  color: #047857 !important;
-  background-color: rgba(16, 185, 129, 0.12) !important;
+  color: #ffffff !important;
+  background-color: rgba(16, 185, 129, 0.25) !important;
+  border: 1px solid rgba(16, 185, 129, 0.4) !important;
 }
 .session-post .timing-badge {
-  color: #b45309 !important;
-  background-color: rgba(245, 158, 11, 0.14) !important;
+  color: #ffffff !important;
+  background-color: rgba(245, 158, 11, 0.25) !important;
+  border: 1px solid rgba(245, 158, 11, 0.4) !important;
 }
 
-/* Session label chip */
+/* Session label chip with white text */
 .session-tag {
   display: inline-flex;
   align-items: center;
@@ -483,21 +495,22 @@
   padding: 2px 7px;
   border-radius: 9999px;
   white-space: nowrap;
+  color: #ffffff !important;
 }
 .session-tag.session-pre {
-  color: #6d28d9;
-  background: rgba(139, 92, 246, 0.12);
-  border: 1px solid rgba(139, 92, 246, 0.28);
+  color: #ffffff !important;
+  background: rgba(139, 92, 246, 0.25) !important;
+  border: 1px solid rgba(139, 92, 246, 0.45) !important;
 }
 .session-tag.session-reg {
-  color: #047857;
-  background: rgba(16, 185, 129, 0.12);
-  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: #ffffff !important;
+  background: rgba(16, 185, 129, 0.25) !important;
+  border: 1px solid rgba(16, 185, 129, 0.45) !important;
 }
 .session-tag.session-post {
-  color: #b45309;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.30);
+  color: #ffffff !important;
+  background: rgba(245, 158, 11, 0.25) !important;
+  border: 1px solid rgba(245, 158, 11, 0.45) !important;
 }
 
 /* Overview dots + legend swatches */
@@ -522,7 +535,7 @@
 }
 .gslider-chip.is-active .cat-count-pill {
   background: rgba(255, 255, 255, 0.22) !important;
-  color: #ffffff !important;
+  color: var(--on-accent) !important;
 }
 
 /* Search / input focus glow → neutral */
@@ -589,26 +602,23 @@
   height: 40px !important;
   padding: 0 38px 0 40px !important;
   border-radius: 9999px !important;
-  border: 1px solid rgba(203, 213, 225, 0.9) !important;
-  background: rgba(255, 255, 255, 0.85) !important;
-  backdrop-filter: var(--g-blur-icon) !important;
-  -webkit-backdrop-filter: var(--g-blur-icon) !important;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+  border: 1px solid var(--border) !important;
+  background: var(--bg-nested) !important;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5) !important;
   font-size: 0.82rem !important;
-  color: var(--g-ink-900) !important;
-  transition: border-color 0.2s var(--g-ease), box-shadow 0.2s var(--g-ease),
-    background 0.2s var(--g-ease) !important;
+  color: var(--text-main) !important;
+  transition: border-color 0.15s ease, background 0.15s ease !important;
 }
 .calendar-search-input::placeholder {
-  color: var(--g-ink-400) !important;
+  color: var(--text-subtle) !important;
 }
 .calendar-search-input:hover {
-  border-color: rgba(170, 178, 190, 0.95) !important;
+  border-color: var(--border-strong) !important;
 }
 .calendar-search-input:focus {
-  background: #ffffff !important;
-  border-color: var(--g-ink-500) !important;
-  box-shadow: 0 0 0 3px rgba(43, 52, 64, 0.12) !important;
+  background: var(--bg-well) !important;
+  border-color: var(--text-main) !important;
+  box-shadow: 0 0 0 1px #ffffff !important;
 }
 .calendar-search-clear {
   top: 50% !important;
@@ -622,15 +632,15 @@
   height: 20px !important;
   border-radius: 50% !important;
   border: none !important;
-  background: rgba(148, 163, 184, 0.22) !important;
-  color: var(--g-ink-700) !important;
+  background: #27272a !important;
+  color: var(--text-secondary) !important;
   font-size: 0.66rem !important;
   line-height: 1 !important;
   cursor: pointer !important;
   transition: background 0.15s ease !important;
 }
 .calendar-search-clear:hover {
-  background: rgba(100, 116, 139, 0.32) !important;
+  background: #3f3f46 !important;
 }
 
 /* < Today > segmented control */
@@ -640,9 +650,9 @@
   height: 40px !important;
   border-radius: 9999px !important;
   overflow: hidden !important;
-  background: rgba(255, 255, 255, 0.85) !important;
-  border: 1px solid rgba(203, 213, 225, 0.9) !important;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: none !important;
 }
 .calendar-nav-btn {
   display: inline-flex !important;
@@ -652,30 +662,30 @@
   height: 100% !important;
   border: none !important;
   background: transparent !important;
-  color: var(--g-ink-600) !important;
+  color: var(--text-muted) !important;
   cursor: pointer !important;
   transition: background 0.15s ease, color 0.15s ease !important;
 }
 .calendar-nav-btn:hover {
-  background: rgba(241, 245, 249, 0.9) !important;
-  color: var(--g-ink-900) !important;
+  background: var(--bg-hover) !important;
+  color: var(--text-main) !important;
 }
 .calendar-today-btn {
   height: 100% !important;
   padding: 0 0.85rem !important;
   border: none !important;
-  border-left: 1px solid rgba(226, 232, 240, 0.9) !important;
-  border-right: 1px solid rgba(226, 232, 240, 0.9) !important;
+  border-left: 1px solid var(--border) !important;
+  border-right: 1px solid var(--border) !important;
   background: transparent !important;
-  color: var(--g-ink-700) !important;
+  color: var(--text-main) !important;
   font-size: 0.78rem !important;
   font-weight: 600 !important;
   cursor: pointer !important;
   transition: background 0.15s ease, color 0.15s ease !important;
 }
 .calendar-today-btn:hover {
-  background: rgba(241, 245, 249, 0.9) !important;
-  color: var(--g-ink-900) !important;
+  background: var(--bg-hover) !important;
+  color: var(--text-main) !important;
 }
 
 /* View slider + action buttons share the 40px height */
@@ -742,3 +752,381 @@
     transition: none !important;
   }
 }
+
+/* ── 7. INSTITUTIONAL BLACK & WHITE MASTER LOCK-IN ─────────────────────── */
+html, body, #root {
+  background-color: var(--bg-app) !important;
+  color: var(--text-main) !important;
+}
+
+/* Major Raised Panels */
+.top-header,
+.modern-sidebar,
+.watchlist-sidebar,
+.chart-toolbar,
+.indices-meta-strip,
+.top-indices-bar,
+.index-hero-banner,
+.modern-stock-hero,
+.chart-card,
+.index-breadth-card,
+.index-insights-card,
+.movers-bento-card,
+.stats-card,
+.signal-verdict-card,
+.glass-panel-elevated,
+.constituents-table-container,
+.data-table-container,
+.top-indices-bar-container,
+.tabs-navigation-strip,
+.constituents-toolbar-glass {
+  background: var(--bg-raised) !important;
+  border-color: var(--border) !important;
+  color: var(--text-main) !important;
+}
+
+/* Everyday Cards & Nav Tiles */
+.pulse-metric-card,
+.index-ribbon-card,
+.glass-metric-card-elevated,
+.hero-range-glass-card,
+.hero-metrics-grid .quick-stat-item,
+.glass-bento-stock-card,
+.ui-layouts-spotlight-card,
+.news-card-item,
+.glass-metric-tile,
+.mover-row-item,
+.glass-panel,
+.index-nav-card,
+.index-ticker-card,
+.sidebar-stock-row,
+.tier-nav-card,
+.sidebar-sector-nav-card {
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-main) !important;
+}
+
+/* Recessed Inset Wells */
+.search-input-wrapper,
+.universe-search-box-glass,
+.universe-sort-group-glass,
+.constituents-search-box,
+.timeframe-button-group,
+.index-tabs-group {
+  background: var(--bg-nested) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-main) !important;
+}
+
+/* Active buttons, chips, and tabs */
+.tab-nav-btn.active,
+.index-tab-btn.active,
+.timeframe-btn.active,
+.sidebar-seg-btn.active,
+.filter-btn-pill.active,
+.glass-sector-chip.active,
+.view-mode-btn.active,
+.underlying-pill-btn.active {
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: var(--text-main) !important;
+  font-weight: 700 !important;
+}
+
+/* Inactive tabs, chips, and buttons */
+.tab-nav-btn:not(.active),
+.index-tab-btn:not(.active),
+.sidebar-seg-btn:not(.active),
+.timeframe-btn:not(.active),
+.view-mode-btn:not(.active),
+.underlying-pill-btn:not(.active) {
+  color: var(--text-muted) !important;
+}
+.tab-nav-btn:hover:not(.active),
+.index-tab-btn:hover:not(.active),
+.sidebar-seg-btn:hover:not(.active),
+.timeframe-btn:hover:not(.active),
+.view-mode-btn:hover:not(.active),
+.underlying-pill-btn:hover:not(.active) {
+  color: var(--text-main) !important;
+  background: var(--bg-hover) !important;
+}
+
+/* Breadcrumbs & Active Symbol Pill */
+.breadcrumb-back-btn {
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-secondary) !important;
+}
+.breadcrumb-back-btn:hover {
+  background: var(--bg-hover) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-main) !important;
+}
+.breadcrumb-current-stock .stock-pill {
+  background: var(--bg-hover) !important;
+  border: 1px solid var(--border-strong) !important;
+  color: var(--text-main) !important;
+}
+
+/* Badges & Pills */
+.index-count-pill,
+.badge-pill,
+.index-symbol-pill,
+.index-ticker-tag,
+.sector-count-pill,
+.bento-glass-tier-pill,
+.bento-tier-pill,
+.bento-sector-glass-pill,
+.bento-sector-tag,
+.tab-symbol-tag,
+.tab-count-tag,
+.glass-dropdown-badge,
+.index-weight-model-pill,
+.index-closed-beacon-pill {
+  background: #1f1f24 !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-secondary) !important;
+}
+
+/* High-Contrast Headings & Metric Numbers */
+.index-short-name,
+.index-current-price,
+.index-hero-title,
+.index-hero-price-val,
+.chart-update-time,
+.bento-symbol,
+.mover-symbol,
+.mover-price,
+.pulse-big-number {
+  color: var(--text-main) !important;
+}
+
+/* Table Hover & ITM highlighting */
+.styled-data-table tr:hover td {
+  background-color: #1c1c22 !important;
+  color: var(--text-main) !important;
+}
+.styled-data-table tr.itm-row td {
+  background-color: rgba(34, 197, 94, 0.08) !important;
+  color: var(--text-main) !important;
+}
+
+/* Sector Filter Chips */
+.glass-sector-chip:not(.active) {
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-muted) !important;
+}
+.glass-sector-chip:hover:not(.active) {
+  background: var(--bg-hover) !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-main) !important;
+}
+
+/* Bottom Technical Indicator box */
+.bottom-ind-modal-trigger,
+.bottom-ind-cell {
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-main) !important;
+}
+
+/* ── Clean Institutional Icons (No Glassy / Glossy Effects) ── */
+.ios-glass-icon-wrapper {
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+/* Tabs dock icons: pure flat vector icons directly inline with tab labels */
+.glass-tabs-dock .tab-nav-btn .ios-glass-icon-wrapper {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+.glass-tabs-dock .tab-nav-btn .ios-glass-icon-wrapper svg {
+  width: 16px !important;
+  height: 16px !important;
+  display: block;
+}
+
+.glass-tabs-dock .tab-nav-btn .ios-glass-icon-wrapper .icon-inner-glyph {
+  color: inherit !important;
+}
+
+.glass-tabs-dock .tab-nav-btn.active .ios-glass-icon-wrapper .icon-inner-glyph {
+  color: #000000 !important;
+}
+
+.glass-tabs-dock .tab-nav-btn:not(.active) .ios-glass-icon-wrapper .icon-inner-glyph {
+  color: #a1a1aa !important;
+}
+
+.glass-tabs-dock .tab-nav-btn:hover:not(.active) .ios-glass-icon-wrapper .icon-inner-glyph {
+  color: #ffffff !important;
+}
+
+/* Wall stat cards & compact badges: flat vector icons */
+.glass-wall-stat-card {
+  background: #141418 !important;
+  border: 1px solid #27272a !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.glass-wall-stat-card.compact .ios-glass-icon-wrapper {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  width: auto !important;
+  height: auto !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+}
+
+.glass-wall-stat-card.compact .ios-glass-icon-wrapper svg {
+  width: 15px !important;
+  height: 15px !important;
+  display: block;
+}
+
+/* Metric tiles (Options summary & overview metrics) */
+.glass-metric-tile {
+  background: #141418 !important;
+  border: 1px solid #27272a !important;
+  box-shadow: none !important;
+}
+
+.glass-metric-tile:hover {
+  background: #1c1c22 !important;
+  border-color: #3f3f46 !important;
+  box-shadow: none !important;
+}
+
+/* Lock-in GlassDropdown triggers to pure dark theme */
+.glass-dropdown-trigger {
+  background: #141418 !important;
+  border: 1px solid #27272a !important;
+  color: #ffffff !important;
+  box-shadow: none !important;
+}
+
+.glass-dropdown-trigger:hover {
+  background: #1c1c22 !important;
+  border-color: #3f3f46 !important;
+}
+
+.glass-dropdown-trigger .glass-dropdown-label {
+  color: #ffffff !important;
+}
+
+.glass-dropdown-trigger .glass-dropdown-chevron {
+  color: #a1a1aa !important;
+}
+
+/* Lock-in Segmented Control Buttons (Timeframe / Options View / Strike Filter / Mode) */
+.glass-segmented-control .timeframe-btn.active {
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+}
+
+.glass-segmented-control .timeframe-btn.active svg {
+  color: #000000 !important;
+}
+
+.glass-segmented-control .timeframe-btn:not(.active) {
+  background: transparent !important;
+  color: #a1a1aa !important;
+}
+
+.glass-segmented-control .timeframe-btn:not(.active) svg {
+  color: #a1a1aa !important;
+}
+
+.glass-segmented-control .timeframe-btn:hover:not(.active) {
+  background: #1c1c22 !important;
+  color: #ffffff !important;
+}
+
+/* Lock-in Executive Market Pulse Badges */
+.pulse-card-badge {
+  background: #18181c !important;
+  color: #ffffff !important;
+  border: 1px solid #27272a !important;
+}
+
+/* Lock-in Floating Chart Tooltip */
+.options-floating-tooltip {
+  background: #141418 !important;
+  border: 1px solid #27272a !important;
+  color: #ffffff !important;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.8) !important;
+}
+
+/* Lock-in Universe Search Box */
+.universe-search-box-glass {
+  background: #141418 !important;
+  border: 1px solid #27272a !important;
+  box-shadow: none !important;
+}
+
+.universe-search-input {
+  background: transparent !important;
+  color: #ffffff !important;
+}
+
+/* Lock-in Calendar View Tick Slider */
+.gslider-tick-row {
+  background: #09090b !important;
+  border: 1px solid #27272a !important;
+}
+
+.gslider-tick-thumb {
+  background: #ffffff !important;
+}
+
+.gslider-tick-opt.is-active {
+  color: #000000 !important;
+  font-weight: 700 !important;
+}
+
+.gslider-tick-opt:not(.is-active) {
+  color: #a1a1aa !important;
+}
+
+/* Lock-in Mover Sector Screener Pills */
+.mover-sector-pill {
+  background: #141418 !important;
+  border: 1px solid #27272a !important;
+  color: #a1a1aa !important;
+}
+
+.mover-sector-pill.active {
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-weight: 700 !important;
+  border-color: #ffffff !important;
+}
+
+/* Lock-in Dropdown Selected Item */
+.glass-dropdown-item.selected {
+  background: #27272a !important;
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+/* Lock-in Active Glow Dot */
+.active-glow-dot {
+  background-color: #ffffff !important;
+  box-shadow: 0 0 8px rgba(255, 255, 255, 0.9) !important;
+}
+

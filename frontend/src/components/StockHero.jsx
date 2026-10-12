@@ -73,24 +73,23 @@ function StockHero({ overview, loading }) {
                   height: 22,
                   fontSize: '0.68rem',
                   fontWeight: 700,
-                  borderColor: 'rgba(226,232,240,0.80)',
-                  background: 'rgba(255,255,255,0.70)',
-                  backdropFilter: 'blur(8px)',
+                  borderColor: '#27272a',
+                  background: '#141418',
+                  color: '#e4e4e7',
                 }}
               />
               {overview.marketCapTier && (
                 <Chip
                   label={`${overview.marketCapTier} CAP`}
                   size="small"
-                  color="primary"
                   variant="outlined"
                   sx={{
                     height: 22,
                     fontSize: '0.68rem',
                     fontWeight: 700,
-                    borderColor: 'rgba(59,130,246,0.35)',
-                    background: 'rgba(239,246,255,0.80)',
-                    backdropFilter: 'blur(8px)',
+                    borderColor: '#3f3f46',
+                    background: '#18181d',
+                    color: '#ffffff',
                   }}
                 />
               )}
@@ -107,10 +106,9 @@ function StockHero({ overview, loading }) {
                     height: 22,
                     fontSize: '0.7rem',
                     fontWeight: 600,
-                    background: 'rgba(241, 245, 249, 0.85)',
-                    color: '#475569',
-                    border: '1px solid rgba(226,232,240,0.65)',
-                    backdropFilter: 'blur(8px)',
+                    background: '#141418',
+                    color: '#a1a1aa',
+                    border: '1px solid #27272a',
                   }}
                 />
               )}
@@ -122,10 +120,9 @@ function StockHero({ overview, loading }) {
                     height: 22,
                     fontSize: '0.7rem',
                     fontWeight: 600,
-                    background: 'rgba(248,250,252,0.85)',
-                    backdropFilter: 'blur(8px)',
-                    color: '#64748b',
-                    border: '1px solid rgba(226,232,240,0.65)',
+                    background: '#141418',
+                    color: '#a1a1aa',
+                    border: '1px solid #27272a',
                   }}
                 />
               )}

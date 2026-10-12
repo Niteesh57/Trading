@@ -28,12 +28,12 @@ export function TrendBadge({
         fontFamily: "'JetBrains Mono', monospace",
         fontSize: isSmall ? '0.72rem' : '0.8rem',
         fontWeight: 700,
-        backgroundColor: isPositive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
-        color: isPositive ? '#059669' : '#dc2626',
-        border: `1px solid ${isPositive ? 'rgba(52, 211, 153, 0.4)' : 'rgba(248, 113, 113, 0.4)'}`,
-        backdropFilter: 'blur(8px)',
-        WebkitBackdropFilter: 'blur(8px)',
-        boxShadow: `0 2px 8px ${isPositive ? 'rgba(5, 150, 105, 0.1)' : 'rgba(220, 38, 38, 0.1)'}`,
+        backgroundColor: isPositive ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
+        color: isPositive ? '#22c55e' : '#ef4444',
+        border: `1px solid ${isPositive ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        boxShadow: 'none',
         lineHeight: 1.2,
       }}
     >
@@ -59,21 +59,21 @@ export function MetricCard({
       style={{
         position: 'relative',
         background: 'var(--g-surface-card)',
-        backdropFilter: 'var(--g-blur-2)',
-        WebkitBackdropFilter: 'var(--g-blur-2)',
-        border: 'var(--g-rim)',
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
+        border: '1px solid #222227',
         borderRadius: 'var(--g-r-md)',
         padding: '1.05rem 1.25rem',
         display: 'flex',
         flexDirection: 'column',
         justifyContent: 'space-between',
         boxShadow: 'var(--g-shadow-card)',
-        transition: 'all 0.22s var(--g-ease)',
+        transition: 'all 0.15s ease',
         overflow: 'hidden',
       }}
     >
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
           {label}
         </span>
         {Icon && <IosGlassIcon icon={Icon} variant={iconVariant} size={28} />}
@@ -83,7 +83,7 @@ export function MetricCard({
         {loading ? (
           <GlassSkeleton width="70px" height="22px" borderRadius="4px" />
         ) : (
-          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '1.15rem', fontWeight: 800, color: '#0f172a' }}>
+          <span style={{ fontFamily: "'JetBrains Mono', monospace", fontSize: '1.15rem', fontWeight: 800, color: '#ffffff' }}>
             {value || '—'}
           </span>
         )}
@@ -91,7 +91,7 @@ export function MetricCard({
       </div>
 
       {hint && (
-        <span style={{ position: 'relative', zIndex: 2, fontSize: '0.7rem', color: '#94a3b8', marginTop: '4px' }}>
+        <span style={{ position: 'relative', zIndex: 2, fontSize: '0.7rem', color: '#71717a', marginTop: '4px' }}>
           {hint}
         </span>
       )}

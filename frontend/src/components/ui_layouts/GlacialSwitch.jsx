@@ -52,11 +52,8 @@ export function GlacialSwitch({
         height: `${s.height}px`,
         padding: `${s.padding}px`,
         borderRadius: '9999px',
-        background: 'var(--g-control-track)',
-        backdropFilter: 'var(--g-blur-1)',
-        WebkitBackdropFilter: 'var(--g-blur-1)',
-        border: 'var(--g-control-rim)',
-        boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.04), inset 0 0 0 1px rgba(255,255,255,0.6)',
+        background: '#141418',
+        border: '1px solid #28282e',
         position: 'relative',
       }
     : {
@@ -66,11 +63,8 @@ export function GlacialSwitch({
         padding: `${s.padding}px`,
         gap: `${s.gap}px`,
         borderRadius: '10px',
-        background: 'var(--g-control-track)',
-        backdropFilter: 'var(--g-blur-1)',
-        WebkitBackdropFilter: 'var(--g-blur-1)',
-        border: 'var(--g-control-rim)',
-        boxShadow: 'inset 0 1px 3px rgba(0,0,0,0.04)',
+        background: '#141418',
+        border: '1px solid #28282e',
         position: 'relative',
       };
 
@@ -105,28 +99,26 @@ export function GlacialSwitch({
               cursor: 'pointer',
               outline: 'none',
               fontSize: s.fontSize,
-              fontWeight: isActive ? 600 : 500,
-              color: isActive ? accent.activeText : '#64748b',
-              transition: 'color 0.2s ease',
+              fontWeight: isActive ? 700 : 500,
+              color: isActive ? '#000000' : '#a1a1aa',
+              transition: 'color 0.12s ease',
               zIndex: 1,
               WebkitTapHighlightColor: 'transparent',
               whiteSpace: 'nowrap',
               flexShrink: 0,
             }}
           >
-            {/* Animated sliding glass thumb — rendered only for active option */}
+            {/* Animated sliding solid white thumb with black text */}
             {isActive && (
               <motion.div
                 layoutId={`glacial-thumb-${layoutId}`}
-                transition={{ type: 'spring', stiffness: 420, damping: 32, mass: 0.6 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 35, mass: 0.5 }}
                 style={{
                   position: 'absolute',
                   inset: 0,
                   borderRadius: 'inherit',
-                  background: 'var(--g-control-thumb)',
-                  backdropFilter: 'var(--g-blur-icon)',
-                  WebkitBackdropFilter: 'var(--g-blur-icon)',
-                  boxShadow: `0 2px 8px rgba(0,0,0,0.08), 0 1px 3px rgba(0,0,0,0.04), inset 0 1px 1.5px rgba(255,255,255,1), inset 0 -1px 1px rgba(0,0,0,0.02), 0 0 0 0.5px rgba(0,0,0,0.04)`,
+                  background: '#ffffff',
+                  boxShadow: `0 2px 8px rgba(255,255,255,0.25)`,
                   zIndex: -1,
                 }}
               />

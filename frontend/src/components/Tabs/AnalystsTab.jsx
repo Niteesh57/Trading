@@ -87,13 +87,13 @@ export default function AnalystsTab({ analystData, currentPrice, loading }) {
 
             {/* Target Visual Range Bar */}
             <div style={{ position: 'relative', margin: '2.5rem 10px 1.5rem' }}>
-              <div style={{ height: '10px', backgroundColor: '#e2e8f0', borderRadius: '5px' }}>
+              <div style={{ height: '10px', backgroundColor: '#27272a', borderRadius: '5px' }}>
                 {/* Mean target zone fill */}
                 <div
                   style={{
                     height: '100%',
                     borderRadius: '5px',
-                    backgroundColor: 'rgba(37, 99, 235, 0.3)',
+                    backgroundColor: 'rgba(255, 255, 255, 0.25)',
                     width: `${meanPosPct}%`,
                   }}
                 />
@@ -110,10 +110,10 @@ export default function AnalystsTab({ analystData, currentPrice, loading }) {
                     textAlign: 'center',
                   }}
                 >
-                  <span style={{ fontSize: '0.7rem', fontWeight: 700, backgroundColor: 'var(--text-main)', color: '#ffffff', padding: '2px 6px', borderRadius: '4px' }}>
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, backgroundColor: '#ffffff', color: '#000000', padding: '2px 6px', borderRadius: '4px' }}>
                     Current: {formatCurrency(current)}
                   </span>
-                  <div style={{ width: '2px', height: '12px', backgroundColor: 'var(--text-main)', margin: '2px auto 0' }} />
+                  <div style={{ width: '2px', height: '12px', backgroundColor: '#ffffff', margin: '2px auto 0' }} />
                 </div>
               )}
 
@@ -128,8 +128,8 @@ export default function AnalystsTab({ analystData, currentPrice, loading }) {
                     textAlign: 'center',
                   }}
                 >
-                  <div style={{ width: '2px', height: '12px', backgroundColor: 'var(--primary)', margin: '0 auto 2px' }} />
-                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--primary)' }}>
+                  <div style={{ width: '2px', height: '12px', backgroundColor: '#ffffff', margin: '0 auto 2px' }} />
+                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#ffffff' }}>
                     Target: {formatCurrency(mean)}
                   </span>
                 </div>

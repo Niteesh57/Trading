@@ -1,11 +1,10 @@
 import React from 'react';
 
 /**
- * IosGlassIcon Component
- * Renders an Apple iOS-style frosted glassmorphic squircle icon
- * with specular light arc, tailored vibrant gradient tint, and crisp Lucide SVG icon.
- *
- * Inspired by iOS Control Center / Settings & UI-Layouts Liquid Glass.
+ * Institutional Clean Icon Component
+ * Renders a crisp vector icon with an optional flat matte container,
+ * completely free of glassy specular arcs, inset glares, or glowing drop-shadows.
+ * Integrates cleanly with pure black institutional dashboards.
  */
 export function IosGlassIcon({
   icon: Icon,
@@ -14,71 +13,63 @@ export function IosGlassIcon({
   iconSize,
   className = '',
   style = {},
+  flat = false,
 }) {
   if (!Icon) return null;
 
   const actualIconSize = iconSize || Math.round(size * 0.52);
 
-  // Variant color definitions (background tint, border shine, icon color, drop glow)
+  // Variant color definitions: flat, matte tints with high-contrast icons for dark themes
   const variants = {
     blue: {
-      bg: 'linear-gradient(135deg, rgba(59, 130, 246, 0.22) 0%, rgba(37, 99, 235, 0.10) 100%)',
-      border: 'rgba(96, 165, 250, 0.45)',
-      icon: '#2563eb',
-      glow: 'rgba(37, 99, 235, 0.15)',
+      bg: 'rgba(56, 189, 248, 0.08)',
+      border: 'rgba(56, 189, 248, 0.22)',
+      icon: '#38bdf8',
     },
     green: {
-      bg: 'linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.10) 100%)',
-      border: 'rgba(52, 211, 153, 0.45)',
-      icon: '#059669',
-      glow: 'rgba(5, 150, 105, 0.15)',
+      bg: 'rgba(34, 197, 94, 0.08)',
+      border: 'rgba(34, 197, 94, 0.22)',
+      icon: '#22c55e',
     },
     red: {
-      bg: 'linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, rgba(220, 38, 38, 0.10) 100%)',
-      border: 'rgba(248, 113, 113, 0.45)',
-      icon: '#dc2626',
-      glow: 'rgba(220, 38, 38, 0.15)',
+      bg: 'rgba(239, 68, 68, 0.08)',
+      border: 'rgba(239, 68, 68, 0.22)',
+      icon: '#ef4444',
     },
     purple: {
-      bg: 'linear-gradient(135deg, rgba(168, 85, 247, 0.22) 0%, rgba(126, 34, 206, 0.10) 100%)',
-      border: 'rgba(192, 132, 252, 0.45)',
-      icon: '#9333ea',
-      glow: 'rgba(147, 51, 234, 0.18)',
+      bg: 'rgba(192, 132, 252, 0.08)',
+      border: 'rgba(192, 132, 252, 0.22)',
+      icon: '#c084fc',
     },
     amber: {
-      bg: 'linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(217, 119, 6, 0.10) 100%)',
-      border: 'rgba(251, 191, 36, 0.45)',
-      icon: '#d97706',
-      glow: 'rgba(217, 119, 6, 0.15)',
+      bg: 'rgba(245, 158, 11, 0.08)',
+      border: 'rgba(245, 158, 11, 0.22)',
+      icon: '#f59e0b',
     },
     cyan: {
-      bg: 'linear-gradient(135deg, rgba(6, 182, 212, 0.22) 0%, rgba(8, 145, 178, 0.10) 100%)',
-      border: 'rgba(34, 211, 238, 0.45)',
-      icon: '#0891b2',
-      glow: 'rgba(8, 145, 178, 0.15)',
+      bg: 'rgba(34, 211, 238, 0.08)',
+      border: 'rgba(34, 211, 238, 0.22)',
+      icon: '#22d3ee',
     },
     indigo: {
-      bg: 'linear-gradient(135deg, rgba(99, 102, 241, 0.22) 0%, rgba(67, 56, 202, 0.10) 100%)',
-      border: 'rgba(129, 140, 248, 0.45)',
-      icon: '#4f46e5',
-      glow: 'rgba(79, 70, 229, 0.16)',
+      bg: 'rgba(129, 140, 248, 0.08)',
+      border: 'rgba(129, 140, 248, 0.22)',
+      icon: '#818cf8',
     },
     slate: {
-      bg: 'linear-gradient(135deg, rgba(148, 163, 184, 0.22) 0%, rgba(71, 85, 105, 0.10) 100%)',
-      border: 'rgba(203, 213, 225, 0.65)',
-      icon: '#475569',
-      glow: 'rgba(100, 116, 139, 0.12)',
+      bg: 'rgba(255, 255, 255, 0.04)',
+      border: 'rgba(255, 255, 255, 0.12)',
+      icon: '#a1a1aa',
     },
     dark: {
-      bg: 'linear-gradient(135deg, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 100%)',
-      border: 'rgba(255, 255, 255, 0.2)',
+      bg: '#141418',
+      border: '#27272a',
       icon: '#ffffff',
-      glow: 'rgba(0, 0, 0, 0.25)',
     },
   };
 
   const currentVariant = variants[variant] || variants.blue;
-  const borderRadius = Math.round(size * 0.28); // Standard iOS squircle ratio
+  const borderRadius = Math.max(6, Math.round(size * 0.22));
 
   return (
     <div
@@ -88,46 +79,28 @@ export function IosGlassIcon({
         width: `${size}px`,
         height: `${size}px`,
         borderRadius: `${borderRadius}px`,
-        background: currentVariant.bg,
-        backdropFilter: 'var(--g-blur-icon)',
-        WebkitBackdropFilter: 'var(--g-blur-icon)',
-        border: `1px solid ${currentVariant.border}`,
-        boxShadow: `0 3px 10px ${currentVariant.glow}, inset 0 1px 1px rgba(255, 255, 255, 0.6)`,
+        background: flat ? 'transparent' : currentVariant.bg,
+        border: flat ? 'none' : `1px solid ${currentVariant.border}`,
+        boxShadow: 'none',
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
         display: 'inline-flex',
         alignItems: 'center',
         justifyContent: 'center',
-        overflow: 'hidden',
         flexShrink: 0,
         ...style,
       }}
     >
-      {/* iOS Top Specular Arc Highlight */}
       <div
+        className="icon-inner-glyph"
         style={{
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '48%',
-          background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.05) 100%)',
-          borderRadius: `${borderRadius}px ${borderRadius}px 0 0`,
-          pointerEvents: 'none',
-          zIndex: 1,
-        }}
-      />
-
-      {/* SVG Icon */}
-      <div
-        style={{
-          position: 'relative',
-          zIndex: 2,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           color: currentVariant.icon,
         }}
       >
-        <Icon size={actualIconSize} strokeWidth={2.2} />
+        <Icon size={actualIconSize} strokeWidth={2} />
       </div>
     </div>
   );

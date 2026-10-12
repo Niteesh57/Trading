@@ -13,11 +13,11 @@ import {
   Sparkles,
   Users,
   Activity,
-  Calendar
+  Calendar,
+  PieChart
 } from 'lucide-react';
 import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
-import { Chip } from '@mui/material';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
 
 export default function Header({
@@ -35,6 +35,7 @@ export default function Header({
   onGoBack,
   backTarget = null,
   canGoBack = false,
+  navSection = 'indices',
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -42,20 +43,13 @@ export default function Header({
   const [showDropdown, setShowDropdown] = useState(false);
   const searchRef = useRef(null);
 
-  const benchmarkIndices = [
-    { id: 'SP500', label: 'S&P 500' },
-    { id: 'NASDAQ100', label: 'Nasdaq-100' },
-    { id: 'DJIA', label: 'Dow Jones' },
-    { id: 'SP400', label: 'MidCap 400' },
-    { id: 'SP600', label: 'SmallCap 600' },
-  ];
-
   // View switcher options for GlacialSwitch
   const viewOptions = [
     { value: 'indices',   label: 'Indices',       icon: Activity },
+    { value: 'tiers',     label: 'Cap/Sec',       icon: PieChart },
     { value: 'calendar',  label: 'Events & News', icon: Calendar },
     { value: 'universe',  label: 'Universe',      icon: LayoutGrid },
-    { value: 'investors', label: 'Profiles', icon: Users },
+    { value: 'investors', label: 'Profiles',      icon: Users },
   ];
 
   // Debounced search
@@ -100,7 +94,13 @@ export default function Header({
   };
 
   // Determine effective view for the switch (collapse 'ticker' into its parent context, highlight nothing)
-  const switchValue = ['indices', 'universe', 'investors', 'calendar'].includes(currentView) ? currentView : null;
+  let switchValue = null;
+  if (currentView === 'indices') switchValue = 'indices';
+  else if (currentView === 'calendar') switchValue = 'calendar';
+  else if (currentView === 'investors') switchValue = 'investors';
+  else if (currentView === 'universe') {
+    switchValue = navSection === 'tiers' ? 'tiers' : 'universe';
+  }
 
   return (
     <header className="top-header">
@@ -252,7 +252,7 @@ export default function Header({
         )}
       </div>
 
-      {/* Right Controls: GlacialSwitch View Switcher + Benchmark Index Pills */}
+      {/* Right Controls: GlacialSwitch View Switcher */}
       <div className="header-right-group">
         {/* ── Tactile Glass Sliding View Switcher (Image 1 style) ── */}
         <GlacialSwitch
@@ -265,37 +265,6 @@ export default function Header({
           size="sm"
           accentColor="blue"
         />
-
-        {/* Benchmark Index Shortcuts — glacial glass pills */}
-        <div className="index-shortcuts">
-          {benchmarkIndices.map((idx) => {
-            const isSelected = selectedIndex === idx.id && currentView === 'indices';
-            return (
-              <Chip
-                key={idx.id}
-                label={idx.label}
-                clickable
-                size="small"
-                onClick={() => {
-                  onSelectIndex(idx.id);
-                  if (onChangeView) onChangeView('indices');
-                }}
-                color={isSelected ? "primary" : "default"}
-                variant={isSelected ? "filled" : "outlined"}
-                sx={{
-                  fontWeight: 600,
-                  fontSize: '0.75rem',
-                  borderColor: isSelected ? 'transparent' : 'rgba(226,232,240,0.75)',
-                  background: isSelected
-                    ? undefined
-                    : 'rgba(255,255,255,0.75)',
-                  backdropFilter: 'blur(10px)',
-                  transition: 'all 0.18s ease',
-                }}
-              />
-            );
-          })}
-        </div>
       </div>
     </header>
   );

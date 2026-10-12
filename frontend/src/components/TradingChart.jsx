@@ -75,14 +75,14 @@ function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
       width,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: '#ffffff' },
-        textColor: '#64748b',
+        background: { type: ColorType.Solid, color: '#09090b' },
+        textColor: '#a1a1aa',
         fontSize: 11,
         fontFamily: "'JetBrains Mono', monospace",
       },
-      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
-      rightPriceScale: { borderColor: '#e2e8f0', scaleMargins: { top: 0.12, bottom: 0.12 } },
-      timeScale: { borderColor: '#e2e8f0', visible: true },
+      grid: { vertLines: { color: 'rgba(255, 255, 255, 0.04)' }, horzLines: { color: 'rgba(255, 255, 255, 0.04)' } },
+      rightPriceScale: { borderColor: '#27272a', scaleMargins: { top: 0.12, bottom: 0.12 } },
+      timeScale: { borderColor: '#27272a', visible: true },
     });
     chartRef.current = chart;
 
@@ -161,7 +161,7 @@ function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
   }, [indicator.id, candles, mainChart]);
 
   return (
-    <div style={{ borderTop: '1px solid var(--border-light)', backgroundColor: '#ffffff', position: 'relative' }}>
+    <div style={{ borderTop: '1px solid var(--border-light)', backgroundColor: 'var(--bg-nested)', position: 'relative' }}>
       <div
         style={{
           position: 'absolute',
@@ -182,10 +182,10 @@ function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
               fontFamily: 'var(--font-mono)',
               fontWeight: 700,
               color: indicator.color || 'var(--primary)',
-              background: 'rgba(255, 255, 255, 0.95)',
+              background: 'var(--bg-well)',
               padding: '1px 6px',
               borderRadius: '4px',
-              border: '1px solid #e2e8f0',
+              border: '1px solid var(--border)',
             }}
           >
             {indicator.name} ({indicator.shortName})
@@ -197,7 +197,7 @@ function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
                 fontFamily: 'var(--font-mono)',
                 fontWeight: 700,
                 color: 'var(--text-main)',
-                background: 'rgba(255, 255, 255, 0.95)',
+                background: 'var(--bg-well)',
                 padding: '1px 5px',
                 borderRadius: '3px',
               }}
@@ -211,8 +211,8 @@ function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
             onClick={onRemove}
             style={{
               pointerEvents: 'auto',
-              border: '1px solid #e2e8f0',
-              background: '#ffffff',
+              border: '1px solid var(--border)',
+              background: 'var(--bg-well)',
               borderRadius: '4px',
               padding: '1px 6px',
               cursor: 'pointer',
@@ -338,39 +338,39 @@ export default function TradingChart({
       width,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: '#ffffff' },
-        textColor: '#64748b',
+        background: { type: ColorType.Solid, color: '#09090b' },
+        textColor: '#a1a1aa',
         fontSize: 12,
         fontFamily: "'JetBrains Mono', 'Inter', monospace",
       },
       grid: {
-        vertLines: { color: '#f1f5f9' },
-        horzLines: { color: '#f1f5f9' },
+        vertLines: { color: 'rgba(255, 255, 255, 0.04)' },
+        horzLines: { color: 'rgba(255, 255, 255, 0.04)' },
       },
       crosshair: {
         mode: CrosshairMode.Normal,
         vertLine: {
-          color: '#94a3b8',
+          color: '#52525b',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#2563eb',
+          labelBackgroundColor: '#27272a',
         },
         horzLine: {
-          color: '#94a3b8',
+          color: '#52525b',
           width: 1,
           style: LineStyle.Dashed,
-          labelBackgroundColor: '#2563eb',
+          labelBackgroundColor: '#27272a',
         },
       },
       rightPriceScale: {
-        borderColor: '#e2e8f0',
+        borderColor: '#27272a',
         scaleMargins: {
           top: 0.08,
           bottom: activeIndicators['Net%1Volume'] || activeIndicators['volume'] ? 0.22 : 0.08,
         },
       },
       timeScale: {
-        borderColor: '#e2e8f0',
+        borderColor: '#27272a',
         timeVisible: true,
         secondsVisible: false,
       },
@@ -684,14 +684,14 @@ export default function TradingChart({
       width,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: '#ffffff' },
-        textColor: '#64748b',
+        background: { type: ColorType.Solid, color: '#09090b' },
+        textColor: '#a1a1aa',
         fontSize: 11,
         fontFamily: "'JetBrains Mono', monospace",
       },
-      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
-      rightPriceScale: { borderColor: '#e2e8f0', scaleMargins: { top: 0.1, bottom: 0.1 } },
-      timeScale: { borderColor: '#e2e8f0', visible: false },
+      grid: { vertLines: { color: 'rgba(255, 255, 255, 0.04)' }, horzLines: { color: 'rgba(255, 255, 255, 0.04)' } },
+      rightPriceScale: { borderColor: '#27272a', scaleMargins: { top: 0.1, bottom: 0.1 } },
+      timeScale: { borderColor: '#27272a', visible: false },
     });
 
     rsiChartRef.current = rsiChart;
@@ -769,14 +769,14 @@ export default function TradingChart({
       width,
       height,
       layout: {
-        background: { type: ColorType.Solid, color: '#ffffff' },
-        textColor: '#64748b',
+        background: { type: ColorType.Solid, color: '#09090b' },
+        textColor: '#a1a1aa',
         fontSize: 11,
         fontFamily: "'JetBrains Mono', monospace",
       },
-      grid: { vertLines: { color: '#f1f5f9' }, horzLines: { color: '#f1f5f9' } },
-      rightPriceScale: { borderColor: '#e2e8f0', scaleMargins: { top: 0.1, bottom: 0.1 } },
-      timeScale: { borderColor: '#e2e8f0', visible: true },
+      grid: { vertLines: { color: 'rgba(255, 255, 255, 0.04)' }, horzLines: { color: 'rgba(255, 255, 255, 0.04)' } },
+      rightPriceScale: { borderColor: '#27272a', scaleMargins: { top: 0.1, bottom: 0.1 } },
+      timeScale: { borderColor: '#27272a', visible: true },
     });
 
     macdChartRef.current = macdChart;
@@ -863,9 +863,11 @@ export default function TradingChart({
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: 'rgba(15, 23, 42, 0.45)',
-              backdropFilter: 'blur(4px)',
+              backgroundColor: 'rgba(0, 0, 0, 0.85)',
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
               borderRadius: '12px',
+              border: '1px solid #27272a',
               gap: '10px',
               zIndex: 10,
               padding: '20px',
@@ -957,7 +959,7 @@ export default function TradingChart({
             onClick={onOpenIndicatorModal || onOpenIndicatorsColumn}
             title="Open Indicator Library"
           >
-            Indicators ({activeChips.length})
+            Indicators{activeChips.length > 0 ? ` (${activeChips.length})` : ''}
           </GlossyGlassButton>
 
           {/* Active Indicator Pills from registry */}
@@ -1026,7 +1028,7 @@ export default function TradingChart({
         )}
 
         {loading && (
-          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 20, background: 'var(--g-surface-float)', backdropFilter: 'var(--g-blur-1)', WebkitBackdropFilter: 'var(--g-blur-1)', padding: '0.8rem 1.5rem', borderRadius: 'var(--g-r-xs)', border: 'var(--g-rim)', boxShadow: 'var(--g-shadow-card)', color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
+          <div style={{ position: 'absolute', top: '50%', left: '50%', transform: 'translate(-50%, -50%)', zIndex: 20, background: '#141418', backdropFilter: 'none', WebkitBackdropFilter: 'none', padding: '0.8rem 1.5rem', borderRadius: 'var(--g-r-xs)', border: '1px solid #27272a', boxShadow: 'var(--g-shadow-card)', color: '#ffffff', fontSize: '0.85rem' }}>
             Updating historical data...
           </div>
         )}
@@ -1036,7 +1038,7 @@ export default function TradingChart({
 
       {/* Sub-Chart 1: RSI (14) */}
       {isRSIActive && (
-        <div style={{ borderTop: '1px solid var(--border-light)', backgroundColor: '#ffffff', position: 'relative' }}>
+        <div style={{ borderTop: '1px solid #27272a', backgroundColor: '#09090b', position: 'relative' }}>
           <div style={{ position: 'absolute', top: '6px', left: '14px', zIndex: 10, fontSize: '0.72rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#8b5cf6' }}>
             RSI (14) {historyData?.signals?.rsi_value ? `• ${historyData.signals.rsi_value.toFixed(1)} (${historyData.signals.rsi_status})` : ''}
           </div>
@@ -1046,7 +1048,7 @@ export default function TradingChart({
 
       {/* Sub-Chart 2: MACD */}
       {isMACDActive && (
-        <div style={{ borderTop: '1px solid var(--border-light)', backgroundColor: '#ffffff', position: 'relative' }}>
+        <div style={{ borderTop: '1px solid #27272a', backgroundColor: '#09090b', position: 'relative' }}>
           <div style={{ position: 'absolute', top: '6px', left: '14px', zIndex: 10, fontSize: '0.72rem', fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-secondary)' }}>
             MACD (12, 26, 9) {historyData?.signals?.macd_status ? `• ${historyData.signals.macd_status}` : ''}
           </div>

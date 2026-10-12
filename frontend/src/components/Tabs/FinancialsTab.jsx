@@ -150,7 +150,7 @@ export default function FinancialsTab({ financials, loading }) {
 
       {/* 2. Financial Statement Table with Smooth Staggered Animation & Glassy Finish */}
       <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden', marginBottom: '1.5rem' }}>
-        <div style={{ padding: '1rem 1.4rem', borderBottom: '1px solid rgba(226, 232, 240, 0.8)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem' }}>
+        <div style={{ padding: '1rem 1.4rem', borderBottom: '1px solid #27272a', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <IosGlassIcon icon={BarChart3} variant="blue" size={32} />
             <div>
@@ -164,29 +164,29 @@ export default function FinancialsTab({ financials, loading }) {
           </div>
 
           {/* Interactive Legend for Financial Indicators */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem', background: 'rgba(241, 245, 249, 0.75)', padding: '5px 12px', borderRadius: '10px', border: '1px solid rgba(226, 232, 240, 0.8)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#047857' }} title="Favorable increase: Revenue, Profit, Operating Cash Flow, or Equity increased">
-              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.35)', color: '#10b981' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem', background: '#141418', padding: '5px 12px', borderRadius: '10px', border: '1px solid #27272a' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#22c55e' }} title="Favorable increase: Revenue, Profit, Operating Cash Flow, or Equity increased">
+              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.35)', color: '#22c55e' }}>
                 <ArrowUp size={10} strokeWidth={3} />
               </span>
               <span>Growth</span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#b91c1c' }} title="Risky increase: Debt, Operating Expense, Cost of Revenue, or Impairment increased">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#ef4444' }} title="Risky increase: Debt, Operating Expense, Cost of Revenue, or Impairment increased">
               <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#ef4444' }}>
                 <ArrowUp size={10} strokeWidth={3} />
               </span>
               <span>Risky Rise (Debt/Cost)</span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#047857' }} title="Favorable reduction: Debt reduced, Costs or Operating Expenses trimmed">
-              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(16, 185, 129, 0.15)', border: '1px solid rgba(16, 185, 129, 0.35)', color: '#10b981' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#22c55e' }} title="Favorable reduction: Debt reduced, Costs or Operating Expenses trimmed">
+              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.35)', color: '#22c55e' }}>
                 <ArrowDown size={10} strokeWidth={3} />
               </span>
               <span>Favorable Trim (Debt/Cost)</span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#b91c1c' }} title="Adverse drop: Revenue, Net Income, Operating Cash Flow, or Equity declined">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#ef4444' }} title="Adverse drop: Revenue, Net Income, Operating Cash Flow, or Equity declined">
               <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#ef4444' }}>
                 <ArrowDown size={10} strokeWidth={3} />
               </span>
@@ -216,7 +216,7 @@ export default function FinancialsTab({ financials, loading }) {
                 <table className="styled-data-table">
                   <thead>
                     <tr>
-                      <th style={{ minWidth: '260px', position: 'sticky', left: 0, backgroundColor: 'rgba(248, 250, 252, 0.95)', backdropFilter: 'blur(8px)', zIndex: 10 }}>
+                      <th style={{ minWidth: '260px', position: 'sticky', left: 0, backgroundColor: '#0e0e12', zIndex: 10 }}>
                         Financial Metric
                       </th>
                       {periods.map((p) => (
@@ -234,7 +234,7 @@ export default function FinancialsTab({ financials, loading }) {
                         animate={{ opacity: 1, x: 0 }}
                         transition={{ duration: 0.18, delay: Math.min(idx * 0.015, 0.3) }}
                       >
-                        <td style={{ fontWeight: 600, fontSize: '0.82rem', position: 'sticky', left: 0, backgroundColor: 'rgba(255, 255, 255, 0.95)', backdropFilter: 'blur(8px)', borderRight: '1px solid var(--border-subtle)', color: 'var(--text-main)' }}>
+                        <td style={{ fontWeight: 600, fontSize: '0.82rem', position: 'sticky', left: 0, backgroundColor: '#0c0c0e', borderRight: '1px solid #222227', color: 'var(--text-main)' }}>
                           {m.name}
                         </td>
                         {periods.map((p, pIdx) => {
@@ -295,7 +295,7 @@ export default function FinancialsTab({ financials, loading }) {
       {/* 3. Quarterly Earnings History & EPS Surprises with iOS Glass Badges */}
       {earningsHistory && earningsHistory.length > 0 && (
         <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden' }}>
-          <div style={{ padding: '1rem 1.4rem', borderBottom: '1px solid rgba(226, 232, 240, 0.8)', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+          <div style={{ padding: '1rem 1.4rem', borderBottom: '1px solid #27272a', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
             <IosGlassIcon icon={Calendar} variant="purple" size={32} />
             <div>
               <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>

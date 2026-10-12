@@ -70,7 +70,7 @@ function RefreshCountdownRing({ autoRefreshEnabled, onRefresh, isOpen, isRefresh
             className="refresh-ring-bg"
             d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
             fill="none"
-            stroke="#e2e8f0"
+            stroke="#27272a"
             strokeWidth="3.5"
           />
           <path
@@ -152,7 +152,7 @@ function TopIndicesBar({
   const currentTimeEt = marketStatus?.current_time_et || '';
 
   // Render Mini SVG Sparkline
-  const renderSparkline = (points = [], isPositive = true) => {
+  const renderSparkline = (points = [], isPositive = true, isSelected = false) => {
     if (!points || points.length < 2) {
       return <div className="indices-sparkline-empty" />;
     }
@@ -171,8 +171,8 @@ function TopIndicesBar({
     });
 
     const polylineStr = coords.join(' ');
-    const strokeColor = isPositive ? '#10b981' : '#ef4444';
-    const fillColor = isPositive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)';
+    const strokeColor = isSelected ? '#ffffff' : (isPositive ? '#10b981' : '#ef4444');
+    const gradId = `sparkline-grad-${isSelected ? 'selected' : (isPositive ? 'up' : 'down')}`;
 
     // Polygon for gradient fill
     const firstX = padding;
@@ -183,16 +183,16 @@ function TopIndicesBar({
     return (
       <svg className="indices-sparkline-svg" width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         <defs>
-          <linearGradient id={`sparkline-grad-${isPositive ? 'up' : 'down'}`} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor={strokeColor} stopOpacity="0.25" />
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={strokeColor} stopOpacity={isSelected ? 0.28 : 0.25} />
             <stop offset="100%" stopColor={strokeColor} stopOpacity="0.0" />
           </linearGradient>
         </defs>
-        <polygon points={polygonStr} fill={`url(#sparkline-grad-${isPositive ? 'up' : 'down'})`} />
+        <polygon points={polygonStr} fill={`url(#${gradId})`} />
         <polyline
           fill="none"
           stroke={strokeColor}
-          strokeWidth="1.8"
+          strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
           points={polylineStr}
@@ -324,7 +324,7 @@ function TopIndicesBar({
 
                   {/* Sparkline on Right */}
                   <div className="index-sparkline-box">
-                    {renderSparkline(idx.sparkline, isPositive)}
+                    {renderSparkline(idx.sparkline, isPositive, isSelected)}
                   </div>
                 </div>
               </div>

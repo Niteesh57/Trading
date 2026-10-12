@@ -114,8 +114,9 @@ export default function OptionsAgentModal({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(15, 23, 42, 0.65)',
-        backdropFilter: 'blur(5px)',
+        backgroundColor: 'rgba(0, 0, 0, 0.8)',
+        backdropFilter: 'none',
+        WebkitBackdropFilter: 'none',
         zIndex: 1000,
         display: 'flex',
         alignItems: 'center',
@@ -128,15 +129,15 @@ export default function OptionsAgentModal({
         className="modal-container"
         onClick={(e) => e.stopPropagation()}
         style={{
-          backgroundColor: '#ffffff',
+          backgroundColor: '#0c0c0e',
           borderRadius: '16px',
           width: '100%',
           maxWidth: '840px',
           maxHeight: '92vh',
           display: 'flex',
           flexDirection: 'column',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
-          border: '1px solid var(--border-light)',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.85)',
+          border: '1px solid #27272a',
           overflow: 'hidden',
           animation: 'modalSlideUp 0.2s ease-out',
         }}
@@ -145,7 +146,8 @@ export default function OptionsAgentModal({
         <div
           style={{
             padding: '1.1rem 1.5rem',
-            background: 'linear-gradient(135deg, #0f172a 0%, #1e1b4b 60%, #31104b 100%)',
+            background: '#111114',
+            borderBottom: '1px solid #27272a',
             color: '#ffffff',
             display: 'flex',
             alignItems: 'center',
@@ -159,11 +161,11 @@ export default function OptionsAgentModal({
                 width: '38px',
                 height: '38px',
                 borderRadius: '10px',
-                background: 'linear-gradient(135deg, #4f46e5 0%, #a855f7 50%, #ec4899 100%)',
+                background: '#1f1f23',
+                border: '1px solid #3f3f46',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(168, 85, 247, 0.4)',
               }}
             >
               <Sparkles size={20} color="#ffffff" />
@@ -180,15 +182,15 @@ export default function OptionsAgentModal({
                     textTransform: 'uppercase',
                     padding: '2px 6px',
                     borderRadius: '4px',
-                    background: 'rgba(255, 255, 255, 0.15)',
-                    color: '#e2e8f0',
-                    border: '1px solid rgba(255, 255, 255, 0.2)',
+                    background: '#18181b',
+                    color: '#ffffff',
+                    border: '1px solid #3f3f46',
                   }}
                 >
                   GenAI Derivs Model
                 </span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '2px', fontSize: '0.78rem', color: '#cbd5e1' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginTop: '2px', fontSize: '0.78rem', color: '#a1a1aa' }}>
                 <span>
                   Contract:{' '}
                   <strong style={{ color: '#ffffff', fontFamily: 'var(--font-mono)' }}>
@@ -210,27 +212,33 @@ export default function OptionsAgentModal({
           <button
             onClick={onClose}
             style={{
-              background: 'rgba(255, 255, 255, 0.1)',
-              border: 'none',
+              background: '#18181b',
+              border: '1px solid #27272a',
               borderRadius: '8px',
               width: '32px',
               height: '32px',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              color: '#cbd5e1',
+              color: '#a1a1aa',
               cursor: 'pointer',
               transition: 'all 0.15s',
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.2)')}
-            onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.1)')}
+            onMouseEnter={(e) => {
+              e.currentTarget.style.backgroundColor = '#27272a';
+              e.currentTarget.style.color = '#ffffff';
+            }}
+            onMouseLeave={(e) => {
+              e.currentTarget.style.backgroundColor = '#18181b';
+              e.currentTarget.style.color = '#a1a1aa';
+            }}
           >
             <X size={18} />
           </button>
         </div>
 
         {/* MODAL BODY */}
-        <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+        <div style={{ padding: '1.5rem', overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: '1.25rem', backgroundColor: '#0c0c0e' }}>
           {/* 1. LOADING STATE ("analyzing, analyzing") */}
           {loading && (
             <div style={{ textAlign: 'center', padding: '3.5rem 1rem' }}>
@@ -239,40 +247,39 @@ export default function OptionsAgentModal({
                   width: '64px',
                   height: '64px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #4f46e5 0%, #a855f7 50%, #ec4899 100%)',
+                  background: '#18181b',
+                  border: '1px solid #3f3f46',
                   margin: '0 auto 1.5rem',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  animation: 'pulse 1.5s infinite ease-in-out',
-                  boxShadow: '0 0 25px rgba(168, 85, 247, 0.45)',
                 }}
               >
                 <Sparkles size={32} color="#ffffff" />
               </div>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.4rem' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#ffffff', marginBottom: '0.4rem' }}>
                 Analyzing Option Contract with Gemini...
               </h3>
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '1.75rem' }}>
+              <p style={{ fontSize: '0.85rem', color: '#a1a1aa', marginBottom: '1.75rem' }}>
                 Evaluating real-time news headlines, company profile, implied volatility skew, and downside risks.
               </p>
 
               {/* Progress steps */}
-              <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.5rem', textAlign: 'left', background: '#f8fafc', padding: '1rem 1.5rem', borderRadius: '10px', border: '1px solid #e2e8f0', minWidth: '320px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: analyzingStep >= 0 ? '#047857' : '#94a3b8', fontWeight: 600 }}>
-                  <CheckCircle2 size={15} color={analyzingStep >= 0 ? '#10b981' : '#cbd5e1'} />
+              <div style={{ display: 'inline-flex', flexDirection: 'column', gap: '0.5rem', textAlign: 'left', background: '#141418', padding: '1rem 1.5rem', borderRadius: '10px', border: '1px solid #27272a', minWidth: '320px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: analyzingStep >= 0 ? '#4ade80' : '#71717a', fontWeight: 600 }}>
+                  <CheckCircle2 size={15} color={analyzingStep >= 0 ? '#22c55e' : '#3f3f46'} />
                   <span>1. Parsing company profile & sector beta volatility</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: analyzingStep >= 1 ? '#047857' : '#94a3b8', fontWeight: 600 }}>
-                  <CheckCircle2 size={15} color={analyzingStep >= 1 ? '#10b981' : '#cbd5e1'} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: analyzingStep >= 1 ? '#4ade80' : '#71717a', fontWeight: 600 }}>
+                  <CheckCircle2 size={15} color={analyzingStep >= 1 ? '#22c55e' : '#3f3f46'} />
                   <span>2. Evaluating real-time market news headlines</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: analyzingStep >= 2 ? '#047857' : '#94a3b8', fontWeight: 600 }}>
-                  <CheckCircle2 size={15} color={analyzingStep >= 2 ? '#10b981' : '#cbd5e1'} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: analyzingStep >= 2 ? '#4ade80' : '#71717a', fontWeight: 600 }}>
+                  <CheckCircle2 size={15} color={analyzingStep >= 2 ? '#22c55e' : '#3f3f46'} />
                   <span>3. Computing Theta decay, IV crush & breakevens</span>
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: analyzingStep >= 3 ? '#047857' : '#94a3b8', fontWeight: 600 }}>
-                  <CheckCircle2 size={15} color={analyzingStep >= 3 ? '#10b981' : '#cbd5e1'} />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: analyzingStep >= 3 ? '#4ade80' : '#71717a', fontWeight: 600 }}>
+                  <CheckCircle2 size={15} color={analyzingStep >= 3 ? '#22c55e' : '#3f3f46'} />
                   <span>4. Structuring Green vs. Red areas and capital plan</span>
                 </div>
               </div>
@@ -281,12 +288,12 @@ export default function OptionsAgentModal({
 
           {/* 2. ERROR STATE */}
           {!loading && error && (
-            <div style={{ background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '12px', padding: '1.5rem', textAlign: 'center' }}>
-              <AlertTriangle size={32} color="#dc2626" style={{ margin: '0 auto 0.75rem' }} />
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#991b1b', marginBottom: '0.4rem' }}>
+            <div style={{ background: '#181111', border: '1px solid #7f1d1d', borderRadius: '12px', padding: '1.5rem', textAlign: 'center' }}>
+              <AlertTriangle size={32} color="#ef4444" style={{ margin: '0 auto 0.75rem' }} />
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#f87171', marginBottom: '0.4rem' }}>
                 Analysis Request Failed
               </h3>
-              <p style={{ fontSize: '0.82rem', color: '#b91c1c' }}>{error}</p>
+              <p style={{ fontSize: '0.82rem', color: '#fca5a5' }}>{error}</p>
             </div>
           )}
 
@@ -299,8 +306,8 @@ export default function OptionsAgentModal({
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
                   gap: '1rem',
-                  background: isBuy ? '#f0fdf4' : '#fef2f2',
-                  border: `1.5px solid ${isBuy ? '#86efac' : '#fca5a5'}`,
+                  background: isBuy ? 'rgba(34, 197, 94, 0.08)' : 'rgba(239, 68, 68, 0.08)',
+                  border: `1px solid ${isBuy ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)'}`,
                   borderRadius: '12px',
                   padding: '1.25rem',
                 }}
@@ -316,17 +323,17 @@ export default function OptionsAgentModal({
                         letterSpacing: '0.04em',
                         padding: '3px 8px',
                         borderRadius: '5px',
-                        backgroundColor: isBuy ? '#10b981' : '#ef4444',
+                        backgroundColor: isBuy ? '#22c55e' : '#ef4444',
                         color: '#ffffff',
                       }}
                     >
                       {isBuy ? '✓ CAN BUY' : '✕ DO NOT BUY / AVOID'}
                     </span>
-                    <span style={{ fontSize: '1rem', fontWeight: 800, color: isBuy ? '#065f46' : '#991b1b' }}>
+                    <span style={{ fontSize: '1rem', fontWeight: 800, color: isBuy ? '#4ade80' : '#f87171' }}>
                       {verdict}
                     </span>
                   </div>
-                  <p style={{ fontSize: '0.85rem', color: isBuy ? '#166534' : '#991b1b', lineHeight: 1.45, fontWeight: 500 }}>
+                  <p style={{ fontSize: '0.85rem', color: '#e4e4e7', lineHeight: 1.45, fontWeight: 500 }}>
                     {analysis.verdict_summary}
                   </p>
                 </div>
@@ -334,7 +341,7 @@ export default function OptionsAgentModal({
                 {/* Right: Risk Level & Score */}
                 <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem' }}>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#a1a1aa' }}>
                       Assessed Risk Score:
                     </span>
                     <span
@@ -343,7 +350,7 @@ export default function OptionsAgentModal({
                         fontSize: '0.85rem',
                         fontWeight: 800,
                         color: riskColor,
-                        background: riskBg,
+                        background: '#141418',
                         padding: '2px 8px',
                         borderRadius: '4px',
                         border: `1px solid ${riskColor}40`,
@@ -353,7 +360,7 @@ export default function OptionsAgentModal({
                     </span>
                   </div>
                   {/* Progress Bar */}
-                  <div style={{ width: '100%', height: '10px', backgroundColor: '#e2e8f0', borderRadius: '999px', overflow: 'hidden' }}>
+                  <div style={{ width: '100%', height: '10px', backgroundColor: '#27272a', borderRadius: '999px', overflow: 'hidden' }}>
                     <div
                       style={{
                         width: `${riskScore}%`,
@@ -364,7 +371,7 @@ export default function OptionsAgentModal({
                       }}
                     />
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: 'var(--text-subtle)', marginTop: '4px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.68rem', color: '#71717a', marginTop: '4px' }}>
                     <span>0 (Low Risk)</span>
                     <span>50 (Moderate)</span>
                     <span>100 (Extreme Risk)</span>
@@ -372,23 +379,23 @@ export default function OptionsAgentModal({
                 </div>
               </div>
 
-              {/* COMPANY & MACRO OVERVIEW: "Is buying options in this company risky?" */}
+              {/* COMPANY & MACRO OVERVIEW */}
               {analysis.company_overview && (
                 <div
                   style={{
-                    background: '#f8fafc',
+                    background: '#141418',
                     borderRadius: '12px',
-                    border: '1px solid #e2e8f0',
+                    border: '1px solid #27272a',
                     padding: '1rem 1.25rem',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.4rem' }}>
-                    <Compass size={17} color="var(--primary)" />
-                    <h4 style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                    <Compass size={17} color="#ffffff" />
+                    <h4 style={{ fontSize: '0.88rem', fontWeight: 700, color: '#ffffff' }}>
                       Company Options Environment ({symbol})
                     </h4>
                   </div>
-                  <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
+                  <p style={{ fontSize: '0.82rem', color: '#d4d4d8', lineHeight: 1.5 }}>
                     {analysis.company_overview}
                   </p>
                 </div>
@@ -396,11 +403,11 @@ export default function OptionsAgentModal({
 
               {/* TWO-COLUMN COLOR-CODED BREAKDOWN: GREEN AREAS vs RED AREAS */}
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.25rem' }}>
-                {/* 1. GREEN AREAS (PROS / EDGE / REASONS TO BUY) */}
+                {/* 1. GREEN AREAS */}
                 <div
                   style={{
-                    background: '#f0fdf4',
-                    border: '1.5px solid #bbf7d0',
+                    background: 'rgba(34, 197, 94, 0.05)',
+                    border: '1px solid rgba(34, 197, 94, 0.25)',
                     borderRadius: '12px',
                     padding: '1.15rem',
                     display: 'flex',
@@ -408,9 +415,9 @@ export default function OptionsAgentModal({
                     gap: '0.75rem',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', borderBottom: '1px solid #bbf7d0', paddingBottom: '0.5rem' }}>
-                    <CheckCircle2 size={18} color="#16a34a" />
-                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#15803d' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', borderBottom: '1px solid rgba(34, 197, 94, 0.2)', paddingBottom: '0.5rem' }}>
+                    <CheckCircle2 size={18} color="#22c55e" />
+                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#4ade80' }}>
                       Green Areas (Positive Catalysts & Edge)
                     </h4>
                   </div>
@@ -424,30 +431,29 @@ export default function OptionsAgentModal({
                             alignItems: 'flex-start',
                             gap: '0.5rem',
                             fontSize: '0.78rem',
-                            color: '#14532d',
+                            color: '#e4e4e7',
                             lineHeight: 1.45,
-                            background: '#ffffff',
+                            background: '#141418',
                             padding: '0.55rem 0.75rem',
                             borderRadius: '8px',
-                            border: '1px solid #dcfce7',
-                            boxShadow: '0 1px 2px rgba(22, 163, 74, 0.05)',
+                            border: '1px solid #27272a',
                           }}
                         >
-                          <span style={{ color: '#16a34a', fontWeight: 800 }}>✓</span>
+                          <span style={{ color: '#22c55e', fontWeight: 800 }}>✓</span>
                           <span>{item}</span>
                         </div>
                       ))
                     ) : (
-                      <p style={{ fontSize: '0.78rem', color: '#166534' }}>No strong positive edge detected.</p>
+                      <p style={{ fontSize: '0.78rem', color: '#a1a1aa' }}>No strong positive edge detected.</p>
                     )}
                   </div>
                 </div>
 
-                {/* 2. RED AREAS (RISK FACTORS / THREATS / WARNINGS) */}
+                {/* 2. RED AREAS */}
                 <div
                   style={{
-                    background: '#fef2f2',
-                    border: '1.5px solid #fecaca',
+                    background: 'rgba(239, 68, 68, 0.05)',
+                    border: '1px solid rgba(239, 68, 68, 0.25)',
                     borderRadius: '12px',
                     padding: '1.15rem',
                     display: 'flex',
@@ -455,9 +461,9 @@ export default function OptionsAgentModal({
                     gap: '0.75rem',
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', borderBottom: '1px solid #fecaca', paddingBottom: '0.5rem' }}>
-                    <AlertTriangle size={18} color="#dc2626" />
-                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#b91c1c' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', borderBottom: '1px solid rgba(239, 68, 68, 0.2)', paddingBottom: '0.5rem' }}>
+                    <AlertTriangle size={18} color="#ef4444" />
+                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#f87171' }}>
                       Red Areas (Risk Factors & Danger Zones)
                     </h4>
                   </div>
@@ -471,21 +477,20 @@ export default function OptionsAgentModal({
                             alignItems: 'flex-start',
                             gap: '0.5rem',
                             fontSize: '0.78rem',
-                            color: '#7f1d1d',
+                            color: '#e4e4e7',
                             lineHeight: 1.45,
-                            background: '#ffffff',
+                            background: '#141418',
                             padding: '0.55rem 0.75rem',
                             borderRadius: '8px',
-                            border: '1px solid #fee2e2',
-                            boxShadow: '0 1px 2px rgba(220, 38, 38, 0.05)',
+                            border: '1px solid #27272a',
                           }}
                         >
-                          <span style={{ color: '#dc2626', fontWeight: 800 }}>✕</span>
+                          <span style={{ color: '#ef4444', fontWeight: 800 }}>✕</span>
                           <span>{item}</span>
                         </div>
                       ))
                     ) : (
-                      <p style={{ fontSize: '0.78rem', color: '#991b1b' }}>No catastrophic risks noted.</p>
+                      <p style={{ fontSize: '0.78rem', color: '#a1a1aa' }}>No catastrophic risks noted.</p>
                     )}
                   </div>
                 </div>
@@ -495,65 +500,64 @@ export default function OptionsAgentModal({
               {analysis.capital_plan && (
                 <div
                   style={{
-                    background: '#ffffff',
-                    border: '1px solid var(--border-light)',
+                    background: '#111114',
+                    border: '1px solid #27272a',
                     borderRadius: '12px',
                     padding: '1.25rem',
-                    boxShadow: 'var(--shadow-sm)',
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginBottom: '0.85rem' }}>
-                    <DollarSign size={17} color="var(--primary)" />
-                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                    <DollarSign size={17} color="#ffffff" />
+                    <h4 style={{ fontSize: '0.9rem', fontWeight: 700, color: '#ffffff' }}>
                       Capital Management & Trade Execution Plan
                     </h4>
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
                     {/* Max Money at Risk */}
-                    <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ background: '#16161a', padding: '0.75rem', borderRadius: '8px', border: '1px solid #27272a' }}>
                       <span className="quick-stat-label">Max Capital At Risk</span>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: '#dc2626' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: '#ef4444' }}>
                         {analysis.capital_plan.max_risk_amount || `$${cost}`}
                       </div>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>Max loss if expires OTM</span>
+                      <span style={{ fontSize: '0.68rem', color: '#71717a' }}>Max loss if expires OTM</span>
                     </div>
 
                     {/* Target Profit */}
-                    <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ background: '#16161a', padding: '0.75rem', borderRadius: '8px', border: '1px solid #27272a' }}>
                       <span className="quick-stat-label">Target Profit Potential</span>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: '#059669' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: '#22c55e' }}>
                         {analysis.capital_plan.target_profit || '+$250 to +$500'}
                       </div>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>80%–150% gain target</span>
+                      <span style={{ fontSize: '0.68rem', color: '#71717a' }}>80%–150% gain target</span>
                     </div>
 
                     {/* Target Stock Price */}
-                    <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ background: '#16161a', padding: '0.75rem', borderRadius: '8px', border: '1px solid #27272a' }}>
                       <span className="quick-stat-label">Target Stock Price</span>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.95rem', fontWeight: 700, color: '#ffffff' }}>
                         {analysis.capital_plan.target_stock_price || '—'}
                       </div>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>
+                      <span style={{ fontSize: '0.68rem', color: '#71717a' }}>
                         Breakeven: {analysis.capital_plan.breakeven_price || '—'}
                       </span>
                     </div>
 
                     {/* Recommended Allocation */}
-                    <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                    <div style={{ background: '#16161a', padding: '0.75rem', borderRadius: '8px', border: '1px solid #27272a' }}>
                       <span className="quick-stat-label">Recommended Allocation</span>
-                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                      <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', fontWeight: 700, color: '#ffffff' }}>
                         {analysis.capital_plan.recommended_allocation || '1-2% of trading account'}
                       </div>
-                      <span style={{ fontSize: '0.68rem', color: 'var(--text-subtle)' }}>Risk mitigation ceiling</span>
+                      <span style={{ fontSize: '0.68rem', color: '#71717a' }}>Risk mitigation ceiling</span>
                     </div>
                   </div>
 
                   {/* Stop Loss & Exit Strategy */}
                   {analysis.capital_plan.stop_loss_plan && (
-                    <div style={{ marginTop: '0.85rem', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '8px', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <ShieldAlert size={16} color="#b45309" style={{ flexShrink: 0 }} />
-                      <div style={{ fontSize: '0.78rem', color: '#92400e' }}>
+                    <div style={{ marginTop: '0.85rem', background: 'rgba(245, 158, 11, 0.08)', border: '1px solid rgba(245, 158, 11, 0.25)', borderRadius: '8px', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <ShieldAlert size={16} color="#f59e0b" style={{ flexShrink: 0 }} />
+                      <div style={{ fontSize: '0.78rem', color: '#fbbf24' }}>
                         <strong>Exit Discipline / Stop-Loss:</strong> {analysis.capital_plan.stop_loss_plan}
                       </div>
                     </div>
@@ -563,15 +567,15 @@ export default function OptionsAgentModal({
 
               {/* RECENT NEWS CATALYSTS EVALUATED */}
               {analysis.analyzed_news_catalysts && analysis.analyzed_news_catalysts.length > 0 && (
-                <div style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '10px', padding: '0.85rem 1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem', fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-muted)' }}>
+                <div style={{ background: '#141418', border: '1px solid #27272a', borderRadius: '10px', padding: '0.85rem 1rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem', fontSize: '0.78rem', fontWeight: 700, color: '#a1a1aa' }}>
                     <Newspaper size={14} />
                     <span>Real-Time News Evaluated by Gemini:</span>
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                     {analysis.analyzed_news_catalysts.map((headline, i) => (
-                      <div key={i} style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: 'var(--primary)' }} />
+                      <div key={i} style={{ fontSize: '0.74rem', color: '#d4d4d8', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <span style={{ width: '4px', height: '4px', borderRadius: '50%', backgroundColor: '#ffffff' }} />
                         <span>{headline}</span>
                       </div>
                     ))}
@@ -586,24 +590,33 @@ export default function OptionsAgentModal({
         <div
           style={{
             padding: '0.85rem 1.5rem',
-            background: '#f8fafc',
-            borderTop: '1px solid var(--border-light)',
+            background: '#0c0c0e',
+            borderTop: '1px solid #27272a',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             fontSize: '0.75rem',
-            color: 'var(--text-muted)',
+            color: '#a1a1aa',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <Sparkles size={13} color="#a855f7" />
+            <Sparkles size={13} color="#ffffff" />
             <span>{analysis?.engine || 'Powered by Google Gemini GenAI'}</span>
           </div>
 
           <button
             onClick={onClose}
             className="modal-secondary-btn"
-            style={{ padding: '0.4rem 1.1rem', fontSize: '0.8rem' }}
+            style={{
+              padding: '0.4rem 1.1rem',
+              fontSize: '0.8rem',
+              backgroundColor: '#ffffff',
+              color: '#000000',
+              border: 'none',
+              borderRadius: '6px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
           >
             Close Analysis
           </button>

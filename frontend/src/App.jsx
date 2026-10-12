@@ -3,7 +3,6 @@ import Header from './components/Header';
 import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
-import DynamicAppleBackground from './components/DynamicAppleBackground';
 import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 
 // ─── Lazy-loaded heavy views (only parsed when first rendered) ───────────────
@@ -351,7 +350,7 @@ export default function App() {
       (nextView === 'ticker' && nextSymbol !== activeSymbol) ||
       (nextView === 'indices' && nextIndex !== selectedIndex) ||
       (nextView === 'investors' && nextInvestorId !== selectedInvestorId) ||
-      (nextView === 'universe' && (nextTier !== selectedTier || nextSector !== selectedSector));
+      (nextView === 'universe' && (nextIndex !== selectedIndex || nextTier !== selectedTier || nextSector !== selectedSector || nextNavSection !== navSection));
 
     if (!isDifferent && !replace) {
       return;
@@ -821,7 +820,29 @@ export default function App() {
     }, { push: true });
   }, [navigateTo]);
 
-  const handleSelectIndex = useCallback((idx) => {
+  // RED BOX (Sidebar): Clicking an index in sidebar displays all stocks in Universe Grid
+  const handleSelectIndexStocks = useCallback((idx) => {
+    if (!idx) return;
+    if (idx === 'VIX') {
+      navigateTo({
+        view: 'indices',
+        selectedIndex: 'VIX',
+        indexStudioTab: 'overview',
+        navSection: 'indices',
+        selectedSector: 'All',
+      }, { push: true });
+      return;
+    }
+    navigateTo({
+      view: 'universe',
+      selectedIndex: idx,
+      navSection: 'indices',
+      selectedSector: 'All',
+    }, { push: true });
+  }, [navigateTo]);
+
+  // GREEN BOX (Top Bar): Clicking an index in top ribbon displays the Index Command Center
+  const handleSelectIndexStudio = useCallback((idx) => {
     if (!idx) return;
     navigateTo({
       view: 'indices',
@@ -831,6 +852,8 @@ export default function App() {
       selectedSector: 'All',
     }, { push: true });
   }, [navigateTo]);
+
+  const handleSelectIndex = handleSelectIndexStudio;
 
   const handleSelectTier = useCallback((tier) => {
     if (!tier) return;
@@ -844,12 +867,40 @@ export default function App() {
 
   const handleChangeView = useCallback((view) => {
     if (!view) return;
-    navigateTo({
-      view,
-      selectedInvestorId: view === 'investors' ? null : selectedInvestorId,
-      navSection: view === 'calendar' ? 'indices' : navSection,
-    }, { push: true });
-  }, [navigateTo, selectedInvestorId, navSection]);
+    if (view === 'tiers') {
+      navigateTo({
+        view: 'universe',
+        navSection: 'tiers',
+        selectedSector: 'All',
+      }, { push: true });
+    } else if (view === 'universe') {
+      navigateTo({
+        view: 'universe',
+        navSection: 'indices',
+        selectedSector: 'All',
+      }, { push: true });
+    } else if (view === 'indices') {
+      navigateTo({
+        view: 'indices',
+        navSection: 'indices',
+      }, { push: true });
+    } else if (view === 'investors') {
+      navigateTo({
+        view: 'investors',
+        selectedInvestorId: null,
+        navSection: 'investors',
+      }, { push: true });
+    } else if (view === 'calendar') {
+      navigateTo({
+        view: 'calendar',
+        navSection: 'indices',
+      }, { push: true });
+    } else {
+      navigateTo({
+        view,
+      }, { push: true });
+    }
+  }, [navigateTo]);
 
   const handleSelectInvestor = useCallback((id) => {
     if (id === null && navHistoryStack.length > 0 && navHistoryStack[navHistoryStack.length - 1].view === 'investors' && !navHistoryStack[navHistoryStack.length - 1].selectedInvestorId) {
@@ -902,8 +953,15 @@ export default function App() {
     if (navSection === 'tiers') {
       return 'Browse leading US public companies filtered by capitalization tier';
     }
-    return 'Click any company card to inspect charts, technicals, options chains, and financial statements';
-  }, [navSection]);
+    const subMap = {
+      SP500: '503 Leading US Public Equities (Top 500 US Large-Caps)',
+      NASDAQ100: '101 Top Technology & Innovation US Equities',
+      DJIA: '30 Iconic US Industrial & Blue-Chip Leaders',
+      SP400: '400 Leading US Mid-Cap Growth Equities',
+      SP600: '600 High-Growth US Small-Cap Equities',
+    };
+    return subMap[selectedIndex] || 'Click any company card to inspect charts, technicals, options chains, and financial statements';
+  }, [navSection, selectedIndex]);
 
   const activeIndicatorsCount = useMemo(() => {
     return Object.values(activeIndicators).filter(Boolean).length;
@@ -911,9 +969,6 @@ export default function App() {
 
   return (
     <div className="app-container">
-      {/* Dynamic Apple Light Hourly Background Canvas */}
-      <DynamicAppleBackground />
-
       {/* Top Header */}
       <Header
         activeSymbol={activeSymbol}
@@ -930,6 +985,7 @@ export default function App() {
         onGoBack={handleGoBack}
         backTarget={backTarget}
         canGoBack={navHistoryStack.length > 0}
+        navSection={navSection}
       />
 
       {/* Main Layout Area */}
@@ -944,7 +1000,7 @@ export default function App() {
           activeSymbol={activeSymbol}
           onSelectSymbol={handleSelectStock}
           selectedIndex={selectedIndex}
-          onSelectIndex={handleSelectIndex}
+          onSelectIndex={handleSelectIndexStocks}
           selectedTier={selectedTier}
           onSelectTier={handleSelectTier}
           selectedSector={selectedSector}
@@ -971,7 +1027,7 @@ export default function App() {
               indices={indicesSummary}
               marketStatus={marketStatus}
               selectedIndex={selectedIndex}
-              onSelectIndex={handleSelectIndex}
+              onSelectIndex={handleSelectIndexStudio}
               onRefresh={handleManualRefreshIndices}
               isRefreshing={isRefreshingIndices}
               autoRefreshEnabled={autoRefreshEnabled}

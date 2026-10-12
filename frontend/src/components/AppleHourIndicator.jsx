@@ -99,7 +99,7 @@ export default function AppleHourIndicator() {
         {renderIcon(activePreset.period, 12)}
         <span>{activePreset.timeLabel} ET</span>
         <span style={{ color: '#94a3b8' }}>•</span>
-        <span style={{ color: '#475569' }}>{activePreset.name}</span>
+        <span style={{ color: 'var(--text-muted)' }}>{activePreset.name}</span>
       </button>
 
       {isOpen && (
