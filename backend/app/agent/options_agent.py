@@ -229,15 +229,6 @@ class OptionsAgent:
 
             news_summary = "\n".join(top_news) if top_news else "No recent breaking news headlines available."
 
-            # 3. Fetch Valeyre-Grebenkov optimal trend safely
-            valeyre_trend = {}
-            try:
-                hist_data = get_ticker_history(symbol, period="6mo", interval="1d")
-                if isinstance(hist_data, dict):
-                    valeyre_trend = hist_data.get("valeyre_trend", {})
-            except Exception as e:
-                logger.warning(f"Failed to fetch Valeyre trend for {symbol}: {e}")
-
             # 4. Attempt Gemini Generation if circuit breaker is closed
             gemini_result = None
             if self.client and time.time() >= self._circuit_open_until:
@@ -259,8 +250,7 @@ class OptionsAgent:
                     open_interest=open_interest,
                     iv=iv,
                     in_the_money=in_the_money,
-                    news_summary=news_summary,
-                    valeyre_trend=valeyre_trend
+                    news_summary=news_summary
                 )
 
             # 5. If Gemini returns valid structured JSON, use it!
@@ -285,8 +275,7 @@ class OptionsAgent:
                 iv=iv,
                 in_the_money=in_the_money,
                 beta=beta,
-                top_news=top_news,
-                valeyre_trend=valeyre_trend
+                top_news=top_news
             )
         except Exception as e:
             logger.exception(f"Unexpected error in analyze_option_contract: {e}")
@@ -311,27 +300,13 @@ class OptionsAgent:
         open_interest: int,
         iv: float,
         in_the_money: bool,
-        news_summary: str,
-        valeyre_trend: Optional[Dict[str, Any]] = None
+        news_summary: str
     ) -> Optional[Dict[str, Any]]:
         """Query Gemini model and parse structured JSON response."""
         if time.time() < self._circuit_open_until:
             return None
 
         opt_str = "PUT (Bearish / Downside protection)" if is_put else "CALL (Bullish / Upside expansion)"
-        
-        vg_trend_section = ""
-        if valeyre_trend and isinstance(valeyre_trend, dict):
-            vg_phi = valeyre_trend.get("phi", 0.0)
-            vg_regime = valeyre_trend.get("regime", "NEUTRAL")
-            vg_weight = valeyre_trend.get("weight_percent", 0.0)
-            vg_trend_section = f"""
-VALEYRE-GREBENKOV OPTIMAL TREND MODEL (Valeyre 2026 / Grebenkov 2014):
-- Normalized Mathematical Drift (ϕ): {vg_phi:+.2f}σ
-- Drift Regime: {vg_regime}
-- Continuous Linear Position Recommendation: {vg_weight:+.1f}% exposure
-- Theoretical Optimal Timescale: 112 business days (78-day half-life)
-"""
 
         prompt = f"""
 You are an institutional derivatives portfolio manager and senior options analyst.
@@ -341,7 +316,6 @@ STOCK PROFILE:
 - Symbol: {symbol} ({company_name})
 - Sector: {sector} | Beta: {beta} | P/E: {pe_ratio}
 - Current Spot Price: ${current_price:.2f}
-{vg_trend_section}
 RECENT NEWS HEADLINES:
 {news_summary}
 
@@ -452,8 +426,7 @@ RETURN ONLY VALID RAW JSON MATCHING THIS EXACT SCHEMA (no markdown code blocks, 
         iv: float,
         in_the_money: bool,
         beta: float,
-        top_news: list,
-        valeyre_trend: Optional[Dict[str, Any]] = None
+        top_news: list
     ) -> Dict[str, Any]:
         """
         Institutional-grade financial reasoning fallback engine.
@@ -558,19 +531,6 @@ RETURN ONLY VALID RAW JSON MATCHING THIS EXACT SCHEMA (no markdown code blocks, 
                 green_areas.append(f"Institutional Open Interest Magnet: {open_interest:,} contracts open indicates strong institutional positioning.")
             green_areas.append(f"Unlimited Profit Ceiling: Profits continue compounding with every dollar {symbol} climbs above ${breakeven:.2f}.")
 
-        # Incorporate Valeyre-Grebenkov optimal trend drift alignment
-        if valeyre_trend and isinstance(valeyre_trend, dict):
-            vg_phi = float(valeyre_trend.get("phi", 0.0))
-            vg_regime = valeyre_trend.get("regime", "")
-            if vg_phi != 0.0:
-                if not is_put and vg_phi >= 0.5:
-                    green_areas.append(f"Mathematical Trend Drift (+{vg_phi:.2f}σ): Aligned with optimal 112d Ornstein-Uhlenbeck drift ({vg_regime}) supporting Call upside expansion.")
-                elif not is_put and vg_phi <= -0.5:
-                    red_areas.append(f"Counter-Drift Risk ({vg_phi:.2f}σ): Underlying displays negative mathematical drift ({vg_regime}) fighting this bullish Call.")
-                elif is_put and vg_phi <= -0.5:
-                    green_areas.append(f"Mathematical Drift Alignment ({vg_phi:.2f}σ): Stock displays negative drift ({vg_regime}) reinforcing Put downside asymmetry.")
-                elif is_put and vg_phi >= 0.5:
-                    red_areas.append(f"Counter-Drift Risk (+{vg_phi:.2f}σ): Underlying displays upward drift ({vg_regime}) running against this Put position.")
 
         # Build Red Areas (Risks)
         red_areas = []

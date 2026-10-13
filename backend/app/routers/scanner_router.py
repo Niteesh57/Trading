@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Query, HTTPException
 from typing import Optional
 from ..services.scanner_service import get_morning_scanner_data
+from ..services.yfinance_service import sanitize_for_json
 
 router = APIRouter(prefix="/api/scanner", tags=["Intraday Morning Momentum Scanner"])
 
@@ -19,7 +20,7 @@ def get_morning_scanner_endpoint(
     - Relative Strength vs S&P 500 (SPY)
     """
     data = get_morning_scanner_data(limit=limit, force_refresh=refresh)
-    return data
+    return sanitize_for_json(data)
 
 @router.get("/rvol")
 def get_rvol_leaders_endpoint(

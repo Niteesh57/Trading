@@ -7,8 +7,6 @@
 export * from './math/basic';
 export * from './math/normalizers';
 
-// Quantitative & Academic models
-export * from './modules/quant/valeyreOptimalTrend';
 
 // Master Registry
 export * from './registry';

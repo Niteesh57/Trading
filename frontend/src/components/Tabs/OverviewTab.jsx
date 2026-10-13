@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatPercent, formatLargeNumber, formatVolume } from '../../utils/formatters';
 import { getTickerCalendarEvents } from '../../services/api';
-import ValeyreTrendCard from './ValeyreTrendCard';
 
 export default function OverviewTab({ overview, historyData }) {
   const [tickerCalendar, setTickerCalendar] = useState(null);
@@ -104,12 +103,6 @@ export default function OverviewTab({ overview, historyData }) {
         </div>
       </div>
 
-      {/* 2. Valeyre-Grebenkov Anti-Cherry-Picking Optimal Trend Card */}
-      <ValeyreTrendCard
-        candles={historyData?.candles || []}
-        traditionalSignals={signals}
-        symbol={overview?.symbol || 'STOCK'}
-      />
 
       {/* 3. Comprehensive Key Statistics Grid */}
       <div className="stats-card">

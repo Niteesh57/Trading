@@ -4,18 +4,6 @@
  */
 
 export const INDICATORS_REGISTRY = [
-  // 0. Quantitative & Academic Models (Valeyre-Grebenkov, Ornstein-Uhlenbeck)
-  {
-    id: 'Valeyre_Optimal_Trend',
-    name: 'Valeyre-Grebenkov Optimal Trend',
-    tvCode: 'STD;Valeyre_Optimal_Trend',
-    shortName: 'VG-Trend',
-    category: 'Quantitative & Academic',
-    type: 'oscillator',
-    defaultParams: { period: 112, smooth: 20, nonLinear: false },
-    description: 'Mathematically optimal single-timescale Ornstein-Uhlenbeck trend drift model (Valeyre 2026, Grebenkov 2014). Replaces cherry-picked indicator baskets with volatility-normalized z-score drift (η=1/112) and continuous linear position sizing.',
-    color: '#0284c7',
-  },
 
   // 1. Volume & Breadth (24h volume, Accumulation/Distribution, Advance-Decline family)
   {

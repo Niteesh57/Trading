@@ -50,7 +50,6 @@ export default function Header({
     { value: 'calendar',  label: 'Events & News', icon: Calendar },
     { value: 'universe',  label: 'Universe',      icon: LayoutGrid },
     { value: 'investors', label: 'Profiles',      icon: Users },
-    { value: 'investors', label: 'Profiles',      icon: Users },
   ];
 
 
@@ -165,8 +164,8 @@ export default function Header({
           </div>
         )}
 
-        {/* Breadcrumb Navigation when in other views and has history to go back to */}
-        {currentView !== 'ticker' && !(currentView === 'investors' && selectedInvestorId) && canGoBack && backTarget && (
+        {/* Breadcrumb Navigation when in drill-down views (not top-level views) and has history to go back to */}
+        {currentView !== 'ticker' && !(currentView === 'investors' && selectedInvestorId) && canGoBack && backTarget && !['indices', 'scanner', 'calendar', 'universe', 'investors'].includes(currentView) && (
           <div className="header-breadcrumbs">
             <button
               className="breadcrumb-back-btn"

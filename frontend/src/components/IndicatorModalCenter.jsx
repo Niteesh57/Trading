@@ -116,9 +116,8 @@ const IndicatorRow = React.memo(function IndicatorRow({
           {ind.name}
         </span>
 
-        {/* Optional BETA/QUANT pill badge matching TradingView screenshot */}
-        {(ind.id === 'Valeyre_Optimal_Trend' ||
-          ind.id?.includes('Fib') ||
+        {/* Optional BETA pill badge matching TradingView screenshot */}
+        {(ind.id?.includes('Fib') ||
           ind.id?.includes('Trendlines') ||
           ind.id?.includes('Auto')) && (
           <span
@@ -135,7 +134,7 @@ const IndicatorRow = React.memo(function IndicatorRow({
               flexShrink: 0,
             }}
           >
-            {ind.id === 'Valeyre_Optimal_Trend' ? 'QUANT' : 'BETA'}
+            BETA
           </span>
         )}
       </div>

@@ -2,7 +2,6 @@ import pandas as pd
 import numpy as np
 import math
 from typing import Dict, List, Any, Optional
-from ..indicators.quant.valeyre_trend import compute_valeyre_trend
 
 def clean_val(v):
     """Safely convert numpy or float nan/inf to None or rounded float."""
@@ -48,7 +47,6 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
         return {
             "candles": [],
             "volumes": [],
-            "valeyre_trend": compute_valeyre_trend(pd.Series(dtype=float), period=112),
             "rsi": [],
             "sma20": [],
             "sma50": [],
@@ -374,12 +372,9 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
     elif score <= 40: summary_verdict = "SELL"
     else: summary_verdict = "HOLD"
 
-    valeyre_trend = compute_valeyre_trend(close, period=112)
-
     return {
         "candles": candles,
         "volumes": volumes,
-        "valeyre_trend": valeyre_trend,
         "rsi": rsi_list,
         "sma20": sma20_list,
         "sma50": sma50_list,
@@ -402,10 +397,6 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
         "signals": {
             "summary": summary_verdict,
             "score": score,
-            "valeyre_phi": valeyre_trend.get("phi", 0.0),
-            "valeyre_regime": valeyre_trend.get("regime", "NEUTRAL"),
-            "valeyre_weight_pct": valeyre_trend.get("weight_percent", 0.0),
-            "valeyre_theoretical_sharpe": valeyre_trend.get("theoretical_sharpe", 1.25),
             "rsi_value": curr_rsi,
             "rsi_status": rsi_status,
             "ma_status": ma_status,

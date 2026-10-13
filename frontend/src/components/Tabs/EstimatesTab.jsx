@@ -38,12 +38,21 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
   if (!estimatesData || !estimatesData.has_estimates) {
     return (
       <div className="tab-content-panel">
-        <div className="stats-card" style={{ padding: '3rem 1.5rem', textAlign: 'center' }}>
-          <AlertCircle size={36} color="var(--text-muted)" style={{ margin: '0 auto 1rem' }} />
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.5rem' }}>
+        <div
+          className="stats-card"
+          style={{
+            padding: '3rem 1.5rem',
+            textAlign: 'center',
+            background: '#161616',
+            border: '1px solid #27272a',
+            borderRadius: '16px',
+          }}
+        >
+          <AlertCircle size={36} color="#94a3b8" style={{ margin: '0 auto 1rem' }} />
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: '#ffffff', marginBottom: '0.5rem' }}>
             No Forward Analyst Estimates Available
           </h3>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', maxWidth: '420px', margin: '0 auto' }}>
+          <p style={{ fontSize: '0.85rem', color: '#94a3b8', maxWidth: '420px', margin: '0 auto' }}>
             Consensus EPS, revenue targets, and earnings revision models are typically published for major US-listed equities with Wall Street sell-side analyst coverage.
           </p>
         </div>
@@ -74,90 +83,139 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
   const revisionSentiment = totalUp30 > totalDown30 ? 'Bullish' : totalUp30 < totalDown30 ? 'Bearish' : 'Neutral';
 
   return (
-    <div className="tab-content-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+    <div className="tab-content-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
       {/* ── 1. Top Highlights KPI Bento Grid ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '1rem' }}>
         {/* Card 1: Next Quarter Consensus EPS */}
-        <div className="stats-card glass-panel-elevated" style={{ padding: '1.25rem 1.4rem' }}>
+        <div
+          className="stats-card"
+          style={{
+            padding: '1.25rem 1.4rem',
+            background: '#1c1c1c',
+            border: '1px solid #27272a',
+            borderRadius: '14px',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
+            marginBottom: 0,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-            <span className="quick-stat-label">Next Quarter EPS</span>
-            <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '12px', background: 'rgba(37,99,235,0.1)', color: 'var(--primary)', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#94a3b8', fontWeight: 700 }}>
+              Next Quarter EPS
+            </span>
+            <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '6px', background: 'rgba(56,189,248,0.12)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.25)', fontWeight: 800 }}>
               {nextQtrEps?.period ? PERIOD_LABELS[nextQtrEps.period]?.tag || nextQtrEps.period : 'QTR'}
             </span>
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '0.35rem' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.75rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.35rem' }}>
             {nextQtrEps?.avg !== undefined && nextQtrEps?.avg !== null ? `$${nextQtrEps.avg.toFixed(2)}` : '—'}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem' }}>
             {nextQtrEps?.growth !== undefined && nextQtrEps?.growth !== null ? (
-              <span style={{ color: nextQtrEps.growth >= 0 ? 'var(--gain-text)' : 'var(--loss-text)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '2px' }}>
+              <span style={{ color: nextQtrEps.growth >= 0 ? '#10b981' : '#ef4444', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '2px' }}>
                 {nextQtrEps.growth >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
                 {nextQtrEps.growth >= 0 ? '+' : ''}{(nextQtrEps.growth * 100).toFixed(1)}% YoY
               </span>
             ) : null}
-            <span style={{ color: 'var(--text-muted)' }}>
+            <span style={{ color: '#94a3b8' }}>
               ({nextQtrEps?.numberOfAnalysts || 0} analysts)
             </span>
           </div>
         </div>
 
         {/* Card 2: Next Quarter Consensus Revenue */}
-        <div className="stats-card glass-panel-elevated" style={{ padding: '1.25rem 1.4rem' }}>
+        <div
+          className="stats-card"
+          style={{
+            padding: '1.25rem 1.4rem',
+            background: '#1c1c1c',
+            border: '1px solid #27272a',
+            borderRadius: '14px',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
+            marginBottom: 0,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-            <span className="quick-stat-label">Next Quarter Sales</span>
-            <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '12px', background: 'rgba(16,185,129,0.1)', color: 'var(--gain-text)', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#94a3b8', fontWeight: 700 }}>
+              Next Quarter Sales
+            </span>
+            <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '6px', background: 'rgba(26,255,117,0.12)', color: '#1aff75', border: '1px solid rgba(26,255,117,0.25)', fontWeight: 800 }}>
               {nextQtrRev?.period ? PERIOD_LABELS[nextQtrRev.period]?.tag || nextQtrRev.period : 'QTR'}
             </span>
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '0.35rem' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.75rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.35rem' }}>
             {nextQtrRev?.avg ? formatLargeNumber(nextQtrRev.avg) : '—'}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem' }}>
             {nextQtrRev?.growth !== undefined && nextQtrRev?.growth !== null ? (
-              <span style={{ color: nextQtrRev.growth >= 0 ? 'var(--gain-text)' : 'var(--loss-text)', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '2px' }}>
+              <span style={{ color: nextQtrRev.growth >= 0 ? '#10b981' : '#ef4444', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '2px' }}>
                 {nextQtrRev.growth >= 0 ? <TrendingUp size={13} /> : <TrendingDown size={13} />}
                 {nextQtrRev.growth >= 0 ? '+' : ''}{(nextQtrRev.growth * 100).toFixed(1)}% YoY
               </span>
             ) : null}
-            <span style={{ color: 'var(--text-muted)' }}>
+            <span style={{ color: '#94a3b8' }}>
               ({nextQtrRev?.numberOfAnalysts || 0} analysts)
             </span>
           </div>
         </div>
 
         {/* Card 3: Full-Year EPS Forecast */}
-        <div className="stats-card glass-panel-elevated" style={{ padding: '1.25rem 1.4rem' }}>
+        <div
+          className="stats-card"
+          style={{
+            padding: '1.25rem 1.4rem',
+            background: '#1c1c1c',
+            border: '1px solid #27272a',
+            borderRadius: '14px',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
+            marginBottom: 0,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-            <span className="quick-stat-label">Full-Year Projected EPS</span>
-            <span style={{ fontSize: '0.7rem', padding: '2px 8px', borderRadius: '12px', background: 'rgba(139,92,246,0.1)', color: '#8b5cf6', fontWeight: 700 }}>
+            <span style={{ fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#94a3b8', fontWeight: 700 }}>
+              Full-Year Projected EPS
+            </span>
+            <span style={{ fontSize: '0.68rem', padding: '2px 8px', borderRadius: '6px', background: 'rgba(192,132,252,0.12)', color: '#c084fc', border: '1px solid rgba(192,132,252,0.25)', fontWeight: 800 }}>
               {curYearEps?.period ? PERIOD_LABELS[curYearEps.period]?.tag || curYearEps.period : 'FY'}
             </span>
           </div>
-          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '0.35rem' }}>
+          <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.75rem', fontWeight: 800, color: '#ffffff', marginBottom: '0.35rem' }}>
             {curYearEps?.avg !== undefined && curYearEps?.avg !== null ? `$${curYearEps.avg.toFixed(2)}` : '—'}
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.78rem' }}>
             {curYearEps?.growth !== undefined && curYearEps?.growth !== null ? (
-              <span style={{ color: curYearEps.growth >= 0 ? 'var(--gain-text)' : 'var(--loss-text)', fontWeight: 700 }}>
+              <span style={{ color: curYearEps.growth >= 0 ? '#10b981' : '#ef4444', fontWeight: 700 }}>
                 {curYearEps.growth >= 0 ? '+' : ''}{(curYearEps.growth * 100).toFixed(1)}% vs Prior FY
               </span>
             ) : (
-              <span style={{ color: 'var(--text-muted)' }}>Prior: ${curYearEps?.yearAgoEps?.toFixed(2) || '—'}</span>
+              <span style={{ color: '#94a3b8' }}>Prior: ${curYearEps?.yearAgoEps?.toFixed(2) || '—'}</span>
             )}
           </div>
         </div>
 
         {/* Card 4: 30-Day Revision Sentiment */}
-        <div className="stats-card glass-panel-elevated" style={{ padding: '1.25rem 1.4rem' }}>
+        <div
+          className="stats-card"
+          style={{
+            padding: '1.25rem 1.4rem',
+            background: '#1c1c1c',
+            border: '1px solid #27272a',
+            borderRadius: '14px',
+            boxShadow: '0 2px 8px rgba(0, 0, 0, 0.35)',
+            marginBottom: 0,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
-            <span className="quick-stat-label">Analyst Revision Momentum</span>
+            <span style={{ fontSize: '0.74rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#94a3b8', fontWeight: 700 }}>
+              Analyst Revision Momentum
+            </span>
             <span
               style={{
-                fontSize: '0.7rem',
+                fontSize: '0.68rem',
                 padding: '2px 8px',
-                borderRadius: '12px',
-                background: revisionSentiment === 'Bullish' ? 'rgba(16,185,129,0.15)' : revisionSentiment === 'Bearish' ? 'rgba(239,68,68,0.15)' : 'rgba(148,163,184,0.15)',
-                color: revisionSentiment === 'Bullish' ? 'var(--gain-text)' : revisionSentiment === 'Bearish' ? 'var(--loss-text)' : 'var(--text-muted)',
+                borderRadius: '6px',
+                background: revisionSentiment === 'Bullish' ? 'rgba(26,255,117,0.12)' : revisionSentiment === 'Bearish' ? 'rgba(239,68,68,0.12)' : 'rgba(148,163,184,0.12)',
+                color: revisionSentiment === 'Bullish' ? '#1aff75' : revisionSentiment === 'Bearish' ? '#ef4444' : '#94a3b8',
+                border: revisionSentiment === 'Bullish' ? '1px solid rgba(26,255,117,0.25)' : revisionSentiment === 'Bearish' ? '1px solid rgba(239,68,68,0.25)' : '1px solid rgba(148,163,184,0.25)',
                 fontWeight: 800,
               }}
             >
@@ -165,21 +223,32 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.75rem', marginBottom: '0.35rem' }}>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.75rem', fontWeight: 800, color: 'var(--gain-text)' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.75rem', fontWeight: 800, color: '#10b981' }}>
               +{totalUp30}
             </span>
-            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.2rem', fontWeight: 700, color: 'var(--loss-text)' }}>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.2rem', fontWeight: 700, color: '#ef4444' }}>
               -{totalDown30}
             </span>
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: '0.78rem', color: '#94a3b8' }}>
             Up vs Down revisions in last 30 days
           </div>
         </div>
       </div>
 
-      {/* ── 2. Segmented Sub-View Switch ── */}
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+      {/* ── 2. Segmented Sub-View Switch (Institutional Black Bar) ── */}
+      <div
+        style={{
+          display: 'flex',
+          gap: '8px',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          padding: '0.55rem 0.85rem',
+          borderRadius: '12px',
+          background: '#141418',
+          border: '1px solid #27272a',
+        }}
+      >
         {[
           { id: 'all', label: 'Complete Forecast', icon: Layers },
           { id: 'eps', label: 'EPS Consensus', icon: DollarSign },
@@ -197,20 +266,19 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                padding: '7px 14px',
-                borderRadius: '10px',
-                fontSize: '0.8rem',
-                fontWeight: 600,
+                padding: '6px 13px',
+                borderRadius: '9px',
+                fontSize: '0.78rem',
+                fontWeight: isActive ? 800 : 600,
                 border: '1px solid',
-                borderColor: isActive ? 'var(--primary)' : 'rgba(226, 232, 240, 0.7)',
-                background: isActive ? 'var(--primary)' : 'rgba(255, 255, 255, 0.7)',
-                color: isActive ? '#ffffff' : 'var(--text-main)',
+                borderColor: isActive ? '#ffffff' : '#2e2e38',
+                background: isActive ? '#ffffff' : '#1c1c22',
+                color: isActive ? '#000000' : '#cbd5e1',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
-                boxShadow: isActive ? '0 2px 8px rgba(37,99,235,0.25)' : 'none',
               }}
             >
-              <Icon size={14} />
+              <Icon size={13} color={isActive ? '#000000' : undefined} />
               <span>{btn.label}</span>
             </button>
           );
@@ -219,15 +287,24 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
 
       {/* ── 3. EPS Consensus Detail Table ── */}
       {(activeSubView === 'all' || activeSubView === 'eps') && earnings_estimate.length > 0 && (
-        <div className="stats-card glass-panel-elevated" style={{ padding: '1.5rem' }}>
+        <div
+          className="stats-card"
+          style={{
+            padding: '1.4rem 1.6rem',
+            background: '#161616',
+            border: '1px solid #27272a',
+            borderRadius: '16px',
+            marginBottom: 0,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <DollarSign size={18} color="var(--primary)" />
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+              <DollarSign size={18} color="#38bdf8" />
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
                 Quarterly & Annual EPS Consensus
               </h3>
             </div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
               Consensus estimates from sell-side analysts
             </span>
           </div>
@@ -235,14 +312,14 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
           <div style={{ overflowX: 'auto' }}>
             <table className="financials-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
               <thead>
-                <tr style={{ borderBottom: '2px solid rgba(226, 232, 240, 0.8)', textAlign: 'left' }}>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600 }}>Period</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>Consensus Avg</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>Low Estimate</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>High Estimate</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>Year Ago EPS</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>Projected Growth</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>Coverage</th>
+                <tr style={{ borderBottom: '1px solid #27272a', textAlign: 'left' }}>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem' }}>Period</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>Consensus Avg</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>Low Estimate</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>High Estimate</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>Year Ago EPS</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>Projected Growth</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'center' }}>Coverage</th>
                 </tr>
               </thead>
               <tbody>
@@ -253,42 +330,44 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
                     <tr
                       key={idx}
                       style={{
-                        borderBottom: '1px solid rgba(226, 232, 240, 0.45)',
+                        borderBottom: '1px solid #202024',
                         transition: 'background 0.15s ease',
                       }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = '#1c1c24'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                     >
-                      <td style={{ padding: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
+                      <td style={{ padding: '12px', fontWeight: 600, color: '#ffffff' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: 'rgba(37,99,235,0.1)', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                          <span style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: '#222228', color: '#38bdf8', border: '1px solid #2e2e38', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                             {meta.tag}
                           </span>
                           <div>
                             <div>{meta.title}</div>
-                            {meta.desc && <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 400 }}>{meta.desc}</div>}
+                            {meta.desc && <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 400 }}>{meta.desc}</div>}
                           </div>
                         </div>
                       </td>
-                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--primary)', fontSize: '0.95rem' }}>
+                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ffffff', fontSize: '0.95rem' }}>
                         {row.avg !== null && row.avg !== undefined ? `$${row.avg.toFixed(2)}` : '—'}
                       </td>
-                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--loss-text)' }}>
+                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#ef4444' }}>
                         {row.low !== null && row.low !== undefined ? `$${row.low.toFixed(2)}` : '—'}
                       </td>
-                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--gain-text)' }}>
+                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#10b981' }}>
                         {row.high !== null && row.high !== undefined ? `$${row.high.toFixed(2)}` : '—'}
                       </td>
-                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>
                         {row.yearAgoEps !== null && row.yearAgoEps !== undefined ? `$${row.yearAgoEps.toFixed(2)}` : '—'}
                       </td>
                       <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                         {growthPct !== null ? (
-                          <span style={{ color: growthPct >= 0 ? 'var(--gain-text)' : 'var(--loss-text)' }}>
+                          <span style={{ color: growthPct >= 0 ? '#10b981' : '#ef4444' }}>
                             {growthPct >= 0 ? '+' : ''}{growthPct.toFixed(1)}%
                           </span>
                         ) : '—'}
                       </td>
                       <td style={{ padding: '12px', textAlign: 'center' }}>
-                        <span style={{ fontSize: '0.78rem', padding: '3px 8px', borderRadius: '10px', background: 'rgba(148,163,184,0.12)', color: 'var(--text-main)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                        <span style={{ fontSize: '0.78rem', padding: '3px 8px', borderRadius: '8px', background: '#1c1c22', border: '1px solid #282830', color: '#cbd5e1', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                           {row.numberOfAnalysts || '—'} analysts
                         </span>
                       </td>
@@ -303,15 +382,24 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
 
       {/* ── 4. Revenue Forecast Detail Table ── */}
       {(activeSubView === 'all' || activeSubView === 'revenue') && revenue_estimate.length > 0 && (
-        <div className="stats-card glass-panel-elevated" style={{ padding: '1.5rem' }}>
+        <div
+          className="stats-card"
+          style={{
+            padding: '1.4rem 1.6rem',
+            background: '#161616',
+            border: '1px solid #27272a',
+            borderRadius: '16px',
+            marginBottom: 0,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <BarChart3 size={18} color="var(--gain-text)" />
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+              <BarChart3 size={18} color="#1aff75" />
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
                 Quarterly & Annual Revenue Forecast
               </h3>
             </div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
               Consensus sales projections
             </span>
           </div>
@@ -319,14 +407,14 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
           <div style={{ overflowX: 'auto' }}>
             <table className="financials-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
               <thead>
-                <tr style={{ borderBottom: '2px solid rgba(226, 232, 240, 0.8)', textAlign: 'left' }}>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600 }}>Period</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>Consensus Sales</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>Low Range</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>High Range</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>Year Ago Sales</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'right' }}>Projected Growth</th>
-                  <th style={{ padding: '10px 12px', color: 'var(--text-muted)', fontWeight: 600, textAlign: 'center' }}>Coverage</th>
+                <tr style={{ borderBottom: '1px solid #27272a', textAlign: 'left' }}>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem' }}>Period</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>Consensus Sales</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>Low Sales</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>High Sales</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>Year Ago Sales</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'right' }}>Projected Growth</th>
+                  <th style={{ padding: '10px 12px', color: '#94a3b8', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.74rem', textAlign: 'center' }}>Coverage</th>
                 </tr>
               </thead>
               <tbody>
@@ -337,41 +425,44 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
                     <tr
                       key={idx}
                       style={{
-                        borderBottom: '1px solid rgba(226, 232, 240, 0.45)',
+                        borderBottom: '1px solid #202024',
+                        transition: 'background 0.15s ease',
                       }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = '#1c1c24'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
                     >
-                      <td style={{ padding: '12px', fontWeight: 600, color: 'var(--text-main)' }}>
+                      <td style={{ padding: '12px', fontWeight: 600, color: '#ffffff' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                          <span style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: 'rgba(16,185,129,0.1)', color: 'var(--gain-text)', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                          <span style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: '#222228', color: '#1aff75', border: '1px solid #2e2e38', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                             {meta.tag}
                           </span>
                           <div>
                             <div>{meta.title}</div>
-                            {meta.desc && <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 400 }}>{meta.desc}</div>}
+                            {meta.desc && <div style={{ fontSize: '0.7rem', color: '#94a3b8', fontWeight: 400 }}>{meta.desc}</div>}
                           </div>
                         </div>
                       </td>
-                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)', fontSize: '0.95rem' }}>
+                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ffffff', fontSize: '0.95rem' }}>
                         {row.avg ? formatLargeNumber(row.avg) : '—'}
                       </td>
-                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>
                         {row.low ? formatLargeNumber(row.low) : '—'}
                       </td>
-                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--gain-text)' }}>
+                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#10b981' }}>
                         {row.high ? formatLargeNumber(row.high) : '—'}
                       </td>
-                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                      <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>
                         {row.yearAgoRevenue ? formatLargeNumber(row.yearAgoRevenue) : '—'}
                       </td>
                       <td style={{ padding: '12px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                         {growthPct !== null ? (
-                          <span style={{ color: growthPct >= 0 ? 'var(--gain-text)' : 'var(--loss-text)' }}>
+                          <span style={{ color: growthPct >= 0 ? '#10b981' : '#ef4444' }}>
                             {growthPct >= 0 ? '+' : ''}{growthPct.toFixed(1)}%
                           </span>
                         ) : '—'}
                       </td>
                       <td style={{ padding: '12px', textAlign: 'center' }}>
-                        <span style={{ fontSize: '0.78rem', padding: '3px 8px', borderRadius: '10px', background: 'rgba(148,163,184,0.12)', color: 'var(--text-main)', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                        <span style={{ fontSize: '0.78rem', padding: '3px 8px', borderRadius: '8px', background: '#1c1c22', border: '1px solid #282830', color: '#cbd5e1', fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
                           {row.numberOfAnalysts || '—'} analysts
                         </span>
                       </td>
@@ -389,10 +480,19 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: '1.25rem' }}>
           {/* Module A: EPS Trend (Last 90 Days) */}
           {eps_trend.length > 0 && (
-            <div className="stats-card glass-panel-elevated" style={{ padding: '1.4rem' }}>
+            <div
+              className="stats-card"
+              style={{
+                padding: '1.4rem 1.6rem',
+                background: '#161616',
+                border: '1px solid #27272a',
+                borderRadius: '16px',
+                marginBottom: 0,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.1rem' }}>
-                <Clock size={16} color="var(--primary)" />
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                <Clock size={16} color="#38bdf8" />
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
                   EPS Estimate Trend (90-Day Trajectory)
                 </h3>
               </div>
@@ -400,12 +500,12 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid rgba(226, 232, 240, 0.8)', color: 'var(--text-muted)' }}>
-                      <th style={{ padding: '8px 6px', textAlign: 'left', fontWeight: 600 }}>Period</th>
-                      <th style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 600 }}>Current</th>
-                      <th style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 600 }}>7d Ago</th>
-                      <th style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 600 }}>30d Ago</th>
-                      <th style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 600 }}>90d Ago</th>
+                    <tr style={{ borderBottom: '1px solid #27272a', color: '#94a3b8' }}>
+                      <th style={{ padding: '8px 6px', textAlign: 'left', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem' }}>Period</th>
+                      <th style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem' }}>Current</th>
+                      <th style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem' }}>7d Ago</th>
+                      <th style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem' }}>30d Ago</th>
+                      <th style={{ padding: '8px 6px', textAlign: 'right', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem' }}>90d Ago</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -415,24 +515,29 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
                         ? row.current - row['90daysAgo']
                         : null;
                       return (
-                        <tr key={idx} style={{ borderBottom: '1px solid rgba(226, 232, 240, 0.35)' }}>
-                          <td style={{ padding: '10px 6px', fontWeight: 600, color: 'var(--text-main)' }}>
-                            <span style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: 'rgba(37,99,235,0.08)', color: 'var(--primary)', fontFamily: 'var(--font-mono)', fontWeight: 700, marginRight: '6px' }}>
+                        <tr
+                          key={idx}
+                          style={{ borderBottom: '1px solid #202024' }}
+                          onMouseEnter={(e) => { e.currentTarget.style.background = '#1c1c24'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                        >
+                          <td style={{ padding: '10px 6px', fontWeight: 600, color: '#ffffff' }}>
+                            <span style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: '#222228', color: '#38bdf8', border: '1px solid #2e2e38', fontFamily: 'var(--font-mono)', fontWeight: 700, marginRight: '6px' }}>
                               {meta.tag}
                             </span>
                             {meta.title}
                           </td>
-                          <td style={{ padding: '10px 6px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
+                          <td style={{ padding: '10px 6px', textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ffffff' }}>
                             {row.current !== null && row.current !== undefined ? `$${row.current.toFixed(2)}` : '—'}
                           </td>
-                          <td style={{ padding: '10px 6px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                          <td style={{ padding: '10px 6px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>
                             {row['7daysAgo'] !== null && row['7daysAgo'] !== undefined ? `$${row['7daysAgo'].toFixed(2)}` : '—'}
                           </td>
-                          <td style={{ padding: '10px 6px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: 'var(--text-muted)' }}>
+                          <td style={{ padding: '10px 6px', textAlign: 'right', fontFamily: 'var(--font-mono)', color: '#94a3b8' }}>
                             {row['30daysAgo'] !== null && row['30daysAgo'] !== undefined ? `$${row['30daysAgo'].toFixed(2)}` : '—'}
                           </td>
                           <td style={{ padding: '10px 6px', textAlign: 'right', fontFamily: 'var(--font-mono)' }}>
-                            <span style={{ color: delta90 > 0 ? 'var(--gain-text)' : delta90 < 0 ? 'var(--loss-text)' : 'var(--text-muted)' }}>
+                            <span style={{ color: delta90 > 0 ? '#10b981' : delta90 < 0 ? '#ef4444' : '#94a3b8' }}>
                               {row['90daysAgo'] !== null && row['90daysAgo'] !== undefined ? `$${row['90daysAgo'].toFixed(2)}` : '—'}
                             </span>
                           </td>
@@ -447,10 +552,19 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
 
           {/* Module B: EPS Revisions Breakdown */}
           {eps_revisions.length > 0 && (
-            <div className="stats-card glass-panel-elevated" style={{ padding: '1.4rem' }}>
+            <div
+              className="stats-card"
+              style={{
+                padding: '1.4rem 1.6rem',
+                background: '#161616',
+                border: '1px solid #27272a',
+                borderRadius: '16px',
+                marginBottom: 0,
+              }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1.1rem' }}>
-                <Activity size={16} color="var(--gain-text)" />
-                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+                <Activity size={16} color="#10b981" />
+                <h3 style={{ fontSize: '0.95rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
                   Analyst Revisions (Up vs Down)
                 </h3>
               </div>
@@ -458,35 +572,40 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
               <div style={{ overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
                   <thead>
-                    <tr style={{ borderBottom: '1px solid rgba(226, 232, 240, 0.8)', color: 'var(--text-muted)' }}>
-                      <th style={{ padding: '8px 6px', textAlign: 'left', fontWeight: 600 }}>Period</th>
-                      <th style={{ padding: '8px 6px', textAlign: 'center', fontWeight: 600, color: 'var(--gain-text)' }}>Up (7d)</th>
-                      <th style={{ padding: '8px 6px', textAlign: 'center', fontWeight: 600, color: 'var(--gain-text)' }}>Up (30d)</th>
-                      <th style={{ padding: '8px 6px', textAlign: 'center', fontWeight: 600, color: 'var(--loss-text)' }}>Down (7d)</th>
-                      <th style={{ padding: '8px 6px', textAlign: 'center', fontWeight: 600, color: 'var(--loss-text)' }}>Down (30d)</th>
+                    <tr style={{ borderBottom: '1px solid #27272a', color: '#94a3b8' }}>
+                      <th style={{ padding: '8px 6px', textAlign: 'left', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem' }}>Period</th>
+                      <th style={{ padding: '8px 6px', textAlign: 'center', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem', color: '#10b981' }}>Up (7d)</th>
+                      <th style={{ padding: '8px 6px', textAlign: 'center', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem', color: '#10b981' }}>Up (30d)</th>
+                      <th style={{ padding: '8px 6px', textAlign: 'center', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem', color: '#ef4444' }}>Down (7d)</th>
+                      <th style={{ padding: '8px 6px', textAlign: 'center', fontWeight: 700, textTransform: 'uppercase', fontSize: '0.72rem', color: '#ef4444' }}>Down (30d)</th>
                     </tr>
                   </thead>
                   <tbody>
                     {eps_revisions.map((row, idx) => {
                       const meta = PERIOD_LABELS[row.period] || { tag: row.period, title: row.period };
                       return (
-                        <tr key={idx} style={{ borderBottom: '1px solid rgba(226, 232, 240, 0.35)' }}>
-                          <td style={{ padding: '10px 6px', fontWeight: 600, color: 'var(--text-main)' }}>
-                            <span style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: 'rgba(16,185,129,0.08)', color: 'var(--gain-text)', fontFamily: 'var(--font-mono)', fontWeight: 700, marginRight: '6px' }}>
+                        <tr
+                          key={idx}
+                          style={{ borderBottom: '1px solid #202024' }}
+                          onMouseEnter={(e) => { e.currentTarget.style.background = '#1c1c24'; }}
+                          onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                        >
+                          <td style={{ padding: '10px 6px', fontWeight: 600, color: '#ffffff' }}>
+                            <span style={{ fontSize: '0.72rem', padding: '2px 6px', borderRadius: '4px', background: '#222228', color: '#10b981', border: '1px solid #2e2e38', fontFamily: 'var(--font-mono)', fontWeight: 700, marginRight: '6px' }}>
                               {meta.tag}
                             </span>
                             {meta.title}
                           </td>
-                          <td style={{ padding: '10px 6px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--gain-text)' }}>
+                          <td style={{ padding: '10px 6px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#10b981' }}>
                             {row.upLast7days || 0}
                           </td>
-                          <td style={{ padding: '10px 6px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--gain-text)' }}>
+                          <td style={{ padding: '10px 6px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#10b981' }}>
                             {row.upLast30days || 0}
                           </td>
-                          <td style={{ padding: '10px 6px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--loss-text)' }}>
+                          <td style={{ padding: '10px 6px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ef4444' }}>
                             {row.downLast7Days || 0}
                           </td>
-                          <td style={{ padding: '10px 6px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--loss-text)' }}>
+                          <td style={{ padding: '10px 6px', textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ef4444' }}>
                             {row.downLast30days || 0}
                           </td>
                         </tr>
@@ -502,15 +621,24 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
 
       {/* ── 6. Growth Estimates vs S&P 500 Benchmark ── */}
       {(activeSubView === 'all' || activeSubView === 'growth') && growth_estimates.length > 0 && (
-        <div className="stats-card glass-panel-elevated" style={{ padding: '1.5rem' }}>
+        <div
+          className="stats-card"
+          style={{
+            padding: '1.4rem 1.6rem',
+            background: '#161616',
+            border: '1px solid #27272a',
+            borderRadius: '16px',
+            marginBottom: 0,
+          }}
+        >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <Target size={18} color="#8b5cf6" />
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0 }}>
+              <Target size={18} color="#c084fc" />
+              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#ffffff', margin: 0 }}>
                 Growth Rates vs S&P 500 Index Benchmark
               </h3>
             </div>
-            <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: '0.76rem', color: '#94a3b8' }}>
               Projected expansion rate comparison
             </span>
           </div>
@@ -526,37 +654,40 @@ export default function EstimatesTab({ estimatesData, currentPrice, loading }) {
                 <div
                   key={idx}
                   style={{
-                    padding: '1rem',
+                    padding: '1rem 1.15rem',
                     borderRadius: '12px',
-                    border: '1px solid rgba(226, 232, 240, 0.6)',
-                    background: 'rgba(255, 255, 255, 0.45)',
+                    border: '1px solid #27272a',
+                    background: '#141418',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.5rem',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
-                    <span style={{ fontSize: '0.76rem', fontWeight: 700, color: 'var(--text-main)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: '#ffffff' }}>
                       {meta.title}
                     </span>
-                    <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(139,92,246,0.1)', color: '#8b5cf6', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                    <span style={{ fontSize: '0.68rem', padding: '1px 6px', borderRadius: '4px', background: 'rgba(192,132,252,0.12)', color: '#c084fc', border: '1px solid rgba(192,132,252,0.25)', fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
                       {meta.tag}
                     </span>
                   </div>
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.4rem' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>Stock Growth</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.05rem', fontWeight: 800, color: stockVal !== null ? (stockVal >= 0 ? 'var(--gain-text)' : 'var(--loss-text)') : 'var(--text-muted)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>Stock Growth</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.05rem', fontWeight: 800, color: stockVal !== null ? (stockVal >= 0 ? '#10b981' : '#ef4444') : '#94a3b8' }}>
                       {stockVal !== null ? `${stockVal >= 0 ? '+' : ''}${stockVal.toFixed(1)}%` : 'N/A'}
                     </span>
                   </div>
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-                    <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>S&P 500 Benchmark</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.86rem', fontWeight: 600, color: 'var(--text-main)' }}>
+                    <span style={{ fontSize: '0.72rem', color: '#94a3b8' }}>S&P 500 Benchmark</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.86rem', fontWeight: 600, color: '#cbd5e1' }}>
                       {indexVal !== null ? `${indexVal >= 0 ? '+' : ''}${indexVal.toFixed(1)}%` : '—'}
                     </span>
                   </div>
 
                   {outperforming !== null && (
-                    <div style={{ marginTop: '0.65rem', paddingTop: '0.5rem', borderTop: '1px dashed rgba(226, 232, 240, 0.6)', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', color: outperforming ? 'var(--gain-text)' : 'var(--loss-text)', fontWeight: 700 }}>
+                    <div style={{ marginTop: '0.35rem', paddingTop: '0.5rem', borderTop: '1px dashed #27272a', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.7rem', color: outperforming ? '#10b981' : '#ef4444', fontWeight: 700 }}>
                       {outperforming ? <CheckCircle2 size={12} /> : <Info size={12} />}
                       <span>{outperforming ? 'Outperforming Market' : 'Lagging Market'}</span>
                     </div>

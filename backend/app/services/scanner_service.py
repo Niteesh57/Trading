@@ -1,4 +1,5 @@
 import time
+import math
 import logging
 from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
@@ -58,19 +59,25 @@ def calculate_stock_momentum(
     if prev_bars.empty or today_bars.empty:
         return None
 
-    prev_close = float(prev_bars["Close"].iloc[-1])
-    today_open = float(today_bars["Open"].iloc[0])
-    curr_price = float(today_bars["Close"].iloc[-1])
-    day_high = float(today_bars["High"].max())
-    day_low = float(today_bars["Low"].min())
+    try:
+        prev_close = float(prev_bars["Close"].iloc[-1])
+        today_open = float(today_bars["Open"].iloc[0])
+        curr_price = float(today_bars["Close"].iloc[-1])
+        day_high = float(today_bars["High"].max())
+        day_low = float(today_bars["Low"].min())
+    except Exception:
+        return None
 
-    if prev_close <= 0:
+    if any(math.isnan(x) or math.isinf(x) for x in [prev_close, today_open, curr_price, day_high, day_low]):
+        return None
+
+    if prev_close <= 0 or today_open <= 0 or curr_price <= 0:
         return None
 
     # 1. Price Changes & Gap
     gap_pct = ((today_open - prev_close) / prev_close) * 100.0
     change_pct = ((curr_price - prev_close) / prev_close) * 100.0
-    intraday_pct = ((curr_price - today_open) / today_open) * 100.0 if today_open > 0 else 0.0
+    intraday_pct = ((curr_price - today_open) / today_open) * 100.0
 
     # 2. VWAP (Volume Weighted Average Price)
     tp = (today_bars["High"] + today_bars["Low"] + today_bars["Close"]) / 3.0
@@ -335,5 +342,6 @@ def get_morning_scanner_data(limit: int = 35, force_refresh: bool = False) -> Di
         "stocks": results[:limit],
     }
 
-    set_in_cache(cache_key, final_payload, CACHE_TTL_SCANNER)
-    return final_payload
+    sanitized_payload = sanitize_for_json(final_payload)
+    set_in_cache(cache_key, sanitized_payload, CACHE_TTL_SCANNER)
+    return sanitized_payload

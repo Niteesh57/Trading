@@ -1,1 +1,2 @@
-export * from './valeyreOptimalTrend';
+// Quantitative modules hub
+export {};

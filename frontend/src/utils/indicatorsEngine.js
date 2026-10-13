@@ -3,21 +3,6 @@
  * Computes exact mathematical values and signals from OHLCV candlestick data.
  */
 
-import {
-  calcValeyreOptimalTrend,
-  calculateValeyreOptimalTrend,
-  getValeyreOptimalTrendChartSeries,
-  calcGrebenkovTheoreticalSharpe,
-  VALEYRE_PRESETS,
-} from '../indicators/modules/quant/valeyreOptimalTrend';
-
-export {
-  calcValeyreOptimalTrend,
-  calculateValeyreOptimalTrend,
-  getValeyreOptimalTrendChartSeries,
-  calcGrebenkovTheoreticalSharpe,
-  VALEYRE_PRESETS,
-};
 
 // Helper: Simple Moving Average
 export function calcSMA(values, period) {
@@ -687,9 +672,6 @@ export function calcZigzag(candles, threshold = 5) {
  * Calculates values, formatted outputs, and signal status for any of the indicators.
  */
 export function calculateIndicator(indicatorId, candles = [], customParams = {}) {
-  if (indicatorId === 'Valeyre_Optimal_Trend' || indicatorId === 'STD;Valeyre_Optimal_Trend') {
-    return calculateValeyreOptimalTrend(candles, customParams);
-  }
 
   if (!candles || candles.length === 0) {
     return { value: '—', status: 'No Data', signal: 'neutral', series: [] };
@@ -2553,9 +2535,6 @@ export function calculateIndicator(indicatorId, candles = [], customParams = {})
  * Returns { type: 'overlay' | 'oscillator', plots: [{ title, color, data: [{ time, value }] }] }
  */
 export function getIndicatorChartSeries(indicatorId, candles = [], customParams = {}) {
-  if (indicatorId === 'Valeyre_Optimal_Trend' || indicatorId === 'STD;Valeyre_Optimal_Trend') {
-    return getValeyreOptimalTrendChartSeries(candles, customParams);
-  }
 
   if (!candles || candles.length === 0) return null;
 
