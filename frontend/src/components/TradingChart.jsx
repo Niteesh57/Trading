@@ -76,7 +76,7 @@ function OscillatorSubPane({ indicator, candles, mainChart, onRemove }) {
       height,
       layout: {
         background: { type: ColorType.Solid, color: '#09090b' },
-        textColor: '#a1a1aa',
+        textColor: '#cbd5e1',
         fontSize: 11,
         fontFamily: "'JetBrains Mono', monospace",
       },
@@ -339,7 +339,7 @@ export default function TradingChart({
       height,
       layout: {
         background: { type: ColorType.Solid, color: '#09090b' },
-        textColor: '#a1a1aa',
+        textColor: '#cbd5e1',
         fontSize: 12,
         fontFamily: "'JetBrains Mono', 'Inter', monospace",
       },
@@ -685,7 +685,7 @@ export default function TradingChart({
       height,
       layout: {
         background: { type: ColorType.Solid, color: '#09090b' },
-        textColor: '#a1a1aa',
+        textColor: '#cbd5e1',
         fontSize: 11,
         fontFamily: "'JetBrains Mono', monospace",
       },
@@ -770,7 +770,7 @@ export default function TradingChart({
       height,
       layout: {
         background: { type: ColorType.Solid, color: '#09090b' },
-        textColor: '#a1a1aa',
+        textColor: '#cbd5e1',
         fontSize: 11,
         fontFamily: "'JetBrains Mono', monospace",
       },
@@ -1005,7 +1005,7 @@ export default function TradingChart({
               L: <span>{formatCurrency(legendData.low)}</span>
             </div>
             <div className="chart-legend-item">
-              C: <span style={{ color: (legendData.close >= legendData.open) ? '#047857' : '#b91c1c' }}>
+              C: <span style={{ color: (legendData.close >= legendData.open) ? '#10b981' : '#ef4444' }}>
                 {formatCurrency(legendData.close)}
               </span>
             </div>

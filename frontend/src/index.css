@@ -20,11 +20,11 @@
   --border-strong: rgba(255, 255, 255, 0.16);
   --border-soft: rgba(255, 255, 255, 0.05);
 
-  /* Typography Colors: Dashfolio Crisp White on Matte Dark */
-  --text-main: #f6f6f6;
-  --text-secondary: #a1a1aa;
-  --text-muted: #858585;
-  --text-subtle: #52525b;
+  /* Typography Colors: Crystal-Clear Institutional High-Contrast Palette */
+  --text-main: #ffffff;
+  --text-secondary: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-subtle: #7b8e9f;
 
   /* Brand / Action: High-Contrast Crisp White & Zinc */
   --primary: #ffffff;
@@ -69,7 +69,7 @@
   --accent-hover: #e4e4e7;
   --accent-soft: #242424;
   --on-accent: #000000;
-  --text-faint: #52525b;
+  --text-faint: #7b8e9f;
 
   /* Shadows */
   --shadow-sm: 0 1px 3px 0 rgba(0, 0, 0, 0.35);
@@ -83,8 +83,8 @@
   --radius-xl: 14px;
   --radius-full: 9999px;
 
-  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Fragment Mono', 'JetBrains Mono', SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
 }
 
 *, *::before, *::after {
@@ -93,6 +93,17 @@
   padding: 0;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
+}
+
+html {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv02' 1, 'cv03' 1, 'cv04' 1, 'cv11' 1, 'tnum' 1;
+  font-variant-numeric: tabular-nums;
+  font-synthesis: none;
+  -webkit-text-size-adjust: 100%;
 }
 
 html, body, #root {
@@ -112,6 +123,10 @@ body {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: 'cv02' 1, 'cv03' 1, 'cv04' 1, 'cv11' 1, 'tnum' 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.006em;
 }
 
 /* Custom Scrollbar */
@@ -8057,8 +8072,8 @@ html, body, #root {
   height: 64px !important;
   padding: 0 2rem !important;
   background: #09090b !important;
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-bottom: 1px solid #27272a !important;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5) !important;
 }
@@ -8074,8 +8089,8 @@ html, body, #root {
 /* ── Watchlist Sidebar: Premium Dark Sidebar ── */
 .modern-sidebar {
   background: #09090b !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-right: 1px solid #27272a !important;
   box-shadow: none !important;
 }
@@ -10109,5 +10124,383 @@ html, body, #root {
   font-size: 0.65rem;
   color: rgba(255, 255, 255, 0.75);
   font-weight: 600;
+}
+
+/* ==========================================================================
+   GLOBAL HIGH-CLARITY TYPOGRAPHY & LETTER QUALITY SUITE
+   Solves blurriness, faux-bold distortion, faint text, and low contrast
+   ========================================================================== */
+
+/* 1. Global Font Smoothing & Anti-Aliasing */
+*, *::before, *::after {
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  text-rendering: optimizeLegibility !important;
+}
+
+html, body {
+  font-family: var(--font-sans) !important;
+  font-feature-settings: 'cv02' 1, 'cv03' 1, 'cv04' 1, 'cv11' 1, 'tnum' 1 !important;
+  font-variant-numeric: tabular-nums !important;
+  font-synthesis: none !important;
+  color: var(--text-main) !important;
+}
+
+/* 2. Form Controls & Interactive Typography */
+input, button, select, textarea {
+  font-family: inherit !important;
+  -webkit-font-smoothing: antialiased !important;
+  -moz-osx-font-smoothing: grayscale !important;
+  text-rendering: optimizeLegibility !important;
+}
+
+input::placeholder, textarea::placeholder {
+  color: #94a3b8 !important;
+  opacity: 1 !important;
+  font-weight: 500 !important;
+}
+
+/* 3. Numbers, Monospace Tickers, and Data Metrics */
+code, kbd, samp, pre,
+.mono-font,
+[style*="var(--font-mono)"],
+[style*="JetBrains Mono"] {
+  font-family: var(--font-mono) !important;
+  font-feature-settings: 'zero' 1, 'tnum' 1 !important;
+  font-variant-numeric: tabular-nums !important;
+  letter-spacing: -0.015em;
+}
+
+/* 4. Left Sidebar Navigation & Hierarchy Clarity */
+.sidebar-section-header .section-title {
+  font-size: 0.76rem !important;
+  font-weight: 700 !important;
+  color: #e2e8f0 !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase !important;
+}
+
+.sidebar-section-header .section-hint {
+  font-size: 0.72rem !important;
+  font-weight: 500 !important;
+  color: #94a3b8 !important;
+}
+
+.index-name {
+  font-size: 0.88rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.01em !important;
+}
+
+.index-desc {
+  font-size: 0.75rem !important;
+  font-weight: 500 !important;
+  color: #94a3b8 !important;
+  line-height: 1.35 !important;
+  margin-top: 2px !important;
+}
+
+.index-ticker-tag {
+  font-family: var(--font-mono) !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  background: #23232a !important;
+  padding: 1px 5px !important;
+  border-radius: 4px !important;
+  border: 1px solid #33333d !important;
+}
+
+.tier-name {
+  font-size: 0.86rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.tier-range {
+  font-family: var(--font-mono) !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  color: #94a3b8 !important;
+}
+
+.bottom-ind-header span {
+  font-size: 0.8rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.ind-cell-label {
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.03em !important;
+}
+
+.ind-cell-val {
+  font-family: var(--font-mono) !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.bottom-ind-modal-trigger {
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+}
+
+/* 5. Top Benchmark Indices Ribbon Bar */
+.index-short-name {
+  font-size: 0.86rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.index-symbol-pill {
+  font-family: var(--font-mono) !important;
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  background: #222228 !important;
+  border: 1px solid #32323b !important;
+}
+
+.index-current-price {
+  font-family: var(--font-mono) !important;
+  font-size: 1.15rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.02em !important;
+}
+
+.index-change-pill {
+  font-family: var(--font-mono) !important;
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+}
+
+.refresh-seconds-text {
+  font-family: var(--font-mono) !important;
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+}
+
+.refresh-btn-label {
+  font-size: 0.75rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+}
+
+.beacon-text, .beacon-label, .beacon-closed-text {
+  font-weight: 600 !important;
+  font-size: 0.76rem !important;
+}
+
+.beacon-time {
+  font-size: 0.74rem !important;
+  color: #94a3b8 !important;
+  font-weight: 500 !important;
+}
+
+/* 6. Stock Hero Banner & Key Metrics */
+.hero-symbol-title {
+  font-family: var(--font-mono) !important;
+  font-size: 1.85rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.02em !important;
+}
+
+.hero-company-name {
+  font-size: 0.98rem !important;
+  font-weight: 500 !important;
+  color: #cbd5e1 !important;
+}
+
+.badge-pill, .badge-tier {
+  font-size: 0.72rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  background-color: #222228 !important;
+  border: 1px solid #33333d !important;
+}
+
+.hero-price-label {
+  font-size: 0.74rem !important;
+  font-weight: 600 !important;
+  color: #94a3b8 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+}
+
+.hero-current-price-val {
+  font-family: var(--font-mono) !important;
+  font-size: 2.25rem !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.02em !important;
+}
+
+.range-label-title {
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  color: #e2e8f0 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+}
+
+.range-pct-badge {
+  font-family: var(--font-mono) !important;
+  font-size: 0.76rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.range-endpoint-lbl {
+  font-size: 0.68rem !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+}
+
+.range-endpoint-val {
+  font-family: var(--font-mono) !important;
+  font-size: 0.82rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.range-endpoint-val-day {
+  font-family: var(--font-mono) !important;
+  font-size: 0.78rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+/* 7. Metric Tiles & Statistical Indicators */
+.glass-metric-card-elevated span[style*="uppercase"],
+.metric-name,
+.stat-label {
+  font-size: 0.74rem !important;
+  font-weight: 700 !important;
+  color: #cbd5e1 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.04em !important;
+}
+
+.glass-metric-card-elevated span[style*="monospace"],
+.metric-val,
+.stat-value {
+  font-family: var(--font-mono) !important;
+  font-size: 1.18rem !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  letter-spacing: -0.01em !important;
+}
+
+/* 8. Chart Toolbar & Legend Overlay */
+.timeframe-btn {
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+}
+
+.timeframe-btn.active {
+  color: #ffffff !important;
+  font-weight: 700 !important;
+}
+
+.chart-legend-overlay {
+  font-family: var(--font-mono) !important;
+  font-size: 0.78rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+  background: #141418 !important;
+  border: 1px solid #2e2e38 !important;
+}
+
+.chart-legend-overlay span {
+  font-weight: 700 !important;
+}
+
+.tab-nav-btn {
+  font-size: 0.85rem !important;
+  font-weight: 600 !important;
+  color: #cbd5e1 !important;
+}
+
+.tab-nav-btn.active {
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+/* 9. Data Tables & Grids */
+table th,
+.constituents-table th,
+.data-table th {
+  font-size: 0.75rem !important;
+  font-weight: 700 !important;
+  color: #94a3b8 !important;
+  text-transform: uppercase !important;
+  letter-spacing: 0.05em !important;
+}
+
+table td,
+.constituents-table td,
+.data-table td {
+  font-size: 0.84rem !important;
+  color: #e2e8f0 !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* 10. News & Insights Cards */
+.news-title-link,
+.news-card-title {
+  font-size: 0.95rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  line-height: 1.35 !important;
+}
+
+.news-card-summary {
+  font-size: 0.82rem !important;
+  font-weight: 400 !important;
+  color: #cbd5e1 !important;
+  line-height: 1.5 !important;
+}
+
+.news-ticker-chip {
+  font-family: var(--font-mono) !important;
+  font-size: 0.72rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+  background: #23232a !important;
+  border: 1px solid #33333d !important;
+}
+
+/* 11. Search Inputs & Dropdowns */
+.search-input,
+.constituents-search-box input {
+  font-size: 0.88rem !important;
+  font-weight: 500 !important;
+  color: #ffffff !important;
+}
+
+.search-result-symbol {
+  font-family: var(--font-mono) !important;
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
+  color: #ffffff !important;
+}
+
+.search-result-name {
+  font-size: 0.82rem !important;
+  font-weight: 500 !important;
+  color: #cbd5e1 !important;
 }
 

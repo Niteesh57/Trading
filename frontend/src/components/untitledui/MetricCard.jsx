@@ -73,7 +73,7 @@ export function MetricCard({
       }}
     >
       <div style={{ position: 'relative', zIndex: 2, display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
-        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#a1a1aa', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+        <span style={{ fontSize: '0.74rem', fontWeight: 700, color: 'var(--text-secondary, #cbd5e1)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
           {label}
         </span>
         {Icon && <IosGlassIcon icon={Icon} variant={iconVariant} size={28} />}
@@ -91,7 +91,7 @@ export function MetricCard({
       </div>
 
       {hint && (
-        <span style={{ position: 'relative', zIndex: 2, fontSize: '0.7rem', color: '#71717a', marginTop: '4px' }}>
+        <span style={{ position: 'relative', zIndex: 2, fontSize: '0.72rem', fontWeight: 500, color: 'var(--text-muted, #94a3b8)', marginTop: '4px' }}>
           {hint}
         </span>
       )}
