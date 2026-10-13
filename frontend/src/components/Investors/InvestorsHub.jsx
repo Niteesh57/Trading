@@ -242,7 +242,7 @@ export default function InvestorsHub({
           <button
             onClick={() => onSelectInvestor(null)}
             className="breadcrumb-back-btn"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.5rem 1rem', fontSize: '0.82rem', fontWeight: 600, background: '#ffffff', border: '1px solid var(--border-light)', borderRadius: '10px', color: 'var(--text-secondary)', cursor: 'pointer', transition: 'all 0.15s' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.5rem 1rem', fontSize: '0.82rem', fontWeight: 600, background: 'var(--bg-well)', border: '1px solid var(--border-light)', borderRadius: '10px', color: 'var(--text-secondary)', cursor: 'pointer', transition: 'all 0.15s' }}
           >
             <ArrowLeft size={16} />
             <span>Back to All Profiles ({totalCount})</span>
@@ -306,7 +306,7 @@ export default function InvestorsHub({
                         {profile.investor_type}
                       </span>
                       {profile.cik && (
-                        <span style={{ fontSize: '0.7rem', color: '#64748b', background: '#f1f5f9', padding: '2px 8px', borderRadius: '6px', fontFamily: 'var(--font-mono)' }}>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', background: 'var(--bg-muted)', padding: '2px 8px', borderRadius: '6px', fontFamily: 'var(--font-mono)' }}>
                           CIK: {profile.cik}
                         </span>
                       )}
@@ -318,7 +318,7 @@ export default function InvestorsHub({
 
                     <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.85rem', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                       {profile.role && (
-                        <span style={{ fontWeight: 600, color: '#334155', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        <span style={{ fontWeight: 600, color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           <Briefcase size={14} color="#64748b" />
                           {profile.role}
                         </span>
@@ -345,11 +345,11 @@ export default function InvestorsHub({
 
                 {/* Portfolio Value Hero Tile */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem' }}>
-                  <div style={{ background: 'rgba(248, 250, 252, 0.85)', padding: '0.85rem 1.25rem', borderRadius: '14px', border: '1px solid rgba(226, 232, 240, 0.9)', minWidth: '170px' }}>
+                  <div style={{ background: '#141418', padding: '0.85rem 1.25rem', borderRadius: '14px', border: '1px solid #27272a', minWidth: '170px' }}>
                     <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                       Reported Portfolio Value
                     </span>
-                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.35rem', fontWeight: 800, color: '#0f172a', marginTop: '2px' }}>
+                    <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.35rem', fontWeight: 800, color: '#ffffff', marginTop: '2px' }}>
                       {profile.total_portfolio_value ? formatLargeNumber(profile.total_portfolio_value) : '—'}
                     </div>
                     {profile.portfolio_date && (
@@ -360,7 +360,7 @@ export default function InvestorsHub({
                   </div>
 
                   {profile.net_worth_estimate && (
-                    <div style={{ background: 'rgba(248, 250, 252, 0.85)', padding: '0.85rem 1.25rem', borderRadius: '14px', border: '1px solid rgba(226, 232, 240, 0.9)', minWidth: '150px' }}>
+                    <div style={{ background: '#141418', padding: '0.85rem 1.25rem', borderRadius: '14px', border: '1px solid #27272a', minWidth: '150px' }}>
                       <span style={{ fontSize: '0.7rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
                         Estimated Net Worth
                       </span>
@@ -377,7 +377,7 @@ export default function InvestorsHub({
 
               {/* Bio summary */}
               {profile.bio && (
-                <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid rgba(226, 232, 240, 0.7)', fontSize: '0.82rem', color: '#475569', lineHeight: 1.55 }}>
+                <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid #27272a', fontSize: '0.82rem', color: '#a1a1aa', lineHeight: 1.55 }}>
                   <p style={{ margin: 0 }}>
                     {profile.bio}
                   </p>
@@ -461,7 +461,7 @@ export default function InvestorsHub({
                             <tr key={h.holding_id || `${h.symbol}-${i}`}>
                               <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                                  <div style={{ width: '26px', height: '26px', borderRadius: '6px', overflow: 'hidden', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.64rem', fontWeight: 700, color: '#334155', flexShrink: 0, border: '1px solid var(--border-light)' }}>
+                                  <div style={{ width: '26px', height: '26px', borderRadius: '6px', overflow: 'hidden', background: 'var(--bg-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.64rem', fontWeight: 700, color: 'var(--text-muted)', flexShrink: 0, border: '1px solid var(--border-light)' }}>
                                     {h.logo_url ? (
                                       <img
                                         src={h.logo_url}
@@ -499,7 +499,7 @@ export default function InvestorsHub({
                               </td>
                               <td>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                  <div style={{ flex: 1, height: '6px', backgroundColor: '#e2e8f0', borderRadius: '3px', overflow: 'hidden' }}>
+                                  <div style={{ flex: 1, height: '6px', backgroundColor: 'var(--bg-nested)', borderRadius: '3px', overflow: 'hidden' }}>
                                     <div
                                       style={{
                                         width: `${Math.min(weight, 100)}%`,
@@ -769,10 +769,11 @@ export default function InvestorsHub({
                 style={{
                   padding: '1.15rem',
                   borderRadius: '16px',
-                  background: 'rgba(255, 255, 255, 0.92)',
-                  backdropFilter: 'blur(16px)',
-                  border: '1px solid rgba(226, 232, 240, 0.9)',
-                  boxShadow: '0 4px 16px rgba(15, 23, 42, 0.04)',
+                  background: '#0c0c0e',
+                  backdropFilter: 'none',
+                  WebkitBackdropFilter: 'none',
+                  border: '1px solid #27272a',
+                  boxShadow: '0 4px 16px rgba(0, 0, 0, 0.5)',
                   cursor: 'pointer',
                   transition: 'all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1)',
                   position: 'relative',
@@ -816,7 +817,7 @@ export default function InvestorsHub({
                   </div>
 
                   {/* Metric Chips */}
-                  <div style={{ background: '#f8fafc', padding: '0.55rem 0.75rem', borderRadius: '10px', border: '1px solid var(--border-light)', marginBottom: '0.75rem' }}>
+                  <div style={{ background: 'var(--bg-well)', padding: '0.55rem 0.75rem', borderRadius: '10px', border: '1px solid var(--border-light)', marginBottom: '0.75rem' }}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.72rem', color: 'var(--text-muted)' }}>
                       <span>Reported Portfolio</span>
                       <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)', fontSize: '0.8rem' }}>

@@ -232,7 +232,7 @@ function UniverseGrid({
           <button
             type="button"
             className="universe-clear-search-btn"
-            style={{ marginTop: '0.75rem', padding: '6px 16px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#ffffff', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem', color: '#475569' }}
+            style={{ marginTop: '0.75rem', padding: '6px 16px', borderRadius: '8px', border: '1px solid var(--border-strong)', background: 'var(--bg-well)', cursor: 'pointer', fontWeight: 600, fontSize: '0.8rem', color: 'var(--text-muted)' }}
             onClick={() => {
               setSearchQuery('');
               if (onSelectSector) onSelectSector('All');
@@ -256,7 +256,7 @@ function UniverseGrid({
 
           {/* Tactical Bounded Pagination (Caps rendered DOM elements to max 28) */}
           {totalPages > 1 && (
-            <div className="universe-pagination-glass" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', marginTop: '1.75rem', padding: '12px 20px', background: 'rgba(255,255,255,0.85)', borderRadius: '14px', border: '1px solid rgba(226,232,240,0.85)', boxShadow: '0 2px 8px rgba(15,23,42,0.04)' }}>
+            <div className="universe-pagination-glass" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', marginTop: '1.75rem', padding: '12px 20px', background: '#141418', borderRadius: '14px', border: '1px solid #27272a', boxShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
               <button
                 type="button"
                 className="pagination-btn"
@@ -268,20 +268,20 @@ function UniverseGrid({
                 style={{
                   padding: '6px 16px',
                   borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
+                  border: '1px solid #27272a',
+                  background: '#1c1c22',
                   cursor: currentPage <= 1 ? 'not-allowed' : 'pointer',
-                  opacity: currentPage <= 1 ? 0.45 : 1,
+                  opacity: currentPage <= 1 ? 0.35 : 1,
                   fontWeight: 600,
                   fontSize: '0.8rem',
-                  color: '#334155',
+                  color: '#ffffff',
                   transition: 'all 0.15s ease',
                 }}
               >
                 Previous
               </button>
 
-              <span style={{ fontSize: '0.82rem', color: '#475569', fontWeight: 600 }}>
+              <span style={{ fontSize: '0.82rem', color: '#a1a1aa', fontWeight: 600 }}>
                 Page {currentPage} of {totalPages} <span style={{ opacity: 0.6 }}>• ({filteredAndSortedStocks.length} constituents)</span>
               </span>
 
@@ -296,13 +296,13 @@ function UniverseGrid({
                 style={{
                   padding: '6px 16px',
                   borderRadius: '8px',
-                  border: '1px solid #cbd5e1',
-                  background: '#ffffff',
+                  border: '1px solid #27272a',
+                  background: '#1c1c22',
                   cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
-                  opacity: currentPage >= totalPages ? 0.45 : 1,
+                  opacity: currentPage >= totalPages ? 0.35 : 1,
                   fontWeight: 600,
                   fontSize: '0.8rem',
-                  color: '#334155',
+                  color: '#ffffff',
                   transition: 'all 0.15s ease',
                 }}
               >

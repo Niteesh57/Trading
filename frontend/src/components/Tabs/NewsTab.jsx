@@ -47,7 +47,7 @@ export default function NewsTab({ newsData, loading }) {
           >
             <div>
               {item.thumbnail && (
-                <div style={{ width: '100%', height: '160px', borderRadius: '8px', overflow: 'hidden', marginBottom: '0.75rem', backgroundColor: '#f1f5f9' }}>
+                <div style={{ width: '100%', height: '160px', borderRadius: '8px', overflow: 'hidden', marginBottom: '0.75rem', backgroundColor: '#18181c' }}>
                   <img
                     src={item.thumbnail}
                     alt={item.title}

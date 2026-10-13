@@ -174,6 +174,12 @@ def get_ticker_history(
     elif fetch_interval in ("1h", "4h") and period_clean in ("2y", "5y", "10y", "max"):
         fetch_interval = "1d" if period_clean == "2y" else "1wk"
 
+    # 4. Hourly / daily granularity requires minimum window so provider doesn't return 0 candles
+    if fetch_interval in ("1h", "4h", "60m") and period_clean == "1d":
+        period_clean = "5d"
+    elif fetch_interval in ("1d", "1wk") and period_clean in ("1d", "5d"):
+        period_clean = "1mo"
+
     try:
         yf_sym = to_yf_symbol(sym)
         t = yf.Ticker(yf_sym)

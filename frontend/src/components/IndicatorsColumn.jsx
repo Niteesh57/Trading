@@ -113,7 +113,7 @@ export default function IndicatorsColumn({
         <input
           type="text"
           className="indicators-search-input"
-          placeholder="Search 56 indicators (e.g. ATR, EMA, Bollinger, MACD)..."
+          placeholder="Search indicators (e.g. ATR, EMA, Bollinger, MACD)..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
@@ -179,7 +179,7 @@ export default function IndicatorsColumn({
                     {/* Live Calculated Reading Badge on Card */}
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.4rem' }}>
                       <span style={{ fontSize: '0.7rem', fontWeight: 600, color: 'var(--text-muted)' }}>Reading:</span>
-                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 700, color: calc.signal === 'bullish' ? '#15803d' : calc.signal === 'bearish' ? '#b91c1c' : 'var(--text-main)', background: '#f8fafc', padding: '1px 6px', borderRadius: '4px', border: '1px solid #e2e8f0' }}>
+                      <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', fontWeight: 700, color: calc.signal === 'bullish' ? '#15803d' : calc.signal === 'bearish' ? '#b91c1c' : 'var(--text-main)', background: 'var(--bg-well)', padding: '1px 6px', borderRadius: '4px', border: '1px solid var(--border)' }}>
                         {calc.value}
                       </span>
                       <span style={{ fontSize: '0.67rem', color: calc.signal === 'bullish' ? '#15803d' : calc.signal === 'bearish' ? '#b91c1c' : 'var(--text-muted)', fontWeight: 600 }}>

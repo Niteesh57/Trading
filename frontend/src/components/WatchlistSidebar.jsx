@@ -19,7 +19,6 @@ import { GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
 import { getInvestors } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
 import InvestorAvatar from './Investors/InvestorAvatar';
-import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
 import { SidebarRowSkeleton } from './ui_layouts/GlassSkeleton';
 
 function WatchlistSidebar({
@@ -60,17 +59,17 @@ function WatchlistSidebar({
       id: 'SP500',
       name: 'S&P 500',
       symbol: '^GSPC',
-      count: 503,
+      count: 500,
       desc: 'Top 500 US Large-Caps',
-      badgeColor: '#2563eb'
+      badgeColor: '#2563eb',
     },
     {
       id: 'NASDAQ100',
       name: 'Nasdaq-100',
       symbol: '^NDX',
-      count: 101,
+      count: 100,
       desc: 'Top Tech & Innovation',
-      badgeColor: '#8b5cf6'
+      badgeColor: '#8b5cf6',
     },
     {
       id: 'DJIA',
@@ -78,7 +77,7 @@ function WatchlistSidebar({
       symbol: '^DJI',
       count: 30,
       desc: 'US Industrial Blue-Chips',
-      badgeColor: '#059669'
+      badgeColor: '#059669',
     },
     {
       id: 'SP400',
@@ -86,7 +85,7 @@ function WatchlistSidebar({
       symbol: '^SP400',
       count: 400,
       desc: 'Mid-Tier Growth Leaders',
-      badgeColor: '#d97706'
+      badgeColor: '#d97706',
     },
     {
       id: 'SP600',
@@ -94,7 +93,7 @@ function WatchlistSidebar({
       symbol: '^SP600',
       count: 600,
       desc: 'Emerging Small-Caps',
-      badgeColor: '#dc2626'
+      badgeColor: '#dc2626',
     },
   ];
 
@@ -186,28 +185,7 @@ function WatchlistSidebar({
 
   return (
     <aside className={`modern-sidebar ${isOpen ? '' : 'collapsed'}`}>
-      {/* Glacial Glass Segmented Navigation — GlacialSwitch (Image 1 tactile style) */}
-      <div className="sidebar-nav-segmented" style={{ display: 'flex', justifyContent: 'center', padding: '6px 8px' }}>
-        <GlacialSwitch
-          options={[
-            { value: 'indices',   label: 'Indices',  icon: Layers },
-            { value: 'tiers',     label: 'Cap/Sec',  icon: PieChart },
-            { value: 'investors', label: 'Profiles', icon: UserCheck },
-          ]}
-          value={navSection}
-          onChange={(section) => {
-            onSetNavSection(section);
-            if (section === 'investors' && onOpenInvestorsView) onOpenInvestorsView();
-            else if ((section === 'indices' || section === 'tiers') && onOpenUniverseView) onOpenUniverseView();
-          }}
-          mode="segment"
-          size="xs"
-          accentColor="blue"
-          style={{ width: '100%', justifyContent: 'space-between' }}
-        />
-      </div>
-
-      {/* Pane Content based on 3 user options */}
+      {/* Pane Content based on active section */}
       <div className="sidebar-scrollable-pane">
         {/* ================= OPTION 1: INDICES ================= */}
         {navSection === 'indices' && (
@@ -226,7 +204,6 @@ function WatchlistSidebar({
                     className={`index-nav-card ${isSelected ? 'active' : ''}`}
                     onClick={() => {
                       onSelectIndex(idx.id);
-                      if (onOpenUniverseView) onOpenUniverseView();
                     }}
                   >
                     <div className="index-card-left">
@@ -244,7 +221,6 @@ function WatchlistSidebar({
                     </div>
 
                     <div className="index-card-right">
-                      <span className="index-count-pill">{idx.count}</span>
                       <ChevronRight size={14} className="index-chevron" />
                     </div>
                   </div>
@@ -264,14 +240,14 @@ function WatchlistSidebar({
               }}
               style={{
                 cursor: 'pointer',
-                borderColor: currentView === 'calendar' ? '#7c3aed' : undefined,
-                background: currentView === 'calendar' ? 'rgba(124, 58, 237, 0.06)' : undefined,
+                borderColor: currentView === 'calendar' ? '#ffffff' : '#222227',
+                background: currentView === 'calendar' ? '#18181d' : '#0e0e12',
               }}
             >
               <div className="index-card-left">
                 <div
                   className="index-color-bar"
-                  style={{ backgroundColor: '#7c3aed' }}
+                  style={{ backgroundColor: currentView === 'calendar' ? '#ffffff' : '#3f3f46' }}
                 />
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                   <div
@@ -279,11 +255,11 @@ function WatchlistSidebar({
                       width: 32,
                       height: 32,
                       borderRadius: 8,
-                      background: 'rgba(124, 58, 237, 0.12)',
+                      background: currentView === 'calendar' ? '#ffffff' : '#1a1a20',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      color: '#7c3aed',
+                      color: currentView === 'calendar' ? '#000000' : '#ffffff',
                     }}
                   >
                     <Calendar size={17} />
@@ -507,9 +483,9 @@ function WatchlistSidebar({
                 gap: '6px',
                 padding: '7px 10px',
                 borderRadius: '8px',
-                background: 'linear-gradient(135deg, rgba(124, 58, 237, 0.08) 0%, rgba(59, 130, 246, 0.08) 100%)',
-                border: '1px solid rgba(124, 58, 237, 0.25)',
-                color: '#6d28d9',
+                background: '#141418',
+                border: '1px solid #27272a',
+                color: '#ffffff',
                 fontSize: '0.74rem',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -557,9 +533,9 @@ function WatchlistSidebar({
                     padding: '2px 7px',
                     borderRadius: '6px',
                     border: '1px solid',
-                    borderColor: investorCategory === cat.id ? 'var(--primary)' : 'var(--border-light)',
-                    background: investorCategory === cat.id ? 'var(--primary)' : '#ffffff',
-                    color: investorCategory === cat.id ? '#ffffff' : 'var(--text-secondary)',
+                    borderColor: investorCategory === cat.id ? '#ffffff' : '#27272a',
+                    background: investorCategory === cat.id ? '#ffffff' : '#141418',
+                    color: investorCategory === cat.id ? '#000000' : '#a1a1aa',
                     fontWeight: 600,
                     whiteSpace: 'nowrap',
                     cursor: 'pointer',
@@ -661,14 +637,9 @@ function WatchlistSidebar({
             <button
               className="bottom-ind-modal-trigger"
               onClick={onOpenIndicatorModal}
-              title="Open 56 Indicators Dialog"
+              title="Open Technical Indicators"
             >
-              <span>56 Indicators</span>
-              {activeIndicatorsCount > 0 && (
-                <span className="badge-pill" style={{ background: 'var(--primary)', color: '#fff', fontSize: '0.62rem', padding: '1px 5px', borderRadius: 4 }}>
-                  {activeIndicatorsCount}
-                </span>
-              )}
+              <span>Indicators</span>
             </button>
           </div>
 
@@ -682,7 +653,7 @@ function WatchlistSidebar({
             </div>
             <div className="bottom-ind-cell">
               <span className="ind-cell-label">MACD</span>
-              <span className="ind-cell-val" style={{ color: (stockSignals.macd || 0) >= 0 ? '#15803d' : '#b91c1c' }}>
+              <span className="ind-cell-val" style={{ color: (stockSignals.macd || 0) >= 0 ? '#22c55e' : '#ef4444' }}>
                 {stockSignals.macd !== undefined && stockSignals.macd !== null ? stockSignals.macd.toFixed(2) : '—'}
               </span>
             </div>

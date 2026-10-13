@@ -61,32 +61,29 @@ export function CandleStyleSelector({
           gap: '6px',
           height: size === 'sm' ? '30px' : '36px',
           padding: '0 10px',
-          background: 'rgba(255, 255, 255, 0.82)',
-          backdropFilter: 'blur(10px)',
-          border: '1px solid rgba(226, 232, 240, 0.85)',
+          background: '#141418',
+          border: '1px solid #27272a',
           borderRadius: '8px',
-          color: '#1e293b',
+          color: '#ffffff',
           fontSize: '0.8rem',
           fontWeight: 600,
           cursor: 'pointer',
-          boxShadow: '0 1px 3px rgba(0, 0, 0, 0.04)',
-          transition: 'all 0.18s ease',
+          boxShadow: 'none',
+          transition: 'border-color 0.12s ease',
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = '#93c5fd';
-          e.currentTarget.style.boxShadow = '0 2px 8px rgba(37, 99, 235, 0.1)';
+          e.currentTarget.style.borderColor = '#3f3f46';
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.borderColor = 'rgba(226, 232, 240, 0.85)';
-          e.currentTarget.style.boxShadow = '0 1px 3px rgba(0, 0, 0, 0.04)';
+          e.currentTarget.style.borderColor = '#27272a';
         }}
       >
-        <IconComp size={14} color="#2563eb" strokeWidth={2.2} />
+        <IconComp size={14} color="#ffffff" strokeWidth={2.2} />
         <span>{selected.label}</span>
-        <ChevronDown size={12} color="#64748b" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+        <ChevronDown size={12} color="#a1a1aa" style={{ transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.15s' }} />
       </button>
 
-      {/* Glass Popover Menu */}
+      {/* Popover Menu */}
       {isOpen && (
         <div
           style={{
@@ -94,15 +91,12 @@ export function CandleStyleSelector({
             top: 'calc(100% + 6px)',
             left: 0,
             width: '210px',
-            backgroundColor: 'rgba(255, 255, 255, 0.98)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            border: '1px solid rgba(226, 232, 240, 0.95)',
+            backgroundColor: '#141418',
+            border: '1px solid #28282e',
             borderRadius: '10px',
             padding: '4px',
-            boxShadow: '0 16px 36px -6px rgba(15, 23, 42, 0.22), 0 10px 14px -6px rgba(15, 23, 42, 0.12)',
+            boxShadow: '0 16px 36px -6px rgba(0, 0, 0, 0.8)',
             zIndex: 1000,
-            animation: 'fadeInMenu 0.15s ease-out',
           }}
         >
           {CANDLE_STYLES.map((style) => {
@@ -123,27 +117,27 @@ export function CandleStyleSelector({
                   width: '100%',
                   padding: '7px 10px',
                   borderRadius: '6px',
-                  border: 'none',
-                  background: isCurrent ? 'rgba(37, 99, 235, 0.08)' : 'transparent',
-                  color: isCurrent ? '#1d4ed8' : '#334155',
+                  border: isCurrent ? '1px solid #3b82f6' : '1px solid transparent',
+                  background: isCurrent ? 'rgba(59, 130, 246, 0.15)' : 'transparent',
+                  color: isCurrent ? '#ffffff' : '#e4e4e7',
                   fontSize: '0.78rem',
                   fontWeight: isCurrent ? 700 : 500,
                   cursor: 'pointer',
                   textAlign: 'left',
-                  transition: 'background 0.15s',
+                  transition: 'background 0.15s, border-color 0.15s',
                 }}
                 onMouseEnter={(e) => {
-                  if (!isCurrent) e.currentTarget.style.backgroundColor = 'rgba(241, 245, 249, 0.7)';
+                  if (!isCurrent) e.currentTarget.style.backgroundColor = '#1f1f26';
                 }}
                 onMouseLeave={(e) => {
                   if (!isCurrent) e.currentTarget.style.backgroundColor = 'transparent';
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <ItemIcon size={14} color={isCurrent ? '#2563eb' : '#64748b'} strokeWidth={2} />
+                  <ItemIcon size={14} color={isCurrent ? '#60a5fa' : '#a1a1aa'} strokeWidth={2} />
                   <span>{style.label}</span>
                 </div>
-                {isCurrent && <Check size={13} color="#2563eb" strokeWidth={2.5} />}
+                {isCurrent && <Check size={13} color="#60a5fa" strokeWidth={2.5} />}
               </button>
             );
           })}

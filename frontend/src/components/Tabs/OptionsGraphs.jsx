@@ -535,10 +535,10 @@ export default function OptionsGraphs({
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
             {/* Spot Price */}
             <div className="glass-wall-stat-card blue compact">
-              <IosGlassIcon icon={Crosshair} variant="blue" size={24} />
+              <IosGlassIcon icon={Crosshair} variant="blue" size={20} flat={true} />
               <div>
-                <span className="glass-wall-label">Spot Price</span>
-                <div className="glass-wall-val" style={{ color: 'var(--primary)' }}>
+                <span className="glass-wall-label" style={{ color: '#a1a1aa' }}>Spot Price</span>
+                <div className="glass-wall-val" style={{ color: '#38bdf8' }}>
                   {formatCurrency(currentPrice)}
                 </div>
               </div>
@@ -550,17 +550,17 @@ export default function OptionsGraphs({
                 className="glass-wall-stat-card green compact"
                 title={marketStructure.isVolumeBased ? 'Volume-derived call resistance wall for daily intraday contract' : 'Institutional Open Interest call wall'}
               >
-                <IosGlassIcon icon={TrendingUp} variant="green" size={24} />
+                <IosGlassIcon icon={TrendingUp} variant="green" size={20} flat={true} />
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                    <span className="glass-wall-label" style={{ color: '#047857' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span className="glass-wall-label" style={{ color: '#a1a1aa' }}>
                       Call Wall {marketStructure.isVolumeBased ? '(Vol)' : ''}
                     </span>
                     <span className="glass-wall-tag green">
                       +{(((marketStructure.callWall - currentPrice) / currentPrice) * 100).toFixed(1)}%
                     </span>
                   </div>
-                  <div className="glass-wall-val" style={{ color: '#047857' }}>
+                  <div className="glass-wall-val" style={{ color: '#22c55e' }}>
                     ${marketStructure.callWall.toFixed(1)}
                   </div>
                 </div>
@@ -573,17 +573,17 @@ export default function OptionsGraphs({
                 className="glass-wall-stat-card red compact"
                 title={marketStructure.isVolumeBased ? 'Volume-derived put support floor for daily intraday contract' : 'Institutional Open Interest put floor'}
               >
-                <IosGlassIcon icon={TrendingDown} variant="red" size={24} />
+                <IosGlassIcon icon={TrendingDown} variant="red" size={20} flat={true} />
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '3px' }}>
-                    <span className="glass-wall-label" style={{ color: '#b91c1c' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span className="glass-wall-label" style={{ color: '#a1a1aa' }}>
                       Put Floor {marketStructure.isVolumeBased ? '(Vol)' : ''}
                     </span>
                     <span className="glass-wall-tag red">
                       {(((marketStructure.putFloor - currentPrice) / currentPrice) * 100).toFixed(1)}%
                     </span>
                   </div>
-                  <div className="glass-wall-val" style={{ color: '#b91c1c' }}>
+                  <div className="glass-wall-val" style={{ color: '#ef4444' }}>
                     ${marketStructure.putFloor.toFixed(1)}
                   </div>
                 </div>
@@ -596,12 +596,12 @@ export default function OptionsGraphs({
                 className="glass-wall-stat-card amber compact"
                 title={marketStructure.isVolumeBased ? 'Volume-weighted theoretical strike for intraday daily contract' : 'Expiration Max Pain Target'}
               >
-                <IosGlassIcon icon={Target} variant="amber" size={24} />
+                <IosGlassIcon icon={Target} variant="amber" size={20} flat={true} />
                 <div>
-                  <span className="glass-wall-label" style={{ color: '#92400e' }}>
+                  <span className="glass-wall-label" style={{ color: '#a1a1aa' }}>
                     Max Pain {marketStructure.isVolumeBased ? '(Vol)' : ''}
                   </span>
-                  <div className="glass-wall-val" style={{ color: '#b45309' }}>
+                  <div className="glass-wall-val" style={{ color: '#f59e0b' }}>
                     ${maxPain.toFixed(1)}
                   </div>
                 </div>
@@ -1160,16 +1160,16 @@ export default function OptionsGraphs({
                   right: '16px',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.35rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', borderBottom: '1px solid #27272a', paddingBottom: '0.35rem' }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#ffffff', fontFamily: 'var(--font-mono)' }}>
                     Strike ${hoveredStrike.strike}
                   </span>
                   <span
                     style={{
                       fontSize: '0.72rem',
                       fontWeight: 600,
-                      color: hoveredStrike.strike >= currentPrice ? '#047857' : '#b91c1c',
-                      background: hoveredStrike.strike >= currentPrice ? '#ecfdf5' : '#fef2f2',
+                      color: hoveredStrike.strike >= currentPrice ? '#22c55e' : '#ef4444',
+                      background: hoveredStrike.strike >= currentPrice ? 'rgba(34, 197, 94, 0.15)' : 'rgba(239, 68, 68, 0.15)',
                       padding: '1px 6px',
                       borderRadius: '4px',
                     }}
@@ -1184,24 +1184,24 @@ export default function OptionsGraphs({
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ color: '#047857', fontWeight: 600 }}>
+                    <span style={{ color: '#22c55e', fontWeight: 600 }}>
                       {hasZeroOI ? 'Call Volume Flow:' : 'Call Open Interest:'}
                     </span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ffffff' }}>
                       {(hasZeroOI ? (hoveredStrike.call?.volume || 0) : (hoveredStrike.call?.openInterest || 0)).toLocaleString()} contracts
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ color: '#b91c1c', fontWeight: 600 }}>
+                    <span style={{ color: '#ef4444', fontWeight: 600 }}>
                       {hasZeroOI ? 'Put Volume Flow:' : 'Put Open Interest:'}
                     </span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ffffff' }}>
                       {(hasZeroOI ? (hoveredStrike.put?.volume || 0) : (hoveredStrike.put?.openInterest || 0)).toLocaleString()} contracts
                     </span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px', paddingTop: '3px', borderTop: '1px dashed #e2e8f0' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Strike P/C Ratio:</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px', paddingTop: '3px', borderTop: '1px dashed #27272a' }}>
+                    <span style={{ color: '#a1a1aa' }}>Strike P/C Ratio:</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#ffffff' }}>
                       {(
                         (hasZeroOI ? (hoveredStrike.put?.volume || 0) : (hoveredStrike.put?.openInterest || 0)) /
                         Math.max(1, hasZeroOI ? (hoveredStrike.call?.volume || 0) : (hoveredStrike.call?.openInterest || 0))
@@ -1209,31 +1209,31 @@ export default function OptionsGraphs({
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Volume (Call / Put):</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                    <span style={{ color: '#a1a1aa' }}>Volume (Call / Put):</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#ffffff' }}>
                       {formatVolume(hoveredStrike.call?.volume || 0)} / {formatVolume(hoveredStrike.put?.volume || 0)}
                     </span>
                   </div>
                 </div>
 
                 {hoveredStrike.strike === marketStructure.callWall && (
-                  <div style={{ marginTop: '0.4rem', background: '#ecfdf5', padding: '3px 6px', borderRadius: '4px', color: '#047857', fontWeight: 700, fontSize: '0.7rem', textAlign: 'center' }}>
+                  <div style={{ marginTop: '0.4rem', background: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.3)', padding: '3px 6px', borderRadius: '4px', color: '#22c55e', fontWeight: 700, fontSize: '0.7rem', textAlign: 'center' }}>
                     🔥 Major Call Resistance Wall
                   </div>
                 )}
                 {hoveredStrike.strike === marketStructure.putFloor && (
-                  <div style={{ marginTop: '0.4rem', background: '#fef2f2', padding: '3px 6px', borderRadius: '4px', color: '#b91c1c', fontWeight: 700, fontSize: '0.7rem', textAlign: 'center' }}>
+                  <div style={{ marginTop: '0.4rem', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.3)', padding: '3px 6px', borderRadius: '4px', color: '#ef4444', fontWeight: 700, fontSize: '0.7rem', textAlign: 'center' }}>
                     🛡️ Major Put Support Floor
                   </div>
                 )}
                 {hoveredStrike.strike === maxPain && (
-                  <div style={{ marginTop: '0.4rem', background: '#fffbeb', padding: '3px 6px', borderRadius: '4px', color: '#b45309', fontWeight: 700, fontSize: '0.7rem', textAlign: 'center' }}>
+                  <div style={{ marginTop: '0.4rem', background: 'rgba(245, 158, 11, 0.15)', border: '1px solid rgba(245, 158, 11, 0.3)', padding: '3px 6px', borderRadius: '4px', color: '#f59e0b', fontWeight: 700, fontSize: '0.7rem', textAlign: 'center' }}>
                     ⚠️ Expiration Max Pain Target
                   </div>
                 )}
 
                 {onAnalyzeOption && (
-                  <div style={{ display: 'flex', gap: '6px', marginTop: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
+                  <div style={{ display: 'flex', gap: '6px', marginTop: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid #27272a' }}>
                     {hoveredStrike.put && (
                       <OptionGeminiButton
                         onClick={() => onAnalyzeOption(hoveredStrike.put, 'put', hoveredStrike.strike)}
@@ -1520,36 +1520,36 @@ export default function OptionsGraphs({
 
             {hoveredStrike && (
               <div className="options-floating-tooltip" style={{ top: '16px', right: '16px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', borderBottom: '1px solid #e2e8f0', paddingBottom: '0.35rem' }}>
-                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: 'var(--text-main)', fontFamily: 'var(--font-mono)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.4rem', borderBottom: '1px solid #27272a', paddingBottom: '0.35rem' }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.9rem', color: '#ffffff', fontFamily: 'var(--font-mono)' }}>
                     Strike ${hoveredStrike.strike}
                   </span>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--primary)' }}>
+                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#38bdf8' }}>
                     {hoveredStrike.strike === atmStrike ? 'ATM Strike' : `${(((hoveredStrike.strike - currentPrice) / currentPrice) * 100).toFixed(1)}%`}
                   </span>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#2563eb', fontWeight: 600 }}>Call Volume:</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                    <span style={{ color: '#38bdf8', fontWeight: 600 }}>Call Volume:</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ffffff' }}>
                       {(hoveredStrike.call?.volume || 0).toLocaleString()} contracts
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <span style={{ color: '#ea580c', fontWeight: 600 }}>Put Volume:</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                    <span style={{ color: '#f97316', fontWeight: 600 }}>Put Volume:</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#ffffff' }}>
                       {(hoveredStrike.put?.volume || 0).toLocaleString()} contracts
                     </span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', paddingTop: '3px', borderTop: '1px dashed #e2e8f0' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Open Interest:</span>
-                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '2px', paddingTop: '3px', borderTop: '1px dashed #27272a' }}>
+                    <span style={{ color: '#a1a1aa' }}>Open Interest:</span>
+                    <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: '#ffffff' }}>
                       {formatVolume(hoveredStrike.call?.openInterest || 0)} Call / {formatVolume(hoveredStrike.put?.openInterest || 0)} Put
                     </span>
                   </div>
 
                   {onAnalyzeOption && (
-                    <div style={{ display: 'flex', gap: '6px', marginTop: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid #e2e8f0' }}>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid #27272a' }}>
                       {hoveredStrike.put && (
                         <OptionGeminiButton
                           onClick={() => onAnalyzeOption(hoveredStrike.put, 'put', hoveredStrike.strike)}
@@ -1702,28 +1702,28 @@ export default function OptionsGraphs({
 
           {/* Quick Metrics */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '1.25rem' }}>
-            <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+            <div style={{ background: 'var(--bg-well)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
               <span className="quick-stat-label">Max Profit</span>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', fontWeight: 700, color: 'var(--gain-text)' }}>
                 {typeof strategyPayoff.maxProfit === 'number' ? formatCurrency(strategyPayoff.maxProfit) : strategyPayoff.maxProfit}
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+            <div style={{ background: 'var(--bg-well)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
               <span className="quick-stat-label">Max Loss</span>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.1rem', fontWeight: 700, color: 'var(--loss-text)' }}>
                 {formatCurrency(strategyPayoff.maxLoss)}
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+            <div style={{ background: 'var(--bg-well)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
               <span className="quick-stat-label">Break-Even Price(s)</span>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 {strategyPayoff.breakevens.length ? strategyPayoff.breakevens.map((b) => `$${b}`).join(' & ') : '—'}
               </div>
             </div>
 
-            <div style={{ background: '#f8fafc', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
+            <div style={{ background: 'var(--bg-well)', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid var(--border-light)' }}>
               <span className="quick-stat-label">Net Cost / Premium</span>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)' }}>
                 {formatCurrency(strategyPayoff.netCost)}

@@ -285,7 +285,7 @@ export default function IndicatorModal({
                 </p>
               </div>
 
-              <div style={{ background: '#f8fafc', padding: '0.75rem', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+              <div style={{ background: 'var(--bg-well)', padding: '0.75rem', borderRadius: '8px', border: '1px solid var(--border)' }}>
                 <div style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.25rem' }}>
                   PineScript / TradingView Native Code
                 </div>

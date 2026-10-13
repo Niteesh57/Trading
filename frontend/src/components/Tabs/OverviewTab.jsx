@@ -295,9 +295,9 @@ export default function OverviewTab({ overview, historyData }) {
               <div
                 key={idx}
                 style={{
-                  background: 'var(--bg-main, #f8fafc)',
-                  border: '1px solid var(--border-light, #e2e8f0)',
-                  borderLeft: `4px solid ${ev.event_type === 'dividend' ? '#10b981' : '#7c3aed'}`,
+                  background: '#141418',
+                  border: '1px solid #27272a',
+                  borderLeft: `4px solid ${ev.event_type === 'dividend' ? '#22c55e' : '#ffffff'}`,
                   borderRadius: '10px',
                   padding: '0.85rem',
                   display: 'flex',
@@ -306,7 +306,7 @@ export default function OverviewTab({ overview, historyData }) {
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: ev.event_type === 'dividend' ? '#047857' : '#6d28d9', textTransform: 'uppercase' }}>
+                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: ev.event_type === 'dividend' ? '#22c55e' : '#ffffff', textTransform: 'uppercase' }}>
                     {ev.badge || ev.event_type}
                   </span>
                   <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>

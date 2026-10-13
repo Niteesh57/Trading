@@ -417,13 +417,13 @@ export default function OptionsTab({
               <table className="styled-data-table">
                 <thead>
                   <tr>
-                    <th colSpan={7} style={{ textAlign: 'center', backgroundColor: 'rgba(239, 246, 255, 0.9)', color: 'var(--primary)', borderRight: '1px solid var(--border-light)', fontWeight: 700 }}>
+                    <th colSpan={7} style={{ textAlign: 'center', backgroundColor: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', borderRight: '1px solid #27272a', fontWeight: 700 }}>
                       CALL OPTIONS
                     </th>
-                    <th style={{ textAlign: 'center', backgroundColor: 'rgba(241, 245, 249, 0.95)', fontWeight: 800 }}>
+                    <th style={{ textAlign: 'center', backgroundColor: '#16161a', color: '#ffffff', fontWeight: 800 }}>
                       STRIKE
                     </th>
-                    <th colSpan={7} style={{ textAlign: 'center', backgroundColor: 'rgba(254, 242, 242, 0.9)', color: 'var(--loss-text)', fontWeight: 700 }}>
+                    <th colSpan={7} style={{ textAlign: 'center', backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', fontWeight: 700 }}>
                       PUT OPTIONS
                     </th>
                   </tr>
@@ -435,9 +435,9 @@ export default function OptionsTab({
                     <th>Change %</th>
                     <th>Vol</th>
                     <th>OI</th>
-                    <th style={{ borderRight: '1px solid var(--border-light)' }}>IV %</th>
+                    <th style={{ borderRight: '1px solid #27272a' }}>IV %</th>
                     {/* Center Strike */}
-                    <th style={{ textAlign: 'center', backgroundColor: 'rgba(248, 250, 252, 0.95)' }}>Price</th>
+                    <th style={{ textAlign: 'center', backgroundColor: '#16161a', color: '#ffffff' }}>Price</th>
                     {/* Puts */}
                     <th style={{ textAlign: 'center' }}>AI</th>
                     <th>Last</th>
@@ -462,9 +462,9 @@ export default function OptionsTab({
                       const isATM = effectiveSpotPrice && Math.abs(row.strike - effectiveSpotPrice) <= (effectiveSpotPrice * 0.015);
 
                       return (
-                        <tr key={row.strike} style={{ backgroundColor: isATM ? '#fefce8' : undefined }}>
+                        <tr key={row.strike} style={{ backgroundColor: isATM ? '#18181c' : undefined }}>
                         {/* Call AI Button */}
-                        <td style={{ textAlign: 'center', backgroundColor: call?.inTheMoney ? 'rgba(240, 253, 244, 0.6)' : undefined }}>
+                        <td style={{ textAlign: 'center', backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call ? (
                             <OptionGeminiButton
                               onClick={() => handleOpenAgent(call, 'call', row.strike)}
@@ -475,32 +475,32 @@ export default function OptionsTab({
                           ) : '—'}
                         </td>
                         {/* Call Columns */}
-                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, backgroundColor: call?.inTheMoney ? 'rgba(240, 253, 244, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call ? formatCurrency(call.lastPrice) : '—'}
                         </td>
-                        <td style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', backgroundColor: call?.inTheMoney ? 'rgba(240, 253, 244, 0.6)' : undefined }}>
+                        <td style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call ? `${call.bid ?? '—'} / ${call.ask ?? '—'}` : '—'}
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: (call?.percentChange || 0) >= 0 ? 'var(--gain-text)' : 'var(--loss-text)', backgroundColor: call?.inTheMoney ? 'rgba(240, 253, 244, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: (call?.percentChange || 0) >= 0 ? 'var(--gain-text)' : 'var(--loss-text)', backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call?.percentChange !== undefined ? formatPercent(call.percentChange) : '—'}
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: call?.inTheMoney ? 'rgba(240, 253, 244, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call?.volume ? formatVolume(call.volume) : '—'}
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: call?.inTheMoney ? 'rgba(240, 253, 244, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call?.openInterest ? formatVolume(call.openInterest) : '—'}
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', borderRight: '1px solid var(--border-light)', backgroundColor: call?.inTheMoney ? 'rgba(240, 253, 244, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', borderRight: '1px solid #27272a', backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call?.impliedVolatility ? `${(call.impliedVolatility * 100).toFixed(1)}%` : '—'}
                         </td>
 
                         {/* Center Strike */}
-                        <td style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.9rem', backgroundColor: 'rgba(248, 250, 252, 0.95)', color: isATM ? 'var(--primary)' : 'var(--text-main)' }}>
+                        <td style={{ textAlign: 'center', fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '0.9rem', backgroundColor: isATM ? '#222228' : '#141418', color: '#ffffff' }}>
                           {formatCurrency(row.strike)}
                         </td>
 
                         {/* Put AI Button */}
-                        <td style={{ textAlign: 'center', backgroundColor: put?.inTheMoney ? 'rgba(254, 242, 242, 0.6)' : undefined }}>
+                        <td style={{ textAlign: 'center', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put ? (
                             <OptionGeminiButton
                               onClick={() => handleOpenAgent(put, 'put', row.strike)}
@@ -511,22 +511,22 @@ export default function OptionsTab({
                           ) : '—'}
                         </td>
                         {/* Put Columns */}
-                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, backgroundColor: put?.inTheMoney ? 'rgba(254, 242, 242, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put ? formatCurrency(put.lastPrice) : '—'}
                         </td>
-                        <td style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', backgroundColor: put?.inTheMoney ? 'rgba(254, 242, 242, 0.6)' : undefined }}>
+                        <td style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put ? `${put.bid ?? '—'} / ${put.ask ?? '—'}` : '—'}
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: (put?.percentChange || 0) >= 0 ? 'var(--gain-text)' : 'var(--loss-text)', backgroundColor: put?.inTheMoney ? 'rgba(254, 242, 242, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: (put?.percentChange || 0) >= 0 ? 'var(--gain-text)' : 'var(--loss-text)', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put?.percentChange !== undefined ? formatPercent(put.percentChange) : '—'}
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: put?.inTheMoney ? 'rgba(254, 242, 242, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put?.volume ? formatVolume(put.volume) : '—'}
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: put?.inTheMoney ? 'rgba(254, 242, 242, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put?.openInterest ? formatVolume(put.openInterest) : '—'}
                         </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: put?.inTheMoney ? 'rgba(254, 242, 242, 0.6)' : undefined }}>
+                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put?.impliedVolatility ? `${(put.impliedVolatility * 100).toFixed(1)}%` : '—'}
                         </td>
                       </tr>

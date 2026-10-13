@@ -34,6 +34,7 @@ import { liveSocket } from '../../services/liveSocket';
 import SectorTreemap from './SectorTreemap';
 import { TableSkeleton, GlassSkeleton, ChartSkeleton } from '../ui_layouts/GlassSkeleton';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
+import { PERIOD_INTERVAL_RULES } from '../ui_layouts/IntervalSelector';
 import {
   getIndexHistory,
   getIndexOptions,
@@ -165,21 +166,23 @@ export default function IndexStudio({
   // 2. Fetch Index History (Candles & Technicals)
   const fetchHistory = useCallback(async (p = period, i = interval, isRetry = false) => {
     setLoadingHistory(true);
+    const rule = PERIOD_INTERVAL_RULES[String(p).toLowerCase()] || PERIOD_INTERVAL_RULES['6mo'];
     try {
       const data = await getIndexHistory(indexId, p, i);
       setHistoryData(data);
-      // Auto-recover: If candles returned empty during a network hiccup, auto-retry once after 3 seconds
+      // Auto-fallback: If candles returned empty and interval is not default, switch to default interval
       if ((!data?.candles || data.candles.length === 0) && !isRetry) {
-        setTimeout(() => {
-          fetchHistory(p, i, true);
-        }, 3000);
+        if (i !== rule.defaultInterval) {
+          setInterval(rule.defaultInterval);
+          fetchHistory(p, rule.defaultInterval, true);
+        }
       }
     } catch (err) {
       console.error('Error fetching index history:', err);
-      if (!isRetry) {
-        setTimeout(() => {
-          fetchHistory(p, i, true);
-        }, 3000);
+      // Auto-fallback to default interval on 404 or network failure
+      if (i !== rule.defaultInterval) {
+        setInterval(rule.defaultInterval);
+        fetchHistory(p, rule.defaultInterval, true);
       }
     } finally {
       setLoadingHistory(false);
@@ -402,42 +405,43 @@ export default function IndexStudio({
         <div className="index-hero-main">
           {/* Identity & Tags */}
           <div className="index-identity-row">
-            <div className="index-logo-badge">
-              <IndexVectorLogo indexId={indexId} size={46} />
-            </div>
-            <div>
-              <div className="index-name-pill-row">
-                <h1 className="index-hero-title">{indexMeta?.name || `${indexId} Index`}</h1>
-                <span className="index-hero-symbol">{indexMeta?.symbol || `^${indexId}`}</span>
-                <span className="index-weight-model-pill">
-                  {indexMeta?.weight_type === 'price' ? 'Price-Weighted' : 'Market-Cap Weighted'}
-                </span>
-                {marketStatus?.is_open ? (
-                  <span className="index-live-beacon-pill">
-                    <span className="live-dot" /> LIVE TRADING
-                  </span>
-                ) : (
-                  <span
-                    className="index-closed-highlight-banner"
-                    title="US equity exchanges are closed. Showing official closing benchmarks with active extended hours feed."
-                  >
-                    <Clock size={13} className="closed-clock-icon" />
-                    <span className="closed-status-bold">MARKET CLOSED</span>
-                    <span className="closed-hours-detail">(Hours: 9:30 AM – 4:00 PM ET)</span>
-                  </span>
-                )}
-                {analysisData?.is_syncing && (
-                  <span className="index-sync-beacon-pill" title="Live quotes updating asynchronously in background">
-                    <span className="sync-pulse-dot" /> LIVE SYNCING
-                  </span>
-                )}
+            <div className="index-identity-left">
+              <div className="index-logo-badge">
+                <IndexVectorLogo indexId={indexId} size={46} />
               </div>
-              <p className="index-hero-desc">{indexMeta?.description}</p>
-            </div>
-          </div>
+              <div className="index-identity-meta">
+                <div className="index-name-pill-row">
+                  <h1 className="index-hero-title">{indexMeta?.name || `${indexId} Index`}</h1>
+                  <span className="index-hero-symbol">{indexMeta?.symbol || `^${indexId}`}</span>
 
-          {/* Pricing & Change Hero */}
-          <div className="index-hero-stats-row">
+                  <span className="index-weight-model-pill">
+                    {indexMeta?.weight_type === 'price' ? 'Price-Weighted' : 'Market-Cap Weighted'}
+                  </span>
+                  {marketStatus?.is_open ? (
+                    <span className="index-live-beacon-pill">
+                      <span className="live-dot" /> LIVE TRADING
+                    </span>
+                  ) : (
+                    <span
+                      className="index-closed-highlight-banner"
+                      title="US equity exchanges are closed. Showing official closing benchmarks with active extended hours feed."
+                    >
+                      <Clock size={13} className="closed-clock-icon" />
+                      <span className="closed-status-bold">MARKET CLOSED</span>
+                      <span className="closed-hours-detail">(Hours: 9:30 AM – 4:00 PM ET)</span>
+                    </span>
+                  )}
+                  {analysisData?.is_syncing && (
+                    <span className="index-sync-beacon-pill" title="Live quotes updating asynchronously in background">
+                      <span className="sync-pulse-dot" /> LIVE SYNCING
+                    </span>
+                  )}
+                </div>
+                <p className="index-hero-desc">{indexMeta?.description}</p>
+              </div>
+            </div>
+
+            {/* Pricing & Change Hero — Aligned to the Right */}
             <div className="index-hero-price-box">
               <span className="index-hero-price-val">
                 {heroPrice !== null && heroPrice !== undefined
@@ -445,7 +449,7 @@ export default function IndexStudio({
                   : '—'}
               </span>
               <div className={`index-hero-change-pill ${isPositive ? 'positive' : 'negative'}`}>
-                {isPositive ? <TrendingUp size={15} /> : <TrendingDown size={15} />}
+                {isPositive ? <TrendingUp size={14} /> : <TrendingDown size={14} />}
                 <span>
                   {heroChange !== null && heroChange !== undefined
                     ? (isPositive ? `+${heroChange.toFixed(2)}` : heroChange.toFixed(2))
@@ -454,29 +458,6 @@ export default function IndexStudio({
                 </span>
               </div>
             </div>
-
-            {/* Static USA Eastern Time Badge - Updates only when chart is refreshed */}
-            <div className="index-chart-update-pill" title="Official US Eastern Time (ET) benchmark when chart data was refreshed">
-              <Clock size={12} className="chart-update-clock-icon" />
-              <span className="chart-update-label">Chart Updated:</span>
-              <span className="chart-update-time">{formattedChartUpdatedET}</span>
-            </div>
-
-            {/* Quick-Scroll Direct Anchor to Chart */}
-            <button
-              type="button"
-              className="jump-to-chart-pill"
-              onClick={() => {
-                if (onChangeTab && activeTab !== 'overview') onChangeTab('overview');
-                setTimeout(() => {
-                  document.getElementById('index-candlestick-chart')?.scrollIntoView({ behavior: 'smooth' });
-                }, 50);
-              }}
-              title="View full interactive candlestick chart below"
-            >
-              <BarChart2 size={13} />
-              <span>Interactive Chart ↓</span>
-            </button>
           </div>
 
           {/* Executive Market Pulse Bento Strip (Day Range, 52W Range, Total Cap, Breadth A/D) */}
@@ -968,7 +949,7 @@ export default function IndexStudio({
               <div className="sectors-card-header">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                   <PieChart size={16} color="#8b5cf6" />
-                  <h4>Sector & Thematic Performance (11 GICS + Leaders)</h4>
+                  <h4>Sector & Thematic Performance</h4>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   {/* View Mode Toggle: Treemap (Finviz) vs Grid Cards */}

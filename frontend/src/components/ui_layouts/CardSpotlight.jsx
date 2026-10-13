@@ -8,8 +8,8 @@ import React, { useRef, useState } from 'react';
 export function CardSpotlight({
   children,
   className = '',
-  spotlightColor = 'rgba(59, 130, 246, 0.14)',
-  borderColor = 'rgba(59, 130, 246, 0.45)',
+  spotlightColor = 'rgba(255, 255, 255, 0.05)',
+  borderColor = '#3f3f46',
   onClick,
   ...props
 }) {
@@ -35,26 +35,14 @@ export function CardSpotlight({
         position: 'relative',
         overflow: 'hidden',
         cursor: 'pointer',
-        transition: 'transform 0.18s ease-out, box-shadow 0.18s ease-out',
-        transform: isHovered ? 'translateY(-3px)' : 'none',
+        background: '#141418',
+        border: '1px solid #27272a',
+        borderRadius: '16px',
+        transition: 'transform 0.15s ease, border-color 0.15s ease, background 0.15s ease',
+        transform: isHovered ? 'translateY(-2px)' : 'none',
       }}
       {...props}
     >
-      {/* Liquid Glass Top Specular Highlight */}
-      <div
-        style={{
-          pointerEvents: 'none',
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: '42%',
-          background: 'linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 100%)',
-          zIndex: 1,
-          borderRadius: 'inherit',
-        }}
-      />
-
       {/* Dynamic Cursor Spotlight Layer via CSS Variables */}
       <div
         style={{

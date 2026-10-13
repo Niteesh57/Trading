@@ -44,7 +44,7 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
     - Volume 20-period MA & Net Volume
     - Technical summary gauge & signals
     """
-    if df.empty or len(df) < 5:
+    if df.empty:
         return {
             "candles": [],
             "volumes": [],

@@ -23,22 +23,22 @@ export function LiquidGlass({
   const intensityStyles = {
     subtle: {
       background: 'var(--g-surface-nested)',
-      backdropFilter: 'var(--g-blur-1)',
-      WebkitBackdropFilter: 'var(--g-blur-1)',
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
       border: 'var(--g-rim-soft)',
       boxShadow: 'var(--g-shadow-nested)',
     },
     medium: {
       background: 'var(--g-surface-card)',
-      backdropFilter: 'var(--g-blur-2)',
-      WebkitBackdropFilter: 'var(--g-blur-2)',
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
       border: 'var(--g-rim)',
       boxShadow: 'var(--g-shadow-card)',
     },
     glacial: {
       background: 'var(--g-surface-raised)',
-      backdropFilter: 'var(--g-blur-3)',
-      WebkitBackdropFilter: 'var(--g-blur-3)',
+      backdropFilter: 'none',
+      WebkitBackdropFilter: 'none',
       border: 'var(--g-rim)',
       boxShadow: 'var(--g-shadow-raised)',
     },

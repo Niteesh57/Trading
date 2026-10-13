@@ -219,7 +219,7 @@ export default function MarketNewsFeed({ onSelectStock }) {
       ) : filteredArticles.length === 0 ? (
         <div className="market-news-empty">
           <Newspaper size={36} color="#94a3b8" />
-          <h4 style={{ margin: '0.5rem 0 0.25rem', color: '#0f172a' }}>No news articles match your filter</h4>
+          <h4 style={{ margin: '0.5rem 0 0.25rem', color: '#ffffff' }}>No news articles match your filter</h4>
           <p style={{ margin: 0, fontSize: '0.85rem' }}>Try searching with another keyword or select a different category.</p>
         </div>
       ) : (

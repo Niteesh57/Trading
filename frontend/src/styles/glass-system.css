@@ -1,75 +1,69 @@
 /* ==========================================================================
-   iPhone-Style Liquid Glass System
+   Black & White High-Performance Surface System
    Canonical tokens + surface normalization — the single source of truth.
-   --------------------------------------------------------------------------
-   Loaded AFTER index.css (see main.jsx) so it wins the cascade and collapses
-   the ad-hoc blur / alpha / radius / shadow scatter into one coherent scale.
-   Nothing structural lives here — only the frosted-glass skin.
    ========================================================================== */
 
 /* ── 1. Canonical token scale ─────────────────────────────────────────── */
 :root {
-  /* Surface opacity ramp — translucent whites allowing rich dynamic wallpaper refraction */
-  --g-surface-nested: rgba(255, 255, 255, 0.65);
-  --g-surface-card:   rgba(255, 255, 255, 0.78);
-  --g-surface-raised: rgba(255, 255, 255, 0.84);
-  --g-surface-float:  rgba(255, 255, 255, 0.92);
-  --g-surface-chrome: rgba(255, 255, 255, 0.80);
-  --g-surface-tint:   rgba(248, 250, 252, 0.65);
+  /* Surface ramp — references the canonical theme tokens (dark + light) */
+  --g-surface-nested: var(--bg-nested);
+  --g-surface-card:   var(--bg-card);
+  --g-surface-raised: var(--bg-raised);
+  --g-surface-float:  var(--bg-float);
+  --g-surface-chrome: var(--bg-chrome);
+  --g-surface-tint:   var(--bg-app);
 
-  /* Blur ramp — max 10-12px cuts GPU rasterization cost by >60% */
-  --g-blur-1: blur(6px) saturate(130%);
-  --g-blur-2: blur(10px) saturate(140%);
-  --g-blur-3: blur(8px) saturate(140%);
-  --g-blur-chrome: blur(10px) saturate(140%);
-  --g-blur-icon: blur(6px) saturate(130%);
+  /* Purge all blur filters to unlock sub-millisecond paint */
+  --g-blur-1: none;
+  --g-blur-2: none;
+  --g-blur-3: none;
+  --g-blur-chrome: none;
+  --g-blur-icon: none;
 
-  /* Rims */
-  --g-rim: 1px solid rgba(226, 232, 240, 0.65);
-  --g-rim-soft: 1px solid rgba(226, 232, 240, 0.50);
-  --g-rim-white: 1px solid rgba(255, 255, 255, 0.80);
-  --g-divider: 1px solid rgba(226, 232, 240, 0.55);
+  /* Rims & Dividers */
+  --g-rim: 1px solid var(--border);
+  --g-rim-soft: 1px solid var(--border-subtle);
+  --g-rim-white: 1px solid var(--border-strong);
+  --g-divider: 1px solid var(--border-soft);
 
   /* Radius scale */
-  --g-r-xs: 10px;
-  --g-r-sm: 14px;
-  --g-r-md: 18px;
-  --g-r-lg: 22px;
-  --g-r-xl: 26px;
+  --g-r-xs: 8px;
+  --g-r-sm: 10px;
+  --g-r-md: 12px;
+  --g-r-lg: 16px;
+  --g-r-xl: 20px;
   --g-r-pill: 9999px;
 
-  /* Control track / thumb — segmented controls, switches */
-  --g-control-track: rgba(241, 245, 249, 0.82);
-  --g-control-thumb: rgba(255, 255, 255, 0.95);
-  --g-control-rim: 1px solid rgba(226, 232, 240, 0.80);
+  /* Control track / thumb — Black & White monochrome switch */
+  --g-control-track: var(--bg-nested);
+  --g-control-thumb: #ffffff;
+  --g-control-rim: 1px solid var(--border);
 
-  /* Shadows */
-  --g-shadow-nested: 0 2px 8px rgba(15, 23, 42, 0.03), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  --g-shadow-card: 0 8px 24px -6px rgba(15, 23, 42, 0.04), inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  --g-shadow-raised: 0 6px 20px -3px rgba(15, 23, 42, 0.035), 0 2px 6px -1px rgba(15, 23, 42, 0.015),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
-  --g-shadow-float: 0 20px 48px -10px rgba(15, 23, 42, 0.08), 0 6px 16px -3px rgba(15, 23, 42, 0.04),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
+  /* Shadows — High contrast dark shadows */
+  --g-shadow-nested: none;
+  --g-shadow-card: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --g-shadow-raised: 0 4px 16px rgba(0, 0, 0, 0.6);
+  --g-shadow-float: 0 8px 28px rgba(0, 0, 0, 0.8);
 
-  /* Specular highlights */
-  --g-specular-top: inset 0 1px 1px rgba(255, 255, 255, 0.95);
-  --g-specular: inset 0 1px 1.5px rgba(255, 255, 255, 0.96), inset 0 -1px 1px rgba(0, 0, 0, 0.025);
-  --g-specular-overlay: linear-gradient(180deg, rgba(255, 255, 255, 0.50) 0%, rgba(255, 255, 255, 0) 100%);
+  /* Specular highlights — subtle dark inner rim */
+  --g-specular-top: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --g-specular: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --g-specular-overlay: none;
 
-  /* Motion */
+  /* Motion: instant micro-transitions */
   --g-ease: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* ── Bridge: legacy --glass-* names → canonical scale ── */
+  /* Bridge: legacy --glass-* names */
   --glass-bg: var(--g-surface-card);
   --glass-bg-dense: var(--g-surface-raised);
   --glass-bg-light: var(--g-surface-nested);
   --glass-bg-ultra: var(--g-surface-float);
-  --glass-blur: var(--g-blur-2);
-  --glass-blur-light: var(--g-blur-1);
-  --glass-blur-heavy: var(--g-blur-3);
-  --glass-border: var(--g-rim-white);
-  --glass-border-soft: var(--g-rim);
-  --glass-border-rim: var(--g-rim-white);
+  --glass-blur: none;
+  --glass-blur-light: none;
+  --glass-blur-heavy: none;
+  --glass-border: 1px solid var(--border);
+  --glass-border-soft: 1px solid var(--border-subtle);
+  --glass-border-rim: 1px solid var(--border-strong);
   --glass-specular: var(--g-specular);
   --glass-specular-sm: var(--g-specular-top);
   --glass-shadow: var(--g-shadow-nested);
@@ -77,12 +71,13 @@
   --glass-shadow-lg: var(--g-shadow-float);
 }
 
-/* ── 2. Ambient canvas — dynamic Apple-style hourly light gradient ── */
+/* ── 2. Ambient canvas — Solid Pitch Black ── */
 html, body, #root {
-  background-color: var(--hourly-bg-base, #f1f5fa) !important;
-  background-image: var(--hourly-bg-gradient, linear-gradient(135deg, #f4f7fc 0%, #edf2f9 100%)) !important;
-  background-attachment: fixed !important;
-  transition: background-color 2.2s cubic-bezier(0.16, 1, 0.3, 1), background-image 2.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+  background-color: var(--bg-app) !important;
+  background-image: none !important;
+  background-attachment: initial !important;
+  color: var(--text-main) !important;
+  transition: none !important;
 }
 
 /* ==========================================================================
@@ -97,14 +92,15 @@ html, body, #root {
 .indices-meta-strip,
 .top-indices-bar,
 .sidebar-nav-segmented {
-  background: var(--g-surface-chrome) !important;
-  backdrop-filter: var(--g-blur-chrome) !important;
-  -webkit-backdrop-filter: var(--g-blur-chrome) !important;
+  background: var(--bg-chrome) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border-color: var(--border-soft) !important;
 }
 .sidebar-nav-segmented {
   border-radius: 0 !important;
   padding: 5px 8px !important;
-  border-bottom: var(--g-divider) !important;
+  border-bottom: 1px solid var(--border-soft) !important;
 }
 
 /* ── Tier: Raised — hero panels & major sections ── */
@@ -121,10 +117,10 @@ html, body, #root {
 .data-table-container,
 .top-indices-bar-container {
   background: var(--g-surface-raised) !important;
-  backdrop-filter: var(--g-blur-3) !important;
-  -webkit-backdrop-filter: var(--g-blur-3) !important;
-  border: var(--g-rim) !important;
-  border-radius: var(--g-r-xl) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--g-r-lg) !important;
   box-shadow: var(--g-shadow-raised) !important;
 }
 .top-indices-bar-container {
@@ -146,30 +142,31 @@ html, body, #root {
 /* ── Tier: Floating — docks, floating menus, modal ── */
 .tabs-navigation-strip,
 .constituents-toolbar-glass {
-  background: var(--g-surface-raised) !important;
-  backdrop-filter: var(--g-blur-3) !important;
-  -webkit-backdrop-filter: var(--g-blur-3) !important;
-  border: var(--g-rim) !important;
-  border-radius: var(--g-r-lg) !important;
+  background: var(--bg-card-soft) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--g-r-md) !important;
   box-shadow: var(--g-shadow-card) !important;
 }
 .search-results-dropdown,
 .glass-dropdown-menu,
 .MuiDialog-paper {
-  background: var(--g-surface-float) !important;
-  backdrop-filter: var(--g-blur-3) !important;
-  -webkit-backdrop-filter: var(--g-blur-3) !important;
-  border: var(--g-rim) !important;
-  border-radius: var(--g-r-xl) !important;
+  background: var(--bg-well) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--g-r-lg) !important;
   box-shadow: var(--g-shadow-float) !important;
+  color: var(--text-main) !important;
 }
 .MuiBackdrop-root {
-  background: rgba(15, 23, 42, 0.30) !important;
-  backdrop-filter: blur(10px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(10px) saturate(140%) !important;
+  background: rgba(0, 0, 0, 0.75) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
-/* ── Tier: Card — everyday frosted tiles ── */
+/* ── Tier: Card — everyday solid dark tiles ── */
 .pulse-metric-card,
 .index-ribbon-card,
 .glass-metric-card-elevated,
@@ -180,24 +177,24 @@ html, body, #root {
 .mover-row-item,
 .glass-panel {
   background: var(--g-surface-card) !important;
-  backdrop-filter: var(--g-blur-2) !important;
-  -webkit-backdrop-filter: var(--g-blur-2) !important;
-  border: var(--g-rim) !important;
-  border-radius: var(--g-r-md) !important;
-  box-shadow: var(--g-shadow-card) !important;
-  transition: all 0.22s var(--g-ease) !important;
-}
-
-/* ── Tier: Bento Stock Cards — optimized frosted surfaces (removes 50+ simultaneous GPU blurs) ── */
-.glass-bento-stock-card,
-.ui-layouts-spotlight-card {
-  background: rgba(255, 255, 255, 0.88) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  border: var(--g-rim) !important;
+  border: 1px solid var(--border) !important;
   border-radius: var(--g-r-md) !important;
   box-shadow: var(--g-shadow-card) !important;
-  transition: all 0.22s var(--g-ease) !important;
+  transition: border-color 0.08s ease, background 0.08s ease !important;
+}
+
+/* ── Tier: Bento Stock Cards ── */
+.glass-bento-stock-card,
+.ui-layouts-spotlight-card {
+  background: var(--bg-card-soft) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border) !important;
+  border-radius: var(--g-r-md) !important;
+  box-shadow: var(--g-shadow-card) !important;
+  transition: border-color 0.08s ease, background 0.08s ease !important;
 }
 
 /* ── Tier: Small nav / list tiles ── */
@@ -205,31 +202,31 @@ html, body, #root {
 .index-ticker-card,
 .sidebar-stock-row,
 .glass-pill {
-  background: var(--g-surface-card) !important;
-  backdrop-filter: var(--g-blur-1) !important;
-  -webkit-backdrop-filter: var(--g-blur-1) !important;
-  border: var(--g-rim) !important;
+  background: var(--bg-card) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border-soft) !important;
   border-radius: var(--g-r-sm) !important;
-  box-shadow: var(--g-shadow-nested) !important;
-  transition: all 0.22s var(--g-ease) !important;
+  box-shadow: none !important;
+  transition: border-color 0.08s ease, background 0.08s ease !important;
 }
 .glass-pill {
   border-radius: var(--g-r-pill) !important;
 }
 
-/* ── Tier: Nested — recessed wells inside glass ── */
+/* ── Tier: Nested — recessed wells inside modules ── */
 .search-input-wrapper,
 .universe-search-box-glass,
 .universe-sort-group-glass,
 .constituents-search-box,
 .timeframe-button-group,
 .index-tabs-group {
-  background: var(--g-surface-nested) !important;
-  backdrop-filter: var(--g-blur-1) !important;
-  -webkit-backdrop-filter: var(--g-blur-1) !important;
-  border: var(--g-rim) !important;
+  background: var(--bg-well) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid var(--border) !important;
   border-radius: var(--g-r-sm) !important;
-  box-shadow: var(--g-shadow-nested) !important;
+  box-shadow: none !important;
 }
 
 /* ==========================================================================
@@ -246,10 +243,9 @@ html, body, #root {
 .hero-range-glass-card:hover,
 .hero-metrics-grid .quick-stat-item:hover,
 .glass-metric-card-elevated:hover {
-  background: var(--g-surface-float) !important;
-  transform: translateY(-2px) !important;
-  box-shadow: var(--g-shadow-raised) !important;
-  border-color: rgba(147, 197, 253, 0.55) !important;
+  background: var(--bg-hover) !important;
+  border-color: var(--border-strong) !important;
+  transform: translateY(-1px) !important;
 }
 
 /* Selected / active must win over hover */
@@ -257,9 +253,9 @@ html, body, #root {
 .index-nav-card.active,
 .index-ribbon-card.selected,
 .index-ticker-card.selected {
-  background: rgba(239, 246, 255, 0.92) !important;
-  border-color: rgba(59, 130, 246, 0.45) !important;
-  box-shadow: 0 0 0 1.5px rgba(59, 130, 246, 0.28), var(--g-shadow-card) !important;
+  background: var(--bg-active) !important;
+  border-color: var(--text-main) !important;
+  box-shadow: 0 0 0 1px #ffffff, var(--g-shadow-card) !important;
 }
 
 /* ==========================================================================
@@ -281,32 +277,35 @@ html, body, #root {
 .timeframe-btn.active,
 .sidebar-seg-btn.active,
 .filter-btn-pill.active {
-  background: #ffffff !important;
-  color: var(--primary) !important;
-  border-color: rgba(37, 99, 235, 0.30) !important;
-  box-shadow: var(--g-specular-top), 0 3px 12px rgba(37, 99, 235, 0.10) !important;
+  background: var(--accent) !important;
+  color: var(--on-accent) !important;
+  border-color: var(--text-main) !important;
+  font-weight: 700 !important;
+  box-shadow: 0 2px 8px rgba(255, 255, 255, 0.2) !important;
 }
 
 .constituents-table th,
 .styled-data-table th {
-  background: var(--g-surface-tint) !important;
-  backdrop-filter: var(--g-blur-1) !important;
-  -webkit-backdrop-filter: var(--g-blur-1) !important;
+  background: var(--bg-muted) !important;
+  color: var(--text-muted) !important;
+  border-bottom: 1px solid var(--border) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 /* Header sidebar toggle + brand — glass controls */
 .header-sidebar-toggle-btn {
-  background: var(--g-lit-card) !important;
-  border: var(--g-rim) !important;
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
   border-radius: var(--g-r-xs) !important;
-  backdrop-filter: var(--g-blur-1) !important;
-  -webkit-backdrop-filter: var(--g-blur-1) !important;
-  box-shadow: var(--g-shadow-nested) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  box-shadow: none !important;
 }
 .header-sidebar-toggle-btn:hover {
-  background: var(--g-lit-float) !important;
-  border-color: rgba(147, 197, 253, 0.55) !important;
-  color: var(--primary) !important;
+  background: #27272a !important;
+  border-color: var(--border-strong) !important;
+  color: var(--text-main) !important;
 }
 
 /* ==========================================================================
@@ -318,15 +317,15 @@ html, body, #root {
 }
 
 /* ==========================================================================
-   7. SCROLLBAR — glass-consistent
+   7. SCROLLBAR — dark terminal theme
    ========================================================================== */
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.40) !important;
+  background: #27272a !important;
   border-radius: var(--g-r-pill) !important;
-  border: 2px solid rgba(255, 255, 255, 0.8) !important;
+  border: 2px solid #09090b !important;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.55) !important;
+  background: #3f3f46 !important;
 }
 
 /* ==========================================================================
@@ -342,14 +341,8 @@ html, body, #root {
 }
 
 .glass-skeleton-shimmer {
-  background: linear-gradient(
-    90deg,
-    rgba(226, 232, 240, 0.40) 0%,
-    rgba(255, 255, 255, 0.85) 50%,
-    rgba(226, 232, 240, 0.40) 100%
-  ) !important;
-  background-size: 200% 100% !important;
-  animation: glassShimmerWave 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite !important;
+  background: var(--accent-soft) !important;
+  animation: none !important;
   border-radius: var(--g-r-xs);
   pointer-events: none;
   user-select: none;
@@ -391,8 +384,8 @@ html, body, #root {
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.015em;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .live-cache-dot {
@@ -430,13 +423,13 @@ html, body, #root {
 .live-cache-tag.closed {
   background: rgba(148, 163, 184, 0.14) !important;
   border-color: rgba(148, 163, 184, 0.35) !important;
-  color: #64748b !important;
+  color: var(--text-muted) !important;
 }
 
 .dark-theme .live-cache-tag.closed {
   background: rgba(100, 116, 139, 0.20) !important;
   border-color: rgba(148, 163, 184, 0.25) !important;
-  color: #94a3b8 !important;
+  color: var(--text-subtle) !important;
 }
 
 .closed-cache-dot {
@@ -452,36 +445,38 @@ html, body, #root {
    Crisp 1px definition and light-from-above depth — zero extra blur.
    ========================================================================== */
 :root {
-  /* Hairline edge — the iOS "material" bevel */
-  --g-edge-ring: 0 0 0 1px rgba(226, 232, 240, 0.45);
-  --g-edge-ring-soft: 0 0 0 1px rgba(226, 232, 240, 0.30);
-  --g-edge-light: inset 0 1px 0 rgba(255, 255, 255, 1);
+  /* Hairline edge — Dark zinc precision edges */
+  --g-edge-ring: 0 0 0 1px var(--border);
+  --g-edge-ring-soft: 0 0 0 1px var(--border-soft);
+  --g-edge-light: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
-  /* Top-lit surface gradients — light falls from above */
-  --g-lit-chrome: linear-gradient(180deg, rgba(255, 255, 255, 0.92) 0%, rgba(255, 255, 255, 0.83) 100%);
-  --g-lit-nested: linear-gradient(180deg, rgba(243, 247, 252, 0.92) 0%, rgba(255, 255, 255, 0.78) 100%);
-  --g-lit-card:   linear-gradient(180deg, rgba(255, 255, 255, 0.91) 0%, rgba(255, 255, 255, 0.82) 100%);
-  --g-lit-raised: linear-gradient(180deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 255, 255, 0.90) 100%);
-  --g-lit-float:  linear-gradient(180deg, rgba(255, 255, 255, 0.99) 0%, rgba(255, 255, 255, 0.95) 100%);
+  /* Top-lit surfaces — references canonical theme tokens (dark + light) */
+  --g-lit-chrome: var(--bg-chrome);
+  --g-lit-nested: var(--bg-nested);
+  --g-lit-card:   var(--bg-well);
+  --g-lit-raised: var(--bg-raised);
+  --g-lit-float:  var(--bg-float);
 
-  /* Opt-in liquid sheen (the global specular overlay stays disabled) */
-  --g-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.40) 0%, rgba(255, 255, 255, 0) 60%);
+  /* Specular sheen disabled for sub-millisecond paint */
+  --g-sheen: none;
 
   /* Tactile motion */
-  --g-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --g-spring: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* Chrome — top-lit, translucent */
+/* Chrome — solid true black */
 .top-header,
 .modern-sidebar,
 .watchlist-sidebar,
 .chart-toolbar,
 .indices-meta-strip,
 .top-indices-bar {
-  background: var(--g-lit-chrome) !important;
+  background: var(--bg-chrome) !important;
+  border-color: var(--border) !important;
+  color: var(--text-main) !important;
 }
 
-/* Raised panels — top-lit + crisp hairline edge */
+/* Raised panels — institutional dark #0c0c0e + crisp hairline edge */
 .index-hero-banner,
 .modern-stock-hero,
 .chart-card,
@@ -494,24 +489,30 @@ html, body, #root {
 .constituents-table-container,
 .data-table-container,
 .top-indices-bar-container {
-  background: var(--g-lit-raised) !important;
-  box-shadow: var(--g-shadow-raised), var(--g-edge-ring) !important;
+  background: var(--bg-raised) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6) !important;
+  color: var(--text-main) !important;
 }
 
 /* Floating docks + menus */
 .tabs-navigation-strip,
 .constituents-toolbar-glass {
-  background: var(--g-lit-raised) !important;
-  box-shadow: var(--g-shadow-card), var(--g-edge-ring) !important;
+  background: var(--bg-raised) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5) !important;
+  color: var(--text-main) !important;
 }
 .search-results-dropdown,
 .glass-dropdown-menu,
 .MuiDialog-paper {
-  background: var(--g-lit-float) !important;
-  box-shadow: var(--g-shadow-float), var(--g-edge-ring) !important;
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.8) !important;
+  color: var(--text-main) !important;
 }
 
-/* Everyday cards */
+/* Everyday cards — solid #141418 with zinc hairline borders */
 .pulse-metric-card,
 .index-ribbon-card,
 .glass-metric-card-elevated,
@@ -523,30 +524,37 @@ html, body, #root {
 .glass-metric-tile,
 .mover-row-item,
 .glass-panel {
-  background: var(--g-lit-card) !important;
-  box-shadow: var(--g-shadow-card), var(--g-edge-ring) !important;
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-main) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5) !important;
 }
 
 /* Small nav tiles */
 .index-nav-card,
 .index-ticker-card,
-.sidebar-stock-row {
-  background: var(--g-lit-card) !important;
-  box-shadow: var(--g-shadow-nested), var(--g-edge-ring-soft) !important;
+.sidebar-stock-row,
+.tier-nav-card,
+.sidebar-sector-nav-card {
+  background: var(--bg-well) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-main) !important;
 }
 
-/* Recessed wells — inverse light so they read as inset */
+/* Recessed wells — inset dark #09090b */
 .search-input-wrapper,
 .universe-search-box-glass,
 .universe-sort-group-glass,
 .constituents-search-box,
 .timeframe-button-group,
 .index-tabs-group {
-  background: var(--g-lit-nested) !important;
+  background: var(--bg-nested) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--text-main) !important;
 }
 
 /* ==========================================================================
-   11. TACTILE INTERACTION — iOS press, spring lift, focus ring
+   11. TACTILE INTERACTION — institutional hover & active
    ========================================================================== */
 .pulse-metric-card,
 .index-ribbon-card,
@@ -559,8 +567,7 @@ html, body, #root {
 .hero-range-glass-card,
 .hero-metrics-grid .quick-stat-item,
 .glass-metric-card-elevated {
-  transition: transform 0.42s var(--g-spring), box-shadow 0.3s var(--g-ease),
-    background 0.3s var(--g-ease), border-color 0.3s var(--g-ease) !important;
+  transition: transform 0.15s ease, background 0.15s ease, border-color 0.15s ease !important;
 }
 .pulse-metric-card:hover,
 .index-ribbon-card:hover,
@@ -570,10 +577,13 @@ html, body, #root {
 .index-ticker-card:hover,
 .index-nav-card:hover,
 .mover-row-item:hover,
-.hero-range-glass-card:hover {
-  background: var(--g-lit-float) !important;
-  transform: translateY(-3px) !important;
-  box-shadow: var(--g-shadow-raised), var(--g-edge-ring) !important;
+.hero-range-glass-card:hover,
+.hero-metrics-grid .quick-stat-item:hover,
+.glass-metric-card-elevated:hover {
+  background: var(--bg-hover) !important;
+  transform: translateY(-2px) !important;
+  border-color: var(--border-strong) !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6) !important;
 }
 
 /* Press feedback — the iOS "tap" squash */
@@ -791,7 +801,7 @@ select:focus-visible,
 .calendar-news-jump-btn:hover {
   background: rgba(2, 132, 199, 0.94) !important;
   border-color: rgba(2, 132, 199, 0.9) !important;
-  color: #ffffff !important;
+  color: var(--text-main) !important;
 }
 
 /* View dropdown — floating glass menu */
@@ -837,7 +847,7 @@ select:focus-visible,
 .category-pill-btn.active {
   background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%) !important;
   border-color: rgba(37, 99, 235, 0.6) !important;
-  color: #ffffff !important;
+  color: var(--text-main) !important;
   box-shadow: 0 6px 16px -3px rgba(37, 99, 235, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
 }
 
@@ -931,7 +941,7 @@ select:focus-visible,
 .session-title {
   font-size: 0.78rem !important;
   font-weight: 700 !important;
-  color: #334155 !important;
+  color: var(--text-secondary) !important;
   white-space: nowrap !important;
 }
 .session-item.pre-market .session-title {
@@ -947,7 +957,7 @@ select:focus-visible,
   font-family: var(--font-mono, monospace) !important;
   font-size: 0.64rem !important;
   font-weight: 700 !important;
-  color: #64748b !important;
+  color: var(--text-muted) !important;
   background: var(--g-lit-nested) !important;
   border: 1px solid rgba(226, 232, 240, 0.75) !important;
   padding: 1px 7px !important;
@@ -957,7 +967,7 @@ select:focus-visible,
 }
 .session-desc {
   font-size: 0.7rem !important;
-  color: #94a3b8 !important;
+  color: var(--text-subtle) !important;
   line-height: 1.3 !important;
 }
 .hourly-divider-line {
@@ -1032,27 +1042,28 @@ select:focus-visible,
 .mini-arrow-btn:hover,
 .inspector-action-btn:hover {
   background: var(--g-lit-float) !important;
-  color: #0f172a !important;
+  color: var(--text-main) !important;
 }
 .mini-arrow-btn:active,
 .inspector-action-btn:active {
   transform: scale(0.94) !important;
 }
 .inspector-action-btn.primary {
-  background: rgba(239, 246, 255, 0.88) !important;
-  border-color: rgba(191, 219, 254, 0.85) !important;
-  color: #2563eb !important;
+  background: var(--accent) !important;
+  border-color: var(--text-main) !important;
+  color: var(--on-accent) !important;
+  font-weight: 700 !important;
 }
 .inspector-action-btn.primary:hover {
-  background: #2563eb !important;
-  color: #ffffff !important;
+  background: #e4e4e7 !important;
+  color: var(--on-accent) !important;
 }
 .mini-day-cell:hover:not(.selected) {
   background: var(--g-lit-nested) !important;
 }
 .mini-day-cell.selected {
   background: linear-gradient(180deg, #8b5cf6 0%, #7c3aed 100%) !important;
-  color: #ffffff !important;
+  color: var(--text-main) !important;
   box-shadow: 0 4px 12px -2px rgba(124, 58, 237, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
 }
 .inspector-avatars-section,
@@ -1147,7 +1158,7 @@ select:focus-visible,
 .market-news-pill.active {
   background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%) !important;
   border-color: rgba(2, 132, 199, 0.6) !important;
-  color: #ffffff !important;
+  color: var(--text-main) !important;
   box-shadow: 0 6px 16px -3px rgba(2, 132, 199, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
 }
 .market-news-search-bar,
@@ -1205,7 +1216,7 @@ select:focus-visible,
 .news-ticker-chip:hover {
   background: #0284c7 !important;
   border-color: #0284c7 !important;
-  color: #ffffff !important;
+  color: var(--text-main) !important;
 }
 .news-ticker-chip:active {
   transform: scale(0.95) !important;
@@ -1286,9 +1297,9 @@ select:focus-visible,
     position: absolute;
     inset: 0;
     z-index: 55;
-    background: rgba(15, 23, 42, 0.30);
-    backdrop-filter: blur(2px);
-    -webkit-backdrop-filter: blur(2px);
+    background: rgba(0, 0, 0, 0.75);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .modern-sidebar {

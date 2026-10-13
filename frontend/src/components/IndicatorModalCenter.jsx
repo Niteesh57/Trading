@@ -41,22 +41,10 @@ const IndicatorRow = React.memo(function IndicatorRow({
   const signalType = calc?.signal || 'neutral';
   const signalColor =
     signalType === 'bullish'
-      ? '#15803d'
+      ? '#22c55e'
       : signalType === 'bearish'
-      ? '#b91c1c'
-      : '#475569';
-  const signalBg =
-    signalType === 'bullish'
-      ? '#f0fdf4'
-      : signalType === 'bearish'
-      ? '#fef2f2'
-      : '#f8fafc';
-  const signalBorder =
-    signalType === 'bullish'
-      ? 'rgba(187, 247, 208, 0.85)'
-      : signalType === 'bearish'
-      ? 'rgba(254, 202, 202, 0.85)'
-      : 'rgba(226, 232, 240, 0.85)';
+      ? '#ef4444'
+      : '#a1a1aa';
 
   return (
     <div
@@ -72,9 +60,9 @@ const IndicatorRow = React.memo(function IndicatorRow({
         cursor: 'pointer',
         transition: 'background-color 0.12s ease',
         backgroundColor: isHovered
-          ? '#f3f4f6'
+          ? '#18181d'
           : isActive
-          ? 'rgba(239, 246, 255, 0.65)'
+          ? '#222228'
           : 'transparent',
       }}
     >
@@ -102,7 +90,7 @@ const IndicatorRow = React.memo(function IndicatorRow({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: isActive ? '#f59e0b' : '#9ca3af',
+            color: isActive ? '#f59e0b' : '#71717a',
             transition: 'color 0.15s ease, transform 0.15s ease',
           }}
           title={isActive ? 'Active indicator (click to disable)' : 'Click to activate'}
@@ -110,7 +98,7 @@ const IndicatorRow = React.memo(function IndicatorRow({
           <Star
             size={16}
             fill={isActive ? '#f59e0b' : 'none'}
-            stroke={isActive ? '#f59e0b' : isHovered ? '#6b7280' : '#9ca3af'}
+            stroke={isActive ? '#f59e0b' : isHovered ? '#a1a1aa' : '#52525b'}
             strokeWidth={1.8}
           />
         </button>
@@ -119,7 +107,7 @@ const IndicatorRow = React.memo(function IndicatorRow({
           style={{
             fontSize: '0.86rem',
             fontWeight: isActive ? 600 : 500,
-            color: isActive ? '#1d4ed8' : '#111827',
+            color: isActive ? '#ffffff' : '#d4d4d8',
             whiteSpace: 'nowrap',
             overflow: 'hidden',
             textOverflow: 'ellipsis',
@@ -141,8 +129,8 @@ const IndicatorRow = React.memo(function IndicatorRow({
               letterSpacing: '0.04em',
               padding: '1px 5px',
               borderRadius: '3px',
-              backgroundColor: '#e5e7eb',
-              color: '#4b5563',
+              backgroundColor: '#27272a',
+              color: '#a1a1aa',
               marginLeft: '0.15rem',
               flexShrink: 0,
             }}
@@ -168,12 +156,9 @@ const IndicatorRow = React.memo(function IndicatorRow({
               display: 'flex',
               alignItems: 'center',
               gap: '0.35rem',
-              padding: '0.18rem 0.45rem',
-              borderRadius: '5px',
-              backgroundColor: signalBg,
-              border: `1px solid ${signalBorder}`,
+              padding: '0.15rem 0.35rem',
               fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '0.72rem',
+              fontSize: '0.74rem',
               fontWeight: 600,
               color: signalColor,
             }}
@@ -264,17 +249,18 @@ const IndicatorRow = React.memo(function IndicatorRow({
             slotProps={{
               tooltip: {
                 sx: {
-                  backgroundColor: 'rgba(15, 23, 42, 0.96)',
-                  backdropFilter: 'blur(8px)',
-                  boxShadow: '0 10px 25px -5px rgba(0,0,0,0.35)',
-                  border: '1px solid rgba(255,255,255,0.15)',
+                  backgroundColor: '#0c0c0e',
+                  backdropFilter: 'none',
+                  WebkitBackdropFilter: 'none',
+                  boxShadow: '0 10px 25px -5px rgba(0,0,0,0.8)',
+                  border: '1px solid #27272a',
                   borderRadius: '8px',
                   p: 1.2,
                 },
               },
               arrow: {
                 sx: {
-                  color: 'rgba(15, 23, 42, 0.96)',
+                  color: '#0c0c0e',
                 },
               },
             }}
@@ -411,16 +397,18 @@ export default function IndicatorModalCenter({
       slotProps={{
         backdrop: {
           sx: {
-            backdropFilter: 'blur(8px)',
-            backgroundColor: 'rgba(15, 23, 42, 0.40)',
+            backdropFilter: 'none',
+            WebkitBackdropFilter: 'none',
+            backgroundColor: 'rgba(0, 0, 0, 0.75)',
           },
         },
       }}
       PaperProps={{
         sx: {
           borderRadius: '16px',
-          background: '#ffffff',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
+          background: '#0c0c0e',
+          border: '1px solid #27272a',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)',
           maxHeight: '84vh',
           display: 'flex',
           flexDirection: 'column',
@@ -436,7 +424,8 @@ export default function IndicatorModalCenter({
           display: 'flex',
           flexDirection: 'column',
           gap: '0.85rem',
-          borderBottom: '1px solid #f1f5f9',
+          borderBottom: '1px solid #27272a',
+          backgroundColor: '#0c0c0e',
         }}
       >
         {/* Top row: Title, Active status, Close X */}
@@ -452,7 +441,7 @@ export default function IndicatorModalCenter({
               style={{
                 fontSize: '1.05rem',
                 fontWeight: 700,
-                color: '#0f172a',
+                color: '#ffffff',
               }}
             >
               Indicators &amp; Strategies
@@ -462,11 +451,11 @@ export default function IndicatorModalCenter({
                 style={{
                   fontSize: '0.72rem',
                   fontWeight: 700,
-                  backgroundColor: '#eff6ff',
-                  color: '#2563eb',
+                  backgroundColor: '#18181b',
+                  color: '#ffffff',
                   padding: '2px 8px',
                   borderRadius: '12px',
-                  border: '1px solid #bfdbfe',
+                  border: '1px solid #3f3f46',
                 }}
               >
                 {activeCount} Active
@@ -476,8 +465,9 @@ export default function IndicatorModalCenter({
               style={{
                 fontSize: '0.72rem',
                 fontWeight: 600,
-                color: '#64748b',
-                backgroundColor: '#f1f5f9',
+                color: '#a1a1aa',
+                backgroundColor: '#141418',
+                border: '1px solid #27272a',
                 padding: '2px 6px',
                 borderRadius: '4px',
               }}
@@ -497,34 +487,34 @@ export default function IndicatorModalCenter({
                   gap: '0.3rem',
                   fontSize: '0.74rem',
                   fontWeight: 600,
-                  color: '#64748b',
+                  color: '#a1a1aa',
                   background: 'none',
-                  border: '1px solid #e2e8f0',
+                  border: '1px solid #27272a',
                   borderRadius: '6px',
                   padding: '3px 8px',
                   cursor: 'pointer',
                   transition: 'all 0.15s ease',
                 }}
                 onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#f1f5f9';
-                  e.currentTarget.style.color = '#0f172a';
+                  e.currentTarget.style.backgroundColor = '#27272a';
+                  e.currentTarget.style.color = '#ffffff';
                 }}
                 onMouseLeave={(e) => {
                   e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.color = '#64748b';
+                  e.currentTarget.style.color = '#a1a1aa';
                 }}
               >
                 <RotateCcw size={12} />
                 Reset
               </button>
             )}
-            <IconButton onClick={onClose} size="small" sx={{ color: '#94a3b8' }}>
+            <IconButton onClick={onClose} size="small" sx={{ color: '#71717a', '&:hover': { color: '#ffffff', backgroundColor: '#27272a' } }}>
               <X size={18} />
             </IconButton>
           </div>
         </div>
 
-        {/* Category Pills (TradingView Style: Dark Active Pill, Gray Inactive) */}
+        {/* Category Pills (TradingView Style: White Active Pill, Zinc Inactive) */}
         <div
           style={{
             display: 'flex',
@@ -545,23 +535,29 @@ export default function IndicatorModalCenter({
                   setSearchQuery('');
                 }}
                 style={{
-                  border: 'none',
+                  border: isSelected ? '1px solid #ffffff' : '1px solid #27272a',
                   outline: 'none',
                   padding: '0.4rem 1.05rem',
                   borderRadius: '9999px',
                   fontSize: '0.8rem',
                   fontWeight: isSelected ? 700 : 500,
-                  backgroundColor: isSelected ? '#1f2937' : '#f3f4f6',
-                  color: isSelected ? '#ffffff' : '#374151',
+                  backgroundColor: isSelected ? '#ffffff' : '#141418',
+                  color: isSelected ? '#000000' : '#a1a1aa',
                   cursor: 'pointer',
-                  transition: 'background-color 0.15s ease',
+                  transition: 'all 0.15s ease',
                   whiteSpace: 'nowrap',
                 }}
                 onMouseEnter={(e) => {
-                  if (!isSelected) e.currentTarget.style.backgroundColor = '#e5e7eb';
+                  if (!isSelected) {
+                    e.currentTarget.style.backgroundColor = '#27272a';
+                    e.currentTarget.style.color = '#ffffff';
+                  }
                 }}
                 onMouseLeave={(e) => {
-                  if (!isSelected) e.currentTarget.style.backgroundColor = '#f3f4f6';
+                  if (!isSelected) {
+                    e.currentTarget.style.backgroundColor = '#141418';
+                    e.currentTarget.style.color = '#a1a1aa';
+                  }
                 }}
               >
                 {tab.label}
@@ -576,13 +572,13 @@ export default function IndicatorModalCenter({
             display: 'flex',
             alignItems: 'center',
             gap: '0.55rem',
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
+            background: '#141418',
+            border: '1px solid #27272a',
             borderRadius: '8px',
             padding: '0.45rem 0.75rem',
           }}
         >
-          <Search size={15} color="#94a3b8" />
+          <Search size={15} color="#71717a" />
           <input
             type="text"
             placeholder="Search indicators (e.g. RSI, MACD, Volume, Bollinger)..."
@@ -595,7 +591,7 @@ export default function IndicatorModalCenter({
               outline: 'none',
               fontSize: '0.84rem',
               fontFamily: 'inherit',
-              color: '#0f172a',
+              color: '#ffffff',
             }}
           />
           {searchQuery && (
@@ -609,7 +605,7 @@ export default function IndicatorModalCenter({
                 cursor: 'pointer',
                 display: 'flex',
                 alignItems: 'center',
-                color: '#94a3b8',
+                color: '#71717a',
               }}
             >
               <X size={14} />
@@ -631,7 +627,7 @@ export default function IndicatorModalCenter({
             style={{
               fontSize: '0.68rem',
               fontWeight: 700,
-              color: '#9ca3af',
+              color: '#71717a',
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
             }}
@@ -642,7 +638,7 @@ export default function IndicatorModalCenter({
             style={{
               fontSize: '0.68rem',
               fontWeight: 700,
-              color: '#9ca3af',
+              color: '#71717a',
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
               marginRight: '2.5rem',
@@ -654,13 +650,13 @@ export default function IndicatorModalCenter({
       </DialogTitle>
 
       {/* Dialog Content: Single Column Alphabetical List */}
-      <DialogContent sx={{ p: '0.4rem 0.85rem', flex: 1, overflowY: 'auto' }}>
+      <DialogContent sx={{ p: '0.4rem 0.85rem', flex: 1, overflowY: 'auto', backgroundColor: '#0c0c0e' }}>
         {filteredIndicators.length === 0 ? (
           <div
             style={{
               textAlign: 'center',
               padding: '3rem 1rem',
-              color: '#94a3b8',
+              color: '#71717a',
             }}
           >
             <p style={{ margin: 0, fontSize: '0.88rem' }}>
@@ -686,8 +682,8 @@ export default function IndicatorModalCenter({
       <DialogActions
         sx={{
           p: '0.85rem 1.4rem',
-          borderTop: '1px solid #f1f5f9',
-          background: '#f8fafc',
+          borderTop: '1px solid #27272a',
+          background: '#0c0c0e',
           display: 'flex',
           justifyContent: 'space-between',
         }}
@@ -698,17 +694,17 @@ export default function IndicatorModalCenter({
             alignItems: 'center',
             gap: '0.45rem',
             fontSize: '0.78rem',
-            color: '#475569',
+            color: '#a1a1aa',
           }}
         >
-          <CheckCircle2 size={15} color="#2563eb" />
+          <CheckCircle2 size={15} color="#ffffff" />
           <span>
-            <strong>{activeCount}</strong> of 56 indicators active on{' '}
-            <strong>{symbol}</strong>
+            <strong style={{ color: '#ffffff' }}>{activeCount}</strong> indicators active on{' '}
+            <strong style={{ color: '#ffffff' }}>{symbol}</strong>
           </span>
         </div>
 
-        <GlossyGlassButton variant="blue" size="sm" onClick={onClose}>
+        <GlossyGlassButton variant="primary" size="sm" onClick={onClose}>
           Apply &amp; Close
         </GlossyGlassButton>
       </DialogActions>
