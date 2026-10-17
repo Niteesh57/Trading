@@ -15,8 +15,6 @@ import {
 } from 'lucide-react';
 import { formatCurrency, formatPercent, formatVolume } from '../../utils/formatters';
 const OptionsGraphs = lazy(() => import('./OptionsGraphs'));
-import OptionGeminiButton from '../Agent/OptionGeminiButton';
-import OptionsAgentModal from '../Agent/OptionsAgentModal';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
 import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
@@ -58,10 +56,6 @@ export default function OptionsTab({
       localStorage.setItem('quantpulse_options_strikefilter', strikeFilter);
     } catch (e) {}
   }, [activeViewMode, optionTypeView, strikeFilter]);
-
-  // Gemini Agent Modal state
-  const [agentModalOpen, setAgentModalOpen] = useState(false);
-  const [selectedContractForAgent, setSelectedContractForAgent] = useState(null);
 
   const expirations = optionsData?.expirations || [];
   const selected_expiration = optionsData?.selected_expiration;
@@ -109,18 +103,6 @@ export default function OptionsTab({
       }
     }
   }, [expirationDropdownOptions, selected_expiration, onSelectExpiration]);
-
-  const handleOpenAgent = (contract, type, strike) => {
-    if (!contract && !strike) return;
-    const fullContract = {
-      ...(contract || {}),
-      strike: strike || contract?.strike,
-      optionType: type || contract?.optionType || 'put',
-      expiration: selected_expiration,
-    };
-    setSelectedContractForAgent(fullContract);
-    setAgentModalOpen(true);
-  };
 
   // Derive effective spot price for the option chain (Hook must execute before any early returns)
   // (Ensures ETF proxies like IJR, DIA, IJH, SPY use their true ETF spot price rather than the parent index price)
@@ -404,12 +386,11 @@ export default function OptionsTab({
             currentPrice={effectiveSpotPrice}
             selectedExpiration={selected_expiration}
             summary={summary}
-            onAnalyzeOption={(contract, type, strike) => handleOpenAgent(contract, type, strike)}
           />
         </Suspense>
       )}
 
-      {/* 3. Options Data Table with Gemini AI Buttons */}
+      {/* 3. Options Data Table */}
       {(activeViewMode === 'table' || activeViewMode === 'both') && (
         optionTypeView === 'both' ? (
           <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden' }}>
@@ -417,19 +398,18 @@ export default function OptionsTab({
               <table className="styled-data-table">
                 <thead>
                   <tr>
-                    <th colSpan={7} style={{ textAlign: 'center', backgroundColor: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', borderRight: '1px solid #27272a', fontWeight: 700 }}>
+                    <th colSpan={6} style={{ textAlign: 'center', backgroundColor: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', borderRight: '1px solid #27272a', fontWeight: 700 }}>
                       CALL OPTIONS
                     </th>
                     <th style={{ textAlign: 'center', backgroundColor: '#16161a', color: '#ffffff', fontWeight: 800 }}>
                       STRIKE
                     </th>
-                    <th colSpan={7} style={{ textAlign: 'center', backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', fontWeight: 700 }}>
+                    <th colSpan={6} style={{ textAlign: 'center', backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', fontWeight: 700 }}>
                       PUT OPTIONS
                     </th>
                   </tr>
                   <tr>
                     {/* Calls */}
-                    <th style={{ textAlign: 'center' }}>AI</th>
                     <th>Last</th>
                     <th>Bid / Ask</th>
                     <th>Change %</th>
@@ -439,7 +419,6 @@ export default function OptionsTab({
                     {/* Center Strike */}
                     <th style={{ textAlign: 'center', backgroundColor: '#16161a', color: '#ffffff' }}>Price</th>
                     {/* Puts */}
-                    <th style={{ textAlign: 'center' }}>AI</th>
                     <th>Last</th>
                     <th>Bid / Ask</th>
                     <th>Change %</th>
@@ -451,7 +430,7 @@ export default function OptionsTab({
                 <tbody>
                   {sortedStrikes.length === 0 ? (
                     <tr>
-                      <td colSpan={15} style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary)' }}>
+                      <td colSpan={13} style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary)' }}>
                         No option contracts found for the current strike filter. Switch to <strong>All Strikes</strong> to view the full chain.
                       </td>
                     </tr>
@@ -463,17 +442,6 @@ export default function OptionsTab({
 
                       return (
                         <tr key={row.strike} style={{ backgroundColor: isATM ? '#18181c' : undefined }}>
-                        {/* Call AI Button */}
-                        <td style={{ textAlign: 'center', backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
-                          {call ? (
-                            <OptionGeminiButton
-                              onClick={() => handleOpenAgent(call, 'call', row.strike)}
-                              size="sm"
-                              label="AI"
-                              title={`Ask Gemini AI: Analyze Call strike $${row.strike}`}
-                            />
-                          ) : '—'}
-                        </td>
                         {/* Call Columns */}
                         <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call ? formatCurrency(call.lastPrice) : '—'}
@@ -499,17 +467,6 @@ export default function OptionsTab({
                           {formatCurrency(row.strike)}
                         </td>
 
-                        {/* Put AI Button */}
-                        <td style={{ textAlign: 'center', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
-                          {put ? (
-                            <OptionGeminiButton
-                              onClick={() => handleOpenAgent(put, 'put', row.strike)}
-                              size="sm"
-                              label="AI"
-                              title={`Ask Gemini AI: Analyze Put strike $${row.strike}`}
-                            />
-                          ) : '—'}
-                        </td>
                         {/* Put Columns */}
                         <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put ? formatCurrency(put.lastPrice) : '—'}
@@ -544,7 +501,6 @@ export default function OptionsTab({
               <table className="styled-data-table">
                 <thead>
                   <tr>
-                    <th style={{ textAlign: 'center' }}>Gemini AI</th>
                     <th>Contract Symbol</th>
                     <th>Strike</th>
                     <th>Last Price</th>
@@ -563,13 +519,6 @@ export default function OptionsTab({
                     const isITM = c.inTheMoney;
                     return (
                       <tr key={c.contractSymbol} className={isITM ? 'itm-row' : ''}>
-                        <td style={{ textAlign: 'center' }}>
-                          <OptionGeminiButton
-                            onClick={() => handleOpenAgent(c, optionTypeView === 'calls' ? 'call' : 'put', c.strike)}
-                            size="sm"
-                            label="AI Analyze"
-                          />
-                        </td>
                         <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--primary)' }}>
                           {c.contractSymbol}
                         </td>
@@ -614,15 +563,6 @@ export default function OptionsTab({
           </div>
         )
       )}
-
-      {/* 4. Gemini AI Options Intelligence Modal */}
-      <OptionsAgentModal
-        isOpen={agentModalOpen}
-        onClose={() => setAgentModalOpen(false)}
-        symbol={symbol || optionsData?.symbol || 'NVDA'}
-        contract={selectedContractForAgent}
-        currentPrice={effectiveSpotPrice}
-      />
     </div>
   );
 }

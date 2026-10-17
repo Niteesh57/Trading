@@ -3868,36 +3868,6 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.15) !important;
 }
 
-/* Gemini GenAI Options Intelligence Banner with Purple iOS Glow */
-.gemini-agent-glass-banner {
-  position: relative;
-  z-index: 1;
-  margin-top: 1rem;
-  padding: 0.75rem 1.15rem;
-  border-radius: 12px;
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.08) 0%, rgba(168, 85, 247, 0.10) 100%);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(168, 85, 247, 0.3);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.07);
-}
-
-.ios-ai-badge-pill {
-  font-size: 0.72rem;
-  color: #6b21a8;
-  font-weight: 700;
-  background: rgba(255, 255, 255, 0.9);
-  padding: 3px 10px;
-  border-radius: 9999px;
-  border: 1px solid rgba(168, 85, 247, 0.35);
-  box-shadow: 0 2px 6px rgba(147, 51, 234, 0.1);
-}
-
 /* Glass Institutional Wall Cards (Spot Price, Call Wall, Put Floor, Max Pain) */
 .glass-wall-stat-card {
   display: flex;

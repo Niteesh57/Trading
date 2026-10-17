@@ -10,13 +10,11 @@ import {
   Info,
   Maximize2,
   Sliders,
-  Sparkles,
   ArrowUpRight,
   ArrowDownRight,
   Crosshair
 } from 'lucide-react';
 import { formatCurrency, formatPercent, formatVolume } from '../../utils/formatters';
-import OptionGeminiButton from '../Agent/OptionGeminiButton';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
 import { GlassSlider } from '../ui_layouts/GlassSlider';
@@ -39,7 +37,6 @@ export default function OptionsGraphs({
   currentPrice = 100,
   selectedExpiration = '',
   summary = {},
-  onAnalyzeOption,
 }) {
   const [activeGraph, setActiveGraph] = useState('open_interest'); // 'open_interest', 'volume', 'iv_smile', 'payoff'
   const [layoutMode, setLayoutMode] = useState('diverging'); // 'diverging' (Calls Up / Puts Down), 'side_by_side', 'stacked'
@@ -1231,27 +1228,6 @@ export default function OptionsGraphs({
                     ⚠️ Expiration Max Pain Target
                   </div>
                 )}
-
-                {onAnalyzeOption && (
-                  <div style={{ display: 'flex', gap: '6px', marginTop: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid #27272a' }}>
-                    {hoveredStrike.put && (
-                      <OptionGeminiButton
-                        onClick={() => onAnalyzeOption(hoveredStrike.put, 'put', hoveredStrike.strike)}
-                        size="sm"
-                        label="AI Put"
-                        title="Analyze Put with Gemini AI"
-                      />
-                    )}
-                    {hoveredStrike.call && (
-                      <OptionGeminiButton
-                        onClick={() => onAnalyzeOption(hoveredStrike.call, 'call', hoveredStrike.strike)}
-                        size="sm"
-                        label="AI Call"
-                        title="Analyze Call with Gemini AI"
-                      />
-                    )}
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -1547,27 +1523,6 @@ export default function OptionsGraphs({
                       {formatVolume(hoveredStrike.call?.openInterest || 0)} Call / {formatVolume(hoveredStrike.put?.openInterest || 0)} Put
                     </span>
                   </div>
-
-                  {onAnalyzeOption && (
-                    <div style={{ display: 'flex', gap: '6px', marginTop: '0.6rem', paddingTop: '0.5rem', borderTop: '1px solid #27272a' }}>
-                      {hoveredStrike.put && (
-                        <OptionGeminiButton
-                          onClick={() => onAnalyzeOption(hoveredStrike.put, 'put', hoveredStrike.strike)}
-                          size="sm"
-                          label="AI Put"
-                          title="Analyze Put with Gemini AI"
-                        />
-                      )}
-                      {hoveredStrike.call && (
-                        <OptionGeminiButton
-                          onClick={() => onAnalyzeOption(hoveredStrike.call, 'call', hoveredStrike.strike)}
-                          size="sm"
-                          label="AI Call"
-                          title="Analyze Call with Gemini AI"
-                        />
-                      )}
-                    </div>
-                  )}
                 </div>
               </div>
             )}

@@ -284,20 +284,6 @@ export async function syncInvestor(investorId) {
   return await res.json();
 }
 
-export async function analyzeOptionContract(payload) {
-  // POST — never cached
-  const res = await fetch(`${API_BASE}/agent/analyze-option`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData.detail || `Agent API returned status ${res.status}`);
-  }
-  return await res.json();
-}
-
 export async function getMarketCalendarEvents({ days = 15, startDate = null, refresh = false } = {}) {
   const params = new URLSearchParams();
   if (days) params.set('days', String(days));
