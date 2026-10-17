@@ -63,8 +63,10 @@ else:
         "*"
     ]
 
-# External API Keys
+# External API Keys & Cloud Services
 FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "d3bm6f1r01qqg7bv6regd3bm6f1r01qqg7bv6rf0")
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://pcbtqkftqbgtnelginzo.supabase.co")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "sb_publishable_3UUKzsZcRri3bktxbnOpGQ_MqJvyIWO")
 
 # Cache TTL in seconds
 CACHE_TTL_HISTORY = int(os.getenv("CACHE_TTL_HISTORY", "120"))        # 2 minutes for price history

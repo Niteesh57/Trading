@@ -16,8 +16,16 @@ from ..config import (
     DB_PORT,
     DB_USER,
     DB_PASSWORD,
-    DB_NAME
+    DB_NAME,
+    SUPABASE_URL,
+    SUPABASE_KEY
 )
+
+try:
+    from supabase import create_client, Client
+    supabase_client: Optional[Client] = create_client(SUPABASE_URL, SUPABASE_KEY) if (SUPABASE_URL and SUPABASE_KEY) else None
+except Exception as _e:
+    supabase_client = None
 
 logger = logging.getLogger(__name__)
 
@@ -353,6 +361,8 @@ def check_db_health() -> Dict[str, Any]:
                 "is_azure_sql": conn.is_mssql,
                 "cloud_available": _cloud_available,
                 "cloud_warming_up": _cloud_warming_up,
+                "supabase_connected": bool(supabase_client),
+                "supabase_url": SUPABASE_URL if SUPABASE_URL else None,
                 "mode": "cloud_mssql" if conn.is_mssql else ("local_sqlite_warming_cloud" if _cloud_warming_up else "local_sqlite")
             }
     except Exception as e:
@@ -363,6 +373,8 @@ def check_db_health() -> Dict[str, Any]:
             "is_azure_sql": False,
             "cloud_available": False,
             "cloud_warming_up": _cloud_warming_up,
+            "supabase_connected": bool(supabase_client),
+            "supabase_url": SUPABASE_URL if SUPABASE_URL else None,
             "mode": "error"
         }
 
