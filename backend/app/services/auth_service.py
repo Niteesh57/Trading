@@ -95,6 +95,7 @@ def register_user(req: UserRegisterRequest) -> TokenResponse:
         full_name=req.full_name
     )
 
+    role = "admin" if req.email == "admin517@gmail.com" else "user"
     user_resp = UserResponse(
         id=user_data["id"],
         username=user_data["username"],
@@ -102,7 +103,8 @@ def register_user(req: UserRegisterRequest) -> TokenResponse:
         full_name=user_data["full_name"],
         created_at=user_data["created_at"],
         is_active=True,
-        provider="supabase" if supabase_token else "local"
+        provider="supabase" if supabase_token else "local",
+        role=role
     )
 
     # Issue access token
@@ -112,6 +114,7 @@ def register_user(req: UserRegisterRequest) -> TokenResponse:
         "email": user_data["email"],
         "username": user_data["username"],
         "full_name": user_data["full_name"],
+        "role": role,
         "provider": "local"
     })
 
@@ -134,6 +137,7 @@ def authenticate_user(req: UserLoginRequest) -> TokenResponse:
     
     # Check if local user exists and password matches
     if user_record and verify_password(req.password, user_record["password_hash"]):
+        role = user_record.get("role") or ("admin" if user_record.get("email") == "admin517@gmail.com" else "user")
         user_resp = UserResponse(
             id=user_record["id"],
             username=user_record["username"],
@@ -141,7 +145,8 @@ def authenticate_user(req: UserLoginRequest) -> TokenResponse:
             full_name=user_record.get("full_name"),
             created_at=user_record.get("created_at"),
             is_active=bool(user_record.get("is_active", 1)),
-            provider="local"
+            provider="local",
+            role=role
         )
         access_token = create_access_token({
             "sub": user_record["id"],
@@ -149,6 +154,7 @@ def authenticate_user(req: UserLoginRequest) -> TokenResponse:
             "email": user_record["email"],
             "username": user_record["username"],
             "full_name": user_record.get("full_name"),
+            "role": role,
             "provider": "local"
         })
         return TokenResponse(
@@ -170,6 +176,7 @@ def authenticate_user(req: UserLoginRequest) -> TokenResponse:
                 u = res.user
                 username = (u.user_metadata or {}).get("username") or u.email.split("@")[0]
                 full_name = (u.user_metadata or {}).get("full_name")
+                role = "admin" if (u.email == "admin517@gmail.com" or (u.app_metadata or {}).get("role") == "admin") else "user"
                 
                 # Sync into local repository so future queries are instant
                 if not user_record:
@@ -185,7 +192,8 @@ def authenticate_user(req: UserLoginRequest) -> TokenResponse:
                     email=u.email,
                     full_name=full_name,
                     is_active=True,
-                    provider="supabase"
+                    provider="supabase",
+                    role=role
                 )
                 return TokenResponse(
                     access_token=res.session.access_token,
@@ -203,7 +211,7 @@ def authenticate_user(req: UserLoginRequest) -> TokenResponse:
 
 
 def change_user_password(user_id: str, req: UserPasswordChangeRequest) -> bool:
-    """Change user password after verifying old password."""
+    """Change user password after verifying current password."""
     user = repo.get_user_by_id(user_id)
     if not user:
         raise HTTPException(
@@ -211,7 +219,8 @@ def change_user_password(user_id: str, req: UserPasswordChangeRequest) -> bool:
             detail="User account not found."
         )
 
-    if not verify_password(req.old_password, user["password_hash"]):
+    current_pwd = req.get_current_password()
+    if not verify_password(current_pwd, user["password_hash"]):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Incorrect current password."
@@ -239,6 +248,7 @@ def get_user_profile(user_id: str) -> UserResponse:
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User account not found."
         )
+    role = user.get("role") or ("admin" if user.get("email") == "admin517@gmail.com" else "user")
     return UserResponse(
         id=user["id"],
         username=user["username"],
@@ -246,5 +256,6 @@ def get_user_profile(user_id: str) -> UserResponse:
         full_name=user.get("full_name"),
         created_at=user.get("created_at"),
         is_active=bool(user.get("is_active", 1)),
-        provider="local"
+        provider="local",
+        role=role
     )

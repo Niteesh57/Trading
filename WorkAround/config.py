@@ -89,7 +89,7 @@ INDEX_DEFINITIONS = [
     {
         "index_id": "NASDAQ100",
         "symbol": "^NDX",
-        "name": "Nasdaq-100 Index",
+        "name": "Nasdaq",
         "benchmark_type": "Technology & Growth Large-Cap",
         "market_cap_focus": "Large",
         "provider": "Nasdaq, Inc.",

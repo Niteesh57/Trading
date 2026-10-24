@@ -19,7 +19,8 @@ import {
   Calendar,
   Award,
   XCircle,
-  CheckCircle2
+  CheckCircle2,
+  BarChart2
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { userPlatformService } from '../../services/userPlatformService';
@@ -28,7 +29,8 @@ import { formatCurrency, formatPercent, formatVolume } from '../../utils/formatt
 export default function UserAccountWorkspace({
   initialTab = 'watchlists', // 'watchlists' | 'portfolios' | 'monthly-pnl' | 'password'
   onBack,
-  onSelectStock
+  onSelectStock,
+  onOpenAnalytics
 }) {
   const { user, logout, changePassword } = useAuth();
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -848,6 +850,29 @@ export default function UserAccountWorkspace({
                 <RefreshCw size={12} />
                 <span>Mark-to-Market</span>
               </button>
+
+              {onOpenAnalytics && activePortfolioId && (
+                <button
+                  onClick={() => onOpenAnalytics(activePortfolioId)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '5px 12px',
+                    backgroundColor: '#ffffff',
+                    border: '1px solid #ffffff',
+                    borderRadius: '6px',
+                    color: '#000000',
+                    fontSize: '0.74rem',
+                    fontWeight: 600,
+                    cursor: 'pointer'
+                  }}
+                  title="View Sharpe, Drawdown, and Quantitative Portfolio Analytics"
+                >
+                  <BarChart2 size={12} />
+                  <span>Analytics</span>
+                </button>
+              )}
             </div>
 
             {/* Create Portfolio Form */}

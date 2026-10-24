@@ -10,7 +10,7 @@ import ChangePasswordModal from './components/auth/ChangePasswordModal';
 import LoginScreen from './components/auth/LoginScreen';
 import UserPlatformModal from './components/user/UserPlatformModal';
 import UserAccountWorkspace from './components/user/UserAccountWorkspace';
-import { useIndicatorSettings } from './hooks/useIndicatorSettings';
+import { useIndicatorSettings, getActiveCount } from './hooks/useIndicatorSettings';
 
 // ─── Lazy-loaded heavy views (only parsed when first rendered) ───────────────
 const TradingChart       = lazy(() => import('./components/TradingChart'));
@@ -20,6 +20,10 @@ const InvestorsHub       = lazy(() => import('./components/Investors/InvestorsHu
 const IndexStudio        = lazy(() => import('./components/Indices/IndexStudio'));
 const MarketCalendar     = lazy(() => import('./components/Calendar/MarketCalendar'));
 const MorningScanner       = lazy(() => import('./components/Scanner/MorningScanner'));
+const StrategyPresetsPage  = lazy(() => import('./components/Strategies/StrategyPresetsPage'));
+const ChangePasswordPage   = lazy(() => import('./components/auth/ChangePasswordPage'));
+const AdminPanelPage       = lazy(() => import('./components/Admin/AdminPanelPage'));
+const PortfolioAnalyticsView = lazy(() => import('./components/Portfolio/PortfolioAnalyticsView'));
 
 // ─── Lazy-loaded tab panels (only parsed when the tab is first opened) ───────
 const OverviewTab    = lazy(() => import('./components/Tabs/OverviewTab'));
@@ -144,11 +148,15 @@ function getLabelForState(state) {
   const { view, symbol, selectedIndex, selectedTier, selectedInvestorId } = state;
   if (view === 'calendar') return 'Market Calendar';
   if (view === 'scanner') return 'Morning Scanner';
+  if (view === 'strategies') return 'Strategy Presets';
+  if (view === 'change-password') return 'Change Password';
+  if (view === 'admin') return 'Admin Console';
+  if (view === 'portfolio-analytics') return 'Portfolio Analytics';
   if (view === 'ticker') return symbol ? symbol.toUpperCase() : 'Stock Studio';
   if (view === 'indices') {
     const idxMap = {
       SP500: 'S&P 500',
-      NASDAQ100: 'Nasdaq-100',
+      NASDAQ100: 'Nasdaq',
       DJIA: 'Dow Jones',
       SP400: 'MidCap 400',
       SP600: 'SmallCap 600',
@@ -268,6 +276,7 @@ export default function App() {
   const [isUserPlatformOpen, setIsUserPlatformOpen] = useState(false);
   const [userPlatformTab, setUserPlatformTab] = useState('watchlists');
   const [accountTab, setAccountTab] = useState('watchlists');
+  const [selectedPortfolioId, setSelectedPortfolioId] = useState(null);
 
   const handleNavigateAccount = useCallback((tab = 'watchlists') => {
     setAccountTab(tab);
@@ -962,7 +971,7 @@ export default function App() {
     }
     const idxMap = {
       SP500: 'S&P 500 Index Universe',
-      NASDAQ100: 'Nasdaq-100 Tech Leaders',
+      NASDAQ100: 'Nasdaq Tech Leaders',
       DJIA: 'Dow Jones 30 Blue-Chips',
       SP400: 'S&P MidCap 400 Universe',
       SP600: 'S&P SmallCap 600 Universe',
@@ -985,7 +994,7 @@ export default function App() {
   }, [navSection, selectedIndex]);
 
   const activeIndicatorsCount = useMemo(() => {
-    return Object.values(activeIndicators).filter(Boolean).length;
+    return getActiveCount(activeIndicators);
   }, [activeIndicators]);
 
   return (
@@ -1079,8 +1088,56 @@ export default function App() {
                 handleApplyPreset(preset);
                 setCurrentView('ticker');
               }}
+              onOpenAnalytics={(id) => {
+                setSelectedPortfolioId(id);
+                setCurrentView('portfolio-analytics');
+              }}
               activeIndicators={activeIndicators}
             />
+          )}
+
+          {currentView === 'strategies' && (
+            /* ================= VIEW: STRATEGY PRESETS & BLUEPRINTS ================= */
+            <Suspense fallback={<TabFallback />}>
+              <StrategyPresetsPage
+                onBack={() => setCurrentView('indices')}
+                onApplyToChart={(presetIndicators, timeframe) => {
+                  handleApplyPreset(presetIndicators);
+                  if (timeframe) setCurrentInterval(timeframe);
+                  setCurrentView('ticker');
+                }}
+              />
+            </Suspense>
+          )}
+
+          {currentView === 'change-password' && (
+            /* ================= VIEW: DEDICATED CHANGE PASSWORD SCREEN ================= */
+            <Suspense fallback={<TabFallback />}>
+              <ChangePasswordPage
+                onBack={() => setCurrentView('indices')}
+                onSuccess={() => setCurrentView('indices')}
+              />
+            </Suspense>
+          )}
+
+          {currentView === 'admin' && (
+            /* ================= VIEW: DEDICATED ADMIN MANAGEMENT CONSOLE ================= */
+            <Suspense fallback={<TabFallback />}>
+              <AdminPanelPage
+                user={user}
+                onBack={() => setCurrentView('indices')}
+              />
+            </Suspense>
+          )}
+
+          {currentView === 'portfolio-analytics' && (
+            /* ================= VIEW: PORTFOLIO QUANTITATIVE ANALYTICS ================= */
+            <Suspense fallback={<TabFallback />}>
+              <PortfolioAnalyticsView
+                portfolioId={selectedPortfolioId || 1}
+                onBack={() => setCurrentView('account')}
+              />
+            </Suspense>
           )}
 
           {currentView === 'calendar' && (
@@ -1303,6 +1360,10 @@ export default function App() {
             onApplyPreset={handleApplyPreset}
             candles={historyData?.candles || []}
             symbol={activeSymbol}
+            onNavigateView={(view) => {
+              setIsIndicatorModalOpen(false);
+              navigateToView({ view }, { push: true });
+            }}
           />
         </Suspense>
       )}

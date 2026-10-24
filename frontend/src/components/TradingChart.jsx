@@ -15,6 +15,7 @@ import { Activity, Sliders, Eye, TrendingUp, X, Plus, BarChart2 } from 'lucide-r
 import { formatCurrency, formatVolume, formatLegendDate } from '../utils/formatters';
 import { INDICATORS_REGISTRY } from '../data/indicatorsRegistry';
 import { getIndicatorChartSeries } from '../utils/indicatorsEngine';
+import { isIndicatorActive } from '../hooks/useIndicatorSettings';
 import { ButtonCreativeTop } from './ui_layouts/ButtonCreativeTop';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
 import { GlossyGlassButton } from './ui_layouts/GlossyGlassButton';
@@ -457,7 +458,8 @@ export default function TradingChart({
 
     // 2. Volume Series
     let volumeSeries = null;
-    if ((activeIndicators['volume'] || activeIndicators['Net%1Volume']) && historyData.volumes && historyData.volumes.length > 0) {
+    const isVolActive = isIndicatorActive('Volume', activeIndicators) || !!activeIndicators['Net%1Volume'];
+    if (isVolActive && historyData.volumes && historyData.volumes.length > 0) {
       const cleanVolumes = sanitizeSeriesData(historyData.volumes);
       if (cleanVolumes.length > 0) {
         volumeSeries = addSeries(chart, HistogramSeries, {
@@ -473,21 +475,22 @@ export default function TradingChart({
     }
 
     // 3. Built-in Overlays: SMA 20, 50, 200
-    if (activeIndicators['sma20'] && historyData.sma20 && historyData.sma20.length > 0) {
+    const isSmaActive = isIndicatorActive('Simple_Moving_Average', activeIndicators);
+    if ((isSmaActive || activeIndicators['sma20']) && historyData.sma20 && historyData.sma20.length > 0) {
       const s20Data = sanitizeSeriesData(historyData.sma20);
       if (s20Data.length > 0) {
         const s20Series = addSeries(chart, LineSeries, { color: '#2563eb', lineWidth: 1.5, title: 'SMA 20' });
         s20Series.setData(s20Data);
       }
     }
-    if (activeIndicators['sma50'] && historyData.sma50 && historyData.sma50.length > 0) {
+    if ((isSmaActive || activeIndicators['sma50']) && historyData.sma50 && historyData.sma50.length > 0) {
       const s50Data = sanitizeSeriesData(historyData.sma50);
       if (s50Data.length > 0) {
         const s50Series = addSeries(chart, LineSeries, { color: '#f59e0b', lineWidth: 1.5, title: 'SMA 50' });
         s50Series.setData(s50Data);
       }
     }
-    if (activeIndicators['sma200'] && historyData.sma200 && historyData.sma200.length > 0) {
+    if ((isSmaActive || activeIndicators['sma200']) && historyData.sma200 && historyData.sma200.length > 0) {
       const s200Data = sanitizeSeriesData(historyData.sma200);
       if (s200Data.length > 0) {
         const s200Series = addSeries(chart, LineSeries, { color: '#8b5cf6', lineWidth: 1.5, title: 'SMA 200' });
@@ -497,7 +500,8 @@ export default function TradingChart({
 
     // 4. Dynamic Overlays from 56 Registry (Chandelier Exit, Bollinger Bands, EMA, WMA, DEMA, Hull MA, Donchian, Keltner, ENV, Ichimoku, etc.)
     INDICATORS_REGISTRY.forEach((ind) => {
-      if (ind.type === 'overlay' && activeIndicators[ind.id]) {
+      if (ind.id === 'Simple_Moving_Average') return;
+      if (ind.type === 'overlay' && isIndicatorActive(ind.id, activeIndicators)) {
         const seriesInfo = getIndicatorChartSeries(ind.id, cleanCandles);
         if (seriesInfo && seriesInfo.plots) {
           seriesInfo.plots.forEach((plot) => {
@@ -661,7 +665,7 @@ export default function TradingChart({
   }, [latestTick, candleStyle]);
 
   // Sub-Chart: RSI (14)
-  const isRSIActive = !!(activeIndicators['rsi'] || activeIndicators['Connors_RSI']);
+  const isRSIActive = isIndicatorActive('Relative_Strength_Index', activeIndicators) || !!activeIndicators['Connors_RSI'];
   useEffect(() => {
     if (!isRSIActive || !rsiContainerRef.current) {
       if (rsiChartRef.current) {
@@ -746,7 +750,7 @@ export default function TradingChart({
   }, [isRSIActive, historyData]);
 
   // Sub-Chart: MACD
-  const isMACDActive = !!activeIndicators['MACD'];
+  const isMACDActive = isIndicatorActive('MACD', activeIndicators);
   useEffect(() => {
     if (!isMACDActive || !macdContainerRef.current) {
       if (macdChartRef.current) {
@@ -838,16 +842,23 @@ export default function TradingChart({
     };
   }, [isMACDActive, historyData]);
 
-  // List of all active secondary oscillators from 56 registry (excluding RSI & MACD which have dedicated panes)
+  // List of all active secondary oscillators from 56 registry (excluding RSI & MACD which have dedicated panes, and Volume)
   const otherActiveOscillators = useMemo(() => {
     return INDICATORS_REGISTRY.filter(
-      (ind) => ind.type === 'oscillator' && ind.id !== 'rsi' && ind.id !== 'MACD' && !!activeIndicators[ind.id]
+      (ind) =>
+        ind.type === 'oscillator' &&
+        ind.id !== 'Relative_Strength_Index' &&
+        ind.id !== 'Connors_RSI' &&
+        ind.id !== 'rsi' &&
+        ind.id !== 'MACD' &&
+        ind.id !== 'Volume' &&
+        isIndicatorActive(ind.id, activeIndicators)
     );
   }, [activeIndicators]);
 
-  // List of active indicator objects for toolbar chips
+  // List of active indicator objects for toolbar chips (excluding Volume which has its own chip)
   const activeChips = useMemo(() => {
-    return INDICATORS_REGISTRY.filter((ind) => !!activeIndicators[ind.id]);
+    return INDICATORS_REGISTRY.filter((ind) => ind.id !== 'Volume' && isIndicatorActive(ind.id, activeIndicators));
   }, [activeIndicators]);
 
   if (!historyData || !historyData.candles || historyData.candles.length === 0) {
@@ -978,8 +989,8 @@ export default function TradingChart({
 
           {/* Volume toggle */}
           <div
-            className={`indicator-toggle-chip ${activeIndicators['volume'] ? 'active' : ''}`}
-            onClick={() => onToggleIndicator('volume')}
+            className={`indicator-toggle-chip ${isIndicatorActive('Volume', activeIndicators) ? 'active' : ''}`}
+            onClick={() => onToggleIndicator('Volume')}
           >
             <span className="indicator-color-dot" style={{ backgroundColor: '#10b981' }} />
             <span>Volume</span>

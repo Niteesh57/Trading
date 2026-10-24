@@ -65,7 +65,7 @@ function WatchlistSidebar({
     },
     {
       id: 'NASDAQ100',
-      name: 'Nasdaq-100',
+      name: 'Nasdaq',
       symbol: '^NDX',
       count: 100,
       desc: 'Top Tech & Innovation',

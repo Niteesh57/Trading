@@ -83,6 +83,14 @@ def set_in_cache(key: str, data: Any, ttl_seconds: int):
         "expires_at": time.time() + ttl_seconds
     }
 
+def clear_all_cache() -> int:
+    """Clear all entries from in-memory cache."""
+    cnt = len(_CACHE)
+    _CACHE.clear()
+    return cnt
+
+market_cache = _CACHE
+
 def sanitize_for_json(obj: Any) -> Any:
     """Recursively convert DataFrame, Timestamps, NaNs, infinities and numpy types to JSON-safe primitives."""
     if obj is None:

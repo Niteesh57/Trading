@@ -411,7 +411,7 @@ export default function IndexStudio({
               </div>
               <div className="index-identity-meta">
                 <div className="index-name-pill-row">
-                  <h1 className="index-hero-title">{indexMeta?.name || `${indexId} Index`}</h1>
+                  <h1 className="index-hero-title">{indexId === 'NASDAQ100' ? 'Nasdaq Index' : (indexMeta?.name || `${indexId} Index`)}</h1>
                   <span className="index-hero-symbol">{indexMeta?.symbol || `^${indexId}`}</span>
 
                   <span className="index-weight-model-pill">

@@ -16,6 +16,7 @@ import {
 import { INDICATORS_REGISTRY, INDICATOR_CATEGORIES } from '../data/indicatorsRegistry';
 import { calculateIndicator } from '../utils/indicatorsEngine';
 import IndicatorModal from './IndicatorModal';
+import { isIndicatorActive, getActiveCount } from '../hooks/useIndicatorSettings';
 
 export default function IndicatorsColumn({
   activeIndicators = {},
@@ -32,7 +33,7 @@ export default function IndicatorsColumn({
 
   // Count active indicators
   const activeCount = useMemo(() => {
-    return Object.values(activeIndicators).filter(Boolean).length;
+    return getActiveCount(activeIndicators);
   }, [activeIndicators]);
 
   // Filter indicators
@@ -153,7 +154,7 @@ export default function IndicatorsColumn({
           </div>
         ) : (
           filteredIndicators.map((ind) => {
-            const isActive = !!activeIndicators[ind.id];
+            const isActive = isIndicatorActive(ind.id, activeIndicators);
             // Compute real-time live value from candle data
             const calc = calculateIndicator(ind.id, candles);
 

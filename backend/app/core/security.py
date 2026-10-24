@@ -82,11 +82,14 @@ async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] =
     if payload:
         user_id = payload.get("sub") or payload.get("user_id")
         if user_id:
+            email = payload.get("email", "")
+            role = payload.get("role") or ("admin" if email == "admin517@gmail.com" else "user")
             return {
                 "id": str(user_id),
-                "email": payload.get("email"),
+                "email": email,
                 "username": payload.get("username"),
                 "full_name": payload.get("full_name"),
+                "role": role,
                 "provider": payload.get("provider", "local")
             }
 
@@ -94,6 +97,10 @@ async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] =
     from ..services.auth_service import verify_supabase_token
     supabase_user = verify_supabase_token(token)
     if supabase_user:
+        if supabase_user.get("email") == "admin517@gmail.com":
+            supabase_user["role"] = "admin"
+        elif "role" not in supabase_user:
+            supabase_user["role"] = "user"
         return supabase_user
 
     # 3. Token is neither valid local JWT nor valid Supabase token

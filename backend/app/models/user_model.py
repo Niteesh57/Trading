@@ -32,8 +32,15 @@ class UserLoginRequest(BaseModel):
 
 
 class UserPasswordChangeRequest(BaseModel):
-    old_password: str = Field(..., description="Current password")
+    old_password: Optional[str] = Field(None, description="Current password")
+    current_password: Optional[str] = Field(None, description="Current password alias")
     new_password: str = Field(..., min_length=6, description="New password (minimum 6 characters)")
+
+    def get_current_password(self) -> str:
+        pwd = self.current_password or self.old_password
+        if not pwd:
+            raise ValueError("Current password must be provided.")
+        return pwd
 
 
 class UserResponse(BaseModel):
@@ -44,6 +51,7 @@ class UserResponse(BaseModel):
     created_at: Optional[str] = None
     is_active: bool = True
     provider: Optional[str] = "local"
+    role: Optional[str] = "user"
 
 
 class TokenResponse(BaseModel):

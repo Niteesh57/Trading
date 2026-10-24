@@ -56,8 +56,8 @@ export default function IndexVectorLogo({ indexId = 'SP500', size = 40, classNam
     );
   }
 
-  // Nasdaq-100: Modern Cyan/Teal Tech Ribbon
-  if (normId === 'NASDAQ100' || normId === 'NDX' || normId === 'QQQ') {
+  // Nasdaq: Modern Cyan/Teal Tech Ribbon
+  if (normId === 'NASDAQ100' || normId === 'NDX' || normId === 'QQQ' || normId === 'NASDAQ') {
     return (
       <svg
         width={size}
@@ -84,12 +84,12 @@ export default function IndexVectorLogo({ indexId = 'SP500', size = 40, classNam
           y="39"
           textAnchor="middle"
           fill="#e0f2fe"
-          fontSize="9.5"
+          fontSize="7.5"
           fontWeight="800"
           fontFamily="'JetBrains Mono', monospace, sans-serif"
-          letterSpacing="0.06em"
+          letterSpacing="0.04em"
         >
-          NDX 100
+          NASDAQ
         </text>
       </svg>
     );

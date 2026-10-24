@@ -53,6 +53,7 @@ def get_current_user_profile(current_user: Dict[str, Any] = Depends(get_current_
 
 
 @router.post("/change-password")
+@router.put("/change-password")
 def change_password_endpoint(
     payload: UserPasswordChangeRequest,
     current_user: Dict[str, Any] = Depends(get_current_user)

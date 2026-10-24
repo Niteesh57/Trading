@@ -298,7 +298,11 @@ export default function Header({
         />
 
         {/* ── User Authentication Profile Menu ── */}
-        <UserProfileMenu onOpenUserModal={onOpenUserModal} onNavigateAccount={onNavigateAccount} />
+        <UserProfileMenu
+          onOpenUserModal={onOpenUserModal}
+          onNavigateAccount={onNavigateAccount}
+          onNavigateView={onChangeView}
+        />
       </div>
     </header>
   );

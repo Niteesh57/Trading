@@ -348,3 +348,106 @@ export async function getMarketNews({ category = 'general', page = 1, limit = 15
   const url = `${API_BASE}/news/market?${params.toString()}`;
   return _fetch(url, refresh ? 0 : CACHE_TTL.default);
 }
+
+// ─── Authenticated Mutation Helper ───────────────────────────────────────────
+async function _authMutation(url, method = 'POST', body = null) {
+  const headers = { 'Content-Type': 'application/json' };
+  try {
+    const token = localStorage.getItem('quantpulse_auth_token');
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+  } catch {}
+
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+
+  if (res.status === 401) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+    throw new Error(`Authentication required (401)`);
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || data?.message || `HTTP ${res.status}`);
+  }
+  return data;
+}
+
+// ─── Strategy Presets Endpoints ───────────────────────────────────────────────
+export async function getBuiltinStrategyTemplates() {
+  return _fetch(`${API_BASE}/strategies/templates`, CACHE_TTL.default);
+}
+
+export async function getStrategyPresets() {
+  return _fetch(`${API_BASE}/strategies`, 0); // Always live
+}
+
+export async function getStrategyPreset(id) {
+  return _fetch(`${API_BASE}/strategies/${encodeURIComponent(id)}`, 0);
+}
+
+export async function createStrategyPreset(preset) {
+  return _authMutation(`${API_BASE}/strategies`, 'POST', preset);
+}
+
+export async function updateStrategyPreset(id, preset) {
+  return _authMutation(`${API_BASE}/strategies/${encodeURIComponent(id)}`, 'PUT', preset);
+}
+
+export async function deleteStrategyPreset(id) {
+  return _authMutation(`${API_BASE}/strategies/${encodeURIComponent(id)}`, 'DELETE');
+}
+
+export async function applyStrategyPreset(id) {
+  return _authMutation(`${API_BASE}/strategies/${encodeURIComponent(id)}/apply`, 'POST');
+}
+
+// ─── Portfolio Analytics Endpoints ────────────────────────────────────────────
+export async function getPortfolioAnalytics(portfolioId) {
+  return _fetch(`${API_BASE}/portfolio-analytics/${portfolioId}/summary`, 0);
+}
+
+export async function getPortfolioReturns(portfolioId, days = 30) {
+  return _fetch(`${API_BASE}/portfolio-analytics/${portfolioId}/returns?days=${days}`, 0);
+}
+
+export async function getPortfolioExposure(portfolioId) {
+  return _fetch(`${API_BASE}/portfolio-analytics/${portfolioId}/exposure`, 0);
+}
+
+export async function runPortfolioBacktest(portfolioId) {
+  return _authMutation(`${API_BASE}/portfolio-analytics/${portfolioId}/backtest`, 'POST');
+}
+
+// ─── Admin Console Endpoints ──────────────────────────────────────────────────
+export async function getAdminUsers(page = 1, limit = 50) {
+  return _fetch(`${API_BASE}/admin/users?page=${page}&limit=${limit}`, 0);
+}
+
+export async function updateAdminUserStatus(userId, isActive) {
+  return _authMutation(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/status`, 'PUT', { is_active: isActive });
+}
+
+export async function getAdminStats() {
+  return _fetch(`${API_BASE}/admin/stats`, 0);
+}
+
+export async function clearServerCache() {
+  return _authMutation(`${API_BASE}/admin/cache/clear`, 'POST');
+}
+
+export async function getAdminAuditLog(page = 1, limit = 50) {
+  return _fetch(`${API_BASE}/admin/audit-log?page=${page}&limit=${limit}`, 0);
+}
+
+// ─── Password Change Endpoint ────────────────────────────────────────────────
+export async function changeUserPassword(currentPassword, newPassword) {
+  return _authMutation(`${API_BASE}/auth/change-password`, 'PUT', {
+    current_password: currentPassword,
+    old_password: currentPassword,
+    new_password: newPassword
+  });
+}
+

@@ -7,14 +7,18 @@ import {
   ChevronDown,
   Star,
   Briefcase,
-  TrendingUp
+  TrendingUp,
+  Sliders,
+  ShieldCheck
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
-export default function UserProfileMenu({ onOpenUserModal, onNavigateAccount }) {
+export default function UserProfileMenu({ onOpenUserModal, onNavigateAccount, onNavigateView }) {
   const { user, isAuthenticated, logout, openAuthModal, openChangePassword } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
+
+  const isAdmin = user?.role === 'admin' || user?.email === 'admin517@gmail.com';
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -237,11 +241,44 @@ export default function UserProfileMenu({ onOpenUserModal, onNavigateAccount }) 
             <span>Monthly Gains & Losses</span>
           </button>
 
+          {/* Strategy Presets */}
+          <button
+            onClick={() => {
+              setIsOpen(false);
+              if (onNavigateView) onNavigateView('strategies');
+            }}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: '#e2e8f0',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              textAlign: 'left',
+              transition: 'background-color 0.12s ease'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#242424'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+          >
+            <Sliders size={14} color="#94a3b8" />
+            <span>Strategy Presets</span>
+          </button>
+
           <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)', margin: '4px 0' }} />
 
-          {/* Change Password */}
+          {/* Change Password - Dedicated Screen */}
           <button
-            onClick={() => handleSelectSection('password')}
+            onClick={() => {
+              setIsOpen(false);
+              if (onNavigateView) onNavigateView('change-password');
+              else openChangePassword();
+            }}
             style={{
               width: '100%',
               display: 'flex',
@@ -264,6 +301,38 @@ export default function UserProfileMenu({ onOpenUserModal, onNavigateAccount }) 
             <KeyRound size={14} color="#94a3b8" />
             <span>Change Password</span>
           </button>
+
+          {/* Admin Console (Admin Only) */}
+          {isAdmin && (
+            <button
+              onClick={() => {
+                setIsOpen(false);
+                if (onNavigateView) onNavigateView('admin');
+              }}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '10px',
+                padding: '8px 10px',
+                borderRadius: '8px',
+                border: 'none',
+                backgroundColor: 'rgba(255, 255, 255, 0.05)',
+                color: '#ffffff',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: 'pointer',
+                textAlign: 'left',
+                marginTop: '4px',
+                transition: 'background-color 0.12s ease'
+              }}
+              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#2c2c2e'; }}
+              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.05)'; }}
+            >
+              <ShieldCheck size={14} color="#ffffff" />
+              <span>Admin Console</span>
+            </button>
+          )}
 
           {/* Sign Out */}
           <button

@@ -71,7 +71,7 @@ def get_industry_endpoint(industry_key: str):
 def get_indices_summary_endpoint(refresh: bool = Query(False, description="Force refresh summary bypassing 30-min cache")):
     """
     Get live quote summary, 5-day sparklines, constituent counts, and market open/closed status
-    for all major benchmark indices (S&P 500, Nasdaq-100, Dow 30, MidCap 400, SmallCap 600, VIX).
+    for all major benchmark indices (S&P 500, Nasdaq, Dow 30, MidCap 400, SmallCap 600, VIX).
     Cached for 30 minutes in database to prevent unnecessary API calls.
     """
     summary = get_all_indices_summary(force_refresh=refresh)

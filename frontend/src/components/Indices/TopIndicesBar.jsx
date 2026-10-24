@@ -294,7 +294,7 @@ function TopIndicesBar({
                 <div className="index-card-header">
                   <div className="index-card-title-group">
                     <IndexVectorLogo indexId={idx.index_id} size={20} />
-                    <span className="index-short-name">{idx.short_name || idx.name}</span>
+                    <span className="index-short-name">{idx.index_id === 'NASDAQ100' ? 'Nasdaq' : (idx.short_name || idx.name)}</span>
                     <span className="index-symbol-pill">{idx.symbol}</span>
                   </div>
                   {isSelected && <span className="active-glow-dot" title="Active Index View" />}
