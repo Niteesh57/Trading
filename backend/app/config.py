@@ -34,13 +34,15 @@ if _env_db:
 else:
     DATABASE_PATH = DEFAULT_DB_PATH
 
-# Database Config (Azure SQL / MSSQL with automatic fallback to SQLite)
-DB_TYPE = os.getenv("DB_TYPE", "mssql")  # 'mssql' or 'sqlite'
-DB_SERVER = os.getenv("DB_SERVER", "trading1.database.windows.net")
-DB_PORT = int(os.getenv("DB_PORT", "1433"))
-DB_USER = os.getenv("DB_USER", "trading1")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "nagi@123")
-DB_NAME = os.getenv("DB_NAME", "tradingdb")
+# Database Config (Supabase with automatic fallback to SQLite)
+DB_TYPE = os.getenv("DB_TYPE", "supabase")  # 'supabase' or 'sqlite'
+SUPABASE_URL = os.getenv("SUPABASE_URL", "https://pcbtqkftqbgtnelginzo.supabase.co")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "sb_publishable_3UUKzsZcRri3bktxbnOpGQ_MqJvyIWO")
+
+# JWT Security Config
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "quantpulse-ultra-secure-jwt-secret-2026-key-trading")
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))  # 24 hours
 
 # Server Config (Cloud Run injects PORT, default 8080)
 HOST = os.getenv("HOST", "0.0.0.0")

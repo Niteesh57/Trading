@@ -62,7 +62,30 @@ async function _fetch(url, ttl = CACHE_TTL.default, signal = undefined) {
     }
   }
 
-  const res = await fetch(url, signal ? { signal } : undefined);
+  const headers = {};
+  try {
+    const token = localStorage.getItem('quantpulse_auth_token');
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+  } catch {
+    // ignore
+  }
+
+  const fetchOptions = {
+    headers,
+    ...(signal ? { signal } : {})
+  };
+
+  const res = await fetch(url, fetchOptions);
+  
+  if (res.status === 401) {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+    }
+    throw new Error(`Authentication required (401) for ${url}`);
+  }
+
   if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
   const data = await res.json();
 
@@ -77,6 +100,23 @@ async function _fetch(url, ttl = CACHE_TTL.default, signal = undefined) {
   }
 
   return data;
+}
+
+/**
+ * Compute technical analysis indicators on the backend
+ */
+export async function computeBackendIndicators(payload) {
+  const token = localStorage.getItem('quantpulse_auth_token');
+  const res = await fetch(`${API_BASE}/indicators/compute`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
+    },
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) throw new Error(`Failed to compute indicators: ${res.status}`);
+  return await res.json();
 }
 
 export function clearApiCache() {

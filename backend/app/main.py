@@ -13,17 +13,20 @@ from .routers.calendar_router import router as calendar_router
 from .routers.news_router import router as news_router
 from .routers.websocket_router import router as websocket_router
 from .routers.scanner_router import router as scanner_router
+from .routers.auth_router import router as auth_router
+from .routers.indicator_router import router as indicator_router
 
 from contextlib import asynccontextmanager
 import threading
 from .services.indices_service import warm_up_indices_cache
 from .services.live_market_service import live_market_hub
-from .db.database import check_db_health, trigger_cloud_connect
+from .db.database import check_db_health
+from .repositories.user_repository import ensure_user_table_exists
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Immediately trigger Azure SQL Serverless wake-up in background
-    trigger_cloud_connect()
+    # Ensure database tables (e.g. users) exist on startup
+    ensure_user_table_exists()
     # Pre-warm indices cache in background immediately on Cloud Run container startup
     threading.Thread(target=warm_up_indices_cache, daemon=True, name="startup-warmup").start()
     # Live market streaming hub starts on-demand when users open a chart
@@ -33,7 +36,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Market Intelligence & Technicals API",
-    description="High-performance backend powered by SQLite universe and Yahoo Finance",
+    description="High-performance backend powered by Supabase & SQLite universe and Yahoo Finance",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -48,6 +51,8 @@ app.add_middleware(
 )
 
 # Include Routers
+app.include_router(auth_router)
+app.include_router(indicator_router)
 app.include_router(stocks_router)
 app.include_router(ticker_router)
 app.include_router(indices_router)
@@ -63,13 +68,7 @@ def health_check():
     db_health = check_db_health()
     return {
         "status": "healthy",
-        "database_connected": db_health.get("connected", False),
-        "database_type": "azure_sql" if db_health.get("is_azure_sql") else "sqlite",
-        "database_driver": db_health.get("driver"),
-        "database_target": db_health.get("server"),
-        "cloud_available": db_health.get("cloud_available", False),
-        "cloud_warming_up": db_health.get("cloud_warming_up", False),
-        "mode": db_health.get("mode")
+        **db_health
     }
 
 # ============================================================================

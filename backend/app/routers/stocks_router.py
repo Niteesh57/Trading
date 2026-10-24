@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Optional
+from ..core.security import get_current_user
 from ..db.database import (
     search_stocks,
     get_indices,
@@ -9,7 +10,11 @@ from ..db.database import (
     get_stock_profile
 )
 
-router = APIRouter(prefix="/api/stocks", tags=["Stocks Database"])
+router = APIRouter(
+    prefix="/api/stocks",
+    tags=["Stocks Database"],
+    dependencies=[Depends(get_current_user)]
+)
 
 @router.get("/search")
 def search_stocks_endpoint(

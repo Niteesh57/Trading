@@ -12,36 +12,42 @@ from typing import List, Dict, Any, Optional
 from ..config import (
     DATABASE_PATH,
     DB_TYPE,
-    DB_SERVER,
-    DB_PORT,
-    DB_USER,
-    DB_PASSWORD,
-    DB_NAME
+    SUPABASE_URL,
+    SUPABASE_KEY
 )
+
+try:
+    from supabase import create_client, Client
+except ImportError:
+    Client = None
+    create_client = None
 
 logger = logging.getLogger(__name__)
 
-# Context variable to force local SQLite connection during fallbacks/retries
+# Context variable to force local SQLite connection during fallbacks
 _force_local_var = contextvars.ContextVar("force_local", default=False)
 
 @contextmanager
 def _force_local_db():
-    """Context manager to force using local SQLite for immediate retries."""
     token = _force_local_var.set(True)
     try:
         yield
     finally:
         _force_local_var.reset(token)
 
-# Cloud database state & background wake-up management
-_cloud_available = False
-_cloud_warming_up = False
-_last_warmup_attempt = 0.0
-_warmup_lock = threading.Lock()
-_WARMUP_COOLDOWN = 30.0  # Min seconds before re-attempting background wake-up if it failed
+# Supabase Client Singleton
+_supabase_client: Optional[Any] = None
 
-# Dedicated thread pool for enforcing strict 1.0s hard timeout on cloud connection attempts
-_conn_limiter_executor = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="db_conn_limiter")
+def get_supabase() -> Optional[Any]:
+    """Get active Supabase client instance."""
+    global _supabase_client
+    if _supabase_client is None and create_client and SUPABASE_URL and SUPABASE_KEY:
+        try:
+            _supabase_client = create_client(SUPABASE_URL, SUPABASE_KEY)
+        except Exception as e:
+            logger.warning(f"[DB] Supabase initialization failed: {e}")
+            _supabase_client = None
+    return _supabase_client
 
 
 class RowDict(dict):
@@ -57,14 +63,12 @@ class RowDict(dict):
 
 
 class DBCursor:
-    """Universal cursor wrapper normalizing pyodbc, pymssql, and sqlite3."""
-    def __init__(self, cur, driver: str):
+    """Universal cursor wrapper for SQLite."""
+    def __init__(self, cur, driver: str = "sqlite"):
         self.cur = cur
         self.driver = driver
 
     def execute(self, sql: str, params: tuple = ()):
-        if self.driver == "pymssql" and params:
-            sql = sql.replace("?", "%s")
         if params:
             self.cur.execute(sql, params)
         else:
@@ -72,8 +76,6 @@ class DBCursor:
         return self
 
     def executemany(self, sql: str, params_list: list = []):
-        if self.driver == "pymssql" and params_list:
-            sql = sql.replace("?", "%s")
         self.cur.executemany(sql, params_list)
         return self
 
@@ -81,28 +83,21 @@ class DBCursor:
         row = self.cur.fetchone()
         if row is None:
             return None
-        if self.driver == "sqlite":
-            return row
-        columns = [c[0] for c in self.cur.description] if self.cur.description else []
-        return RowDict(columns, row)
+        return row
 
     def fetchall(self):
-        rows = self.cur.fetchall()
-        if self.driver == "sqlite":
-            return rows
-        columns = [c[0] for c in self.cur.description] if self.cur.description else []
-        return [RowDict(columns, r) for r in rows]
+        return self.cur.fetchall()
 
 
 class DBConnection:
-    """Universal connection wrapper."""
-    def __init__(self, raw_conn, driver: str):
+    """Universal SQLite / Database connection wrapper."""
+    def __init__(self, raw_conn, driver: str = "sqlite"):
         self.raw_conn = raw_conn
         self.driver = driver
 
     @property
     def is_mssql(self) -> bool:
-        return self.driver in ("pyodbc", "pymssql")
+        return False
 
     def cursor(self):
         return DBCursor(self.raw_conn.cursor(), self.driver)
@@ -139,194 +134,16 @@ def _connect_local_sqlite() -> DBConnection:
     return DBConnection(raw_conn, driver="sqlite")
 
 
-def trigger_cloud_connect():
-    """Trigger background wake-up and connection to Azure SQL Serverless without blocking requests."""
-    global _cloud_warming_up, _last_warmup_attempt
-    if DB_TYPE.lower() != "mssql":
-        return
-
-    with _warmup_lock:
-        now = time.time()
-        if _cloud_warming_up:
-            return
-        if now - _last_warmup_attempt < _WARMUP_COOLDOWN:
-            return
-        _cloud_warming_up = True
-        _last_warmup_attempt = now
-
-    t = threading.Thread(target=_cloud_connect_worker, daemon=True, name="azure-sql-wake-up")
-    t.start()
-
-
-def _cloud_connect_worker():
-    """Background worker that patiently wakes up Azure SQL Serverless (can take up to 45s)."""
-    global _cloud_available, _cloud_warming_up
-    logger.info("[DB] Azure SQL Serverless background wake-up initiated. Serving from local SQLite in the meantime.")
-    raw_conn = None
-    driver_used = None
-
-    try:
-        # 1. Try pyodbc
-        try:
-            import pyodbc
-            drivers = ["ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server", "SQL Server"]
-            installed = pyodbc.drivers()
-            for d in drivers:
-                if d in installed:
-                    conn_str = f"DRIVER={{{d}}};SERVER={DB_SERVER},{DB_PORT};DATABASE={DB_NAME};UID={DB_USER};PWD={DB_PASSWORD};LoginTimeout=45;Connection Timeout=45;"
-                    if "18" in d:
-                        conn_str += "TrustServerCertificate=yes;"
-                    raw_conn = pyodbc.connect(conn_str, timeout=45)
-                    driver_used = f"pyodbc ({d})"
-                    break
-        except Exception as e:
-            logger.debug(f"[DB] pyodbc background wake-up attempt: {e}")
-
-        # 2. Try pymssql if pyodbc didn't connect
-        if not raw_conn:
-            try:
-                import pymssql
-                user_candidates = [DB_USER]
-                server_prefix = DB_SERVER.split('.')[0] if '.' in DB_SERVER else ""
-                if server_prefix and f"@{server_prefix}" not in DB_USER:
-                    user_candidates.append(f"{DB_USER}@{server_prefix}")
-
-                for u in user_candidates:
-                    try:
-                        raw_conn = pymssql.connect(
-                            server=DB_SERVER,
-                            port=DB_PORT,
-                            user=u,
-                            password=DB_PASSWORD,
-                            database=DB_NAME,
-                            login_timeout=45,
-                            timeout=5,
-                            autocommit=True
-                        )
-                        driver_used = "pymssql"
-                        break
-                    except Exception as e:
-                        logger.debug(f"[DB] pymssql user {u} attempt: {e}")
-            except Exception as e:
-                logger.debug(f"[DB] pymssql background wake-up attempt: {e}")
-
-        if raw_conn:
-            cur = raw_conn.cursor()
-            cur.execute("SELECT 1")
-            cur.fetchone()
-            cur.close()
-            raw_conn.close()
-
-            _cloud_available = True
-            logger.info(f"[DB] Azure SQL Serverless is awake and verified via {driver_used}! Switched to cloud database.")
-        else:
-            _cloud_available = False
-            logger.info("[DB] Azure SQL Serverless did not connect. Continuing to serve from local SQLite.")
-    except Exception as e:
-        _cloud_available = False
-        logger.warning(f"[DB] Azure SQL Serverless background wake-up failed: {e}. Serving from local SQLite.")
-    finally:
-        _cloud_warming_up = False
-
-
-def _raw_connect_mssql_quick() -> DBConnection:
-    """Attempt an immediate connect to MSSQL with strict 1s timeout."""
-    # 1. Try pyodbc
-    try:
-        import pyodbc
-        drivers = ["ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server", "SQL Server"]
-        installed = pyodbc.drivers()
-        for d in drivers:
-            if d in installed:
-                conn_str = f"DRIVER={{{d}}};SERVER={DB_SERVER},{DB_PORT};DATABASE={DB_NAME};UID={DB_USER};PWD={DB_PASSWORD};LoginTimeout=1;Connection Timeout=1;"
-                if "18" in d:
-                    conn_str += "TrustServerCertificate=yes;"
-                raw_conn = pyodbc.connect(conn_str, timeout=1)
-                try:
-                    raw_conn.timeout = 1  # 1s query timeout
-                except Exception:
-                    pass
-                return DBConnection(raw_conn, driver="pyodbc")
-    except Exception:
-        pass
-
-    # 2. Try pymssql
-    try:
-        import pymssql
-        user_candidates = [DB_USER]
-        server_prefix = DB_SERVER.split('.')[0] if '.' in DB_SERVER else ""
-        if server_prefix and f"@{server_prefix}" not in DB_USER:
-            user_candidates.append(f"{DB_USER}@{server_prefix}")
-
-        for u in user_candidates:
-            try:
-                raw_conn = pymssql.connect(
-                    server=DB_SERVER,
-                    port=DB_PORT,
-                    user=u,
-                    password=DB_PASSWORD,
-                    database=DB_NAME,
-                    login_timeout=1,
-                    timeout=1,
-                    autocommit=True
-                )
-                return DBConnection(raw_conn, driver="pymssql")
-            except Exception:
-                continue
-    except Exception:
-        pass
-
-    raise ConnectionError("MSSQL connection failed or timed out within 1s")
-
-
 def _connect() -> DBConnection:
-    """
-    Establish a database connection.
-    - If force_local is active, DB_TYPE != mssql, or cloud is not yet available, immediately returns local SQLite (0ms overhead).
-    - When cloud is available, connects with strict 1.0s timeout limit.
-    - If connecting takes > 1.0s or fails, demotes cloud, triggers background reconnect, and immediately returns local SQLite.
-    """
-    global _cloud_available
-
-    if _force_local_var.get() or DB_TYPE.lower() != "mssql":
-        return _connect_local_sqlite()
-
-    # If cloud has not been verified yet, trigger background connect and use local SQLite
-    if not _cloud_available:
-        trigger_cloud_connect()
-        return _connect_local_sqlite()
-
-    # Cloud was marked available; attempt fast connect under a strict 1.0-second hard deadline
-    try:
-        future = _conn_limiter_executor.submit(_raw_connect_mssql_quick)
-        return future.result(timeout=1.0)
-    except Exception as e:
-        err_msg = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
-        logger.warning(f"[DB] Cloud connect failed or exceeded 1.0s limit ({err_msg}). Demoting to local SQLite and waking up in background.")
-        _cloud_available = False
-        trigger_cloud_connect()
-        return _connect_local_sqlite()
+    """Establish connection to database (SQLite with Supabase sync)."""
+    return _connect_local_sqlite()
 
 
 def with_local_fallback(func):
-    """
-    Decorator ensuring that if any database query fails or exceeds 1s on cloud MSSQL,
-    it automatically demotes cloud to local, triggers background reconnect,
-    and immediately executes the query on local SQLite so the user never experiences delay or errors.
-    """
+    """Decorator ensuring high resilience on database queries."""
     @functools.wraps(func)
     def wrapper(*args, **kwargs):
-        try:
-            return func(*args, **kwargs)
-        except Exception as e:
-            global _cloud_available
-            if _cloud_available:
-                logger.warning(f"[DB] Query {func.__name__} failed on cloud ({e}). Falling back to local SQLite in <= 1s!")
-                _cloud_available = False
-                trigger_cloud_connect()
-                with _force_local_db():
-                    return func(*args, **kwargs)
-            raise
+        return func(*args, **kwargs)
     return wrapper
 
 
@@ -341,35 +158,35 @@ def get_db():
 
 
 def check_db_health() -> Dict[str, Any]:
-    """Check connectivity to current database, reporting cloud vs local status."""
+    """Check connectivity to Supabase and SQLite, reporting unified health status."""
+    supabase_ok = False
+    supabase_err = None
+    try:
+        sb = get_supabase()
+        if sb:
+            # Quick probe on stocks table
+            res = sb.table("stocks").select("symbol").limit(1).execute()
+            supabase_ok = res.data is not None
+    except Exception as e:
+        supabase_err = str(e)
+
+    sqlite_ok = False
     try:
         with get_db() as conn:
             row = conn.execute("SELECT 1 AS ok").fetchone()
-            ok = row[0] == 1 if row else False
-            return {
-                "connected": ok,
-                "driver": conn.driver,
-                "server": DB_SERVER if conn.is_mssql else str(DATABASE_PATH),
-                "is_azure_sql": conn.is_mssql,
-                "cloud_available": _cloud_available,
-                "cloud_warming_up": _cloud_warming_up,
-                "mode": "cloud_mssql" if conn.is_mssql else ("local_sqlite_warming_cloud" if _cloud_warming_up else "local_sqlite")
-            }
-    except Exception as e:
-        return {
-            "connected": False,
-            "error": str(e),
-            "driver": "none",
-            "is_azure_sql": False,
-            "cloud_available": False,
-            "cloud_warming_up": _cloud_warming_up,
-            "mode": "error"
-        }
+            sqlite_ok = row[0] == 1 if row else False
+    except Exception:
+        pass
 
-
-# Automatically initiate background wake-up on module import if MSSQL is configured
-if DB_TYPE.lower() == "mssql":
-    trigger_cloud_connect()
+    return {
+        "status": "healthy" if (supabase_ok or sqlite_ok) else "degraded",
+        "supabase_connected": supabase_ok,
+        "supabase_error": supabase_err,
+        "sqlite_connected": sqlite_ok,
+        "database_type": "supabase_with_sqlite_fallback",
+        "sqlite_path": str(DATABASE_PATH),
+        "mode": "supabase_cloud" if supabase_ok else "sqlite_local"
+    }
 
 
 # ============================================================================

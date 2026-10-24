@@ -3,11 +3,16 @@ Market News Router (Finnhub API)
 Provides endpoints for latest market news across categories with pagination.
 """
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends
 from typing import Optional
+from ..core.security import get_current_user
 from ..services.news_service import get_paginated_market_news
 
-router = APIRouter(prefix="/api/news", tags=["Market News"])
+router = APIRouter(
+    prefix="/api/news",
+    tags=["Market News"],
+    dependencies=[Depends(get_current_user)]
+)
 
 
 @router.get("/market")

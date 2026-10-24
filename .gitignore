@@ -61,3 +61,4 @@ test_*
 verify_*
 test*
 .gemini*
+supabase/*

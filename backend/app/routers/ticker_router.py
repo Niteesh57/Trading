@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Optional
+from ..core.security import get_current_user
 from ..services.yfinance_service import (
     get_ticker_history,
     get_ticker_overview,
@@ -12,7 +13,11 @@ from ..services.yfinance_service import (
     sanitize_for_json
 )
 
-router = APIRouter(prefix="/api/ticker", tags=["Yahoo Finance Ticker Intelligence"])
+router = APIRouter(
+    prefix="/api/ticker",
+    tags=["Yahoo Finance Ticker Intelligence"],
+    dependencies=[Depends(get_current_user)]
+)
 
 @router.get("/{symbol}/history")
 def get_history_endpoint(

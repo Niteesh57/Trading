@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Optional
+from ..core.security import get_current_user
 from ..services.indices_service import (
     get_all_indices_summary,
     get_market_status,
@@ -17,7 +18,11 @@ from ..services.screener_service import (
     get_industry_intelligence,
 )
 
-router = APIRouter(prefix="/api/indices", tags=["Benchmark Indices Intelligence"])
+router = APIRouter(
+    prefix="/api/indices",
+    tags=["Benchmark Indices Intelligence"],
+    dependencies=[Depends(get_current_user)]
+)
 
 
 @router.get("/movers")

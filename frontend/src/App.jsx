@@ -4,6 +4,10 @@ import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
 import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
+import { useAuth } from './context/AuthContext';
+import AuthModal from './components/auth/AuthModal';
+import ChangePasswordModal from './components/auth/ChangePasswordModal';
+import { useIndicatorSettings } from './hooks/useIndicatorSettings';
 
 // ─── Lazy-loaded heavy views (only parsed when first rendered) ───────────────
 const TradingChart       = lazy(() => import('./components/TradingChart'));
@@ -230,11 +234,28 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [currentView, activeSymbol, scrollToTop]);
 
-  // Indicator Center Modal (MUI / Untitled UI style centered dialog)
-  const [isIndicatorModalOpen, setIsIndicatorModalOpen] = useState(false);
+  // Authentication state & modal controls
+  const {
+    user,
+    isAuthenticated,
+    isLoading: isAuthLoading,
+    isAuthModalOpen,
+    authModalTab,
+    closeAuthModal,
+    openAuthModal,
+    isChangePasswordOpen,
+    closeChangePassword,
+  } = useAuth();
 
-  // Active Technical Indicators across the app (None active by default)
-  const [activeIndicators, setActiveIndicators] = useState({});
+  // Technical Indicators state & presets hook
+  const {
+    activeIndicators,
+    isIndicatorModalOpen,
+    setIsIndicatorModalOpen,
+    toggleIndicator: handleToggleIndicator,
+    resetIndicators: handleResetIndicators,
+    applyPreset: handleApplyPreset,
+  } = useIndicatorSettings();
 
   // Timeframe: 6mo by default
   const [currentPeriod, setCurrentPeriod] = useState(initial.period);
@@ -255,6 +276,7 @@ export default function App() {
 
   // Load summary and market status
   const loadIndicesData = useCallback(async () => {
+    if (!isAuthenticated) return;
     try {
       const [summaryRes, statusRes] = await Promise.all([
         getIndicesSummary(),
@@ -265,7 +287,7 @@ export default function App() {
     } catch (err) {
       console.error('Failed to load indices summary:', err);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     loadIndicesData();
@@ -606,6 +628,7 @@ export default function App() {
 
   // 1. Fetch Universe Stocks whenever selectedIndex or selectedTier or navSection changes
   useEffect(() => {
+    if (!isAuthenticated) return;
     const controller = new AbortController();
 
     async function loadUniverseData() {
@@ -630,10 +653,11 @@ export default function App() {
 
     loadUniverseData();
     return () => { controller.abort(); };
-  }, [selectedIndex, selectedTier, navSection]);
+  }, [selectedIndex, selectedTier, navSection, isAuthenticated]);
 
   // 2. Fetch Overview & History whenever activeSymbol changes
   useEffect(() => {
+    if (!isAuthenticated) return;
     const controller = new AbortController();
 
     async function loadCoreData() {
@@ -668,7 +692,7 @@ export default function App() {
 
     loadCoreData();
     return () => { controller.abort(); };
-  }, [activeSymbol]);
+  }, [activeSymbol, isAuthenticated]);
 
   // 2b. Real-time Live Market WebSocket Stream (TradingView Feed)
   const [latestLiveTick, setLatestLiveTick] = useState(null);
@@ -772,43 +796,7 @@ export default function App() {
     return () => { controller.abort(); };
   }, [activeTab, activeSymbol, optionsData, financials, analystData, estimatesData, newsData, holdersData]);
 
-  // 5. Indicator Toggle & Presets Handlers
-  const handleToggleIndicator = (indicatorId) => {
-    setActiveIndicators((prev) => ({
-      ...prev,
-      [indicatorId]: !prev[indicatorId],
-    }));
-  };
 
-  const handleResetIndicators = () => {
-    setActiveIndicators({});
-  };
-
-  const handleApplyPreset = (presetType) => {
-    if (presetType === 'classic') {
-      setActiveIndicators({
-        sma20: true,
-        sma50: true,
-        volume: true,
-        rsi: true,
-      });
-    } else if (presetType === 'volatility') {
-      setActiveIndicators({
-        Bollinger_Bands: true,
-        Average_True_Range: true,
-        Bollinger_Bands_Width: true,
-        volume: true,
-      });
-    } else if (presetType === 'momentum') {
-      setActiveIndicators({
-        MACD: true,
-        rsi: true,
-        Awesome_Oscillator: true,
-        CCI: true,
-        volume: true,
-      });
-    }
-  };
 
   // Option Expiration change
   const handleSelectExpiration = async (expDate) => {
@@ -1008,8 +996,91 @@ export default function App() {
         navSection={navSection}
       />
 
-      {/* Main Layout Area */}
-      <div className="main-layout">
+      {/* If Unauthenticated: Display Locked Terminal Screen */}
+      {!isAuthenticated && !isAuthLoading ? (
+        <div className="auth-locked-screen" style={{
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'center',
+          justifyContent: 'center',
+          minHeight: 'calc(100vh - 72px)',
+          padding: '32px 20px',
+          textAlign: 'center',
+          position: 'relative',
+          background: 'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(0, 122, 255, 0.15), transparent 70%)'
+        }}>
+          <div style={{
+            maxWidth: '500px',
+            padding: '44px 36px',
+            backgroundColor: 'rgba(18, 22, 32, 0.85)',
+            border: '1px solid rgba(255, 255, 255, 0.14)',
+            borderRadius: '28px',
+            backdropFilter: 'blur(24px)',
+            WebkitBackdropFilter: 'blur(24px)',
+            boxShadow: '0 32px 80px rgba(0, 0, 0, 0.75)'
+          }}>
+            <div style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: '58px',
+              height: '58px',
+              borderRadius: '20px',
+              background: 'linear-gradient(135deg, rgba(0, 122, 255, 0.25), rgba(88, 86, 214, 0.25))',
+              border: '1px solid rgba(0, 122, 255, 0.45)',
+              marginBottom: '18px'
+            }}>
+              <ShieldCheck size={32} color="#007aff" />
+            </div>
+
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 10px', letterSpacing: '-0.02em' }}>
+              QuantPulse Terminal
+            </h2>
+            <p style={{ fontSize: '0.88rem', color: 'rgba(255, 255, 255, 0.65)', lineHeight: 1.55, margin: '0 0 26px' }}>
+              Sign in to unlock real-time market momentum scanners, institutional technical indicators, hedge fund portfolio tracking, and options intelligence.
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <button
+                onClick={() => openAuthModal('login')}
+                style={{
+                  padding: '12px 20px',
+                  borderRadius: '12px',
+                  border: 'none',
+                  background: 'linear-gradient(135deg, #007aff, #0051d4)',
+                  color: '#ffffff',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  boxShadow: '0 4px 18px rgba(0, 122, 255, 0.38)',
+                  transition: 'all 0.2s'
+                }}
+              >
+                Sign In to Access Terminal
+              </button>
+
+              <button
+                onClick={() => openAuthModal('register')}
+                style={{
+                  padding: '12px 20px',
+                  borderRadius: '12px',
+                  border: '1px solid rgba(255, 255, 255, 0.15)',
+                  background: 'rgba(255, 255, 255, 0.06)',
+                  color: '#f8fafc',
+                  fontSize: '0.92rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  transition: 'all 0.2s'
+                }}
+              >
+                Create Free Account
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        /* Main Layout Area */
+        <div className="main-layout">
         {/* Mobile only: tap the scrim to dismiss the navigation drawer */}
         {isSidebarOpen && (
           <div className="mobile-scrim" onClick={() => setIsSidebarOpen(false)} />
@@ -1262,6 +1333,7 @@ export default function App() {
           )}
         </main>
       </div>
+      )}
 
       {/* Technical Indicators Popup Modal — lazy loaded, only when opened */}
       {isIndicatorModalOpen && (
@@ -1278,6 +1350,19 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      {/* Authentication Modal */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={closeAuthModal}
+        initialTab={authModalTab}
+      />
+
+      {/* Change Password Modal */}
+      <ChangePasswordModal
+        isOpen={isChangePasswordOpen}
+        onClose={closeChangePassword}
+      />
     </div>
   );
 }

@@ -19,6 +19,7 @@ import {
 import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
+import UserProfileMenu from './auth/UserProfileMenu';
 
 export default function Header({
   activeSymbol,
@@ -247,8 +248,8 @@ export default function Header({
         )}
       </div>
 
-      {/* Right Controls: GlacialSwitch View Switcher */}
-      <div className="header-right-group">
+      {/* Right Controls: GlacialSwitch View Switcher & User Profile */}
+      <div className="header-right-group" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
         {/* ── Tactile Glass Sliding View Switcher (Image 1 style) ── */}
         <GlacialSwitch
           options={viewOptions}
@@ -260,6 +261,9 @@ export default function Header({
           size="sm"
           accentColor="blue"
         />
+
+        {/* ── User Authentication Profile Menu ── */}
+        <UserProfileMenu />
       </div>
     </header>
   );
