@@ -46,14 +46,24 @@ export function useIndicatorSettings() {
 
   const applyPreset = useCallback((preset) => {
     let presetConfig = {};
-    if (preset === 'classic') {
-      presetConfig = { sma20: true, sma50: true, sma200: true, rsi: true, volume_sma20: true };
-    } else if (preset === 'volatility') {
-      presetConfig = { bollinger: true, atr: true, volume_sma20: true };
-    } else if (preset === 'momentum') {
-      presetConfig = { rsi: true, macd: true, stochastic: true, volume_sma20: true };
-    } else if (preset === 'trend') {
-      presetConfig = { supertrend: true, ema20: true, sma50: true, sma200: true, volume_sma20: true };
+    if (!preset) return;
+
+    if (typeof preset === 'string') {
+      if (preset === 'classic') {
+        presetConfig = { sma20: true, sma50: true, sma200: true, rsi: true, volume_sma20: true };
+      } else if (preset === 'volatility') {
+        presetConfig = { bollinger: true, atr: true, volume_sma20: true };
+      } else if (preset === 'momentum') {
+        presetConfig = { rsi: true, macd: true, stochastic: true, volume_sma20: true };
+      } else if (preset === 'trend') {
+        presetConfig = { supertrend: true, ema20: true, sma50: true, sma200: true, volume_sma20: true };
+      }
+    } else if (typeof preset === 'object') {
+      if (preset.config) {
+        presetConfig = typeof preset.config === 'string' ? JSON.parse(preset.config) : preset.config;
+      } else {
+        presetConfig = preset;
+      }
     }
 
     setActiveIndicators(presetConfig);

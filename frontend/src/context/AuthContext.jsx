@@ -6,36 +6,30 @@ const AuthContext = createContext(null);
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => authService.getToken());
   const [user, setUser] = useState(() => authService.getCachedUser());
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [authModalTab, setAuthModalTab] = useState('login'); // 'login' | 'register'
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
 
-  // Initialize session from API
+  // Initialize and verify session in background without blocking UI
   useEffect(() => {
     let mounted = true;
     async function initAuth() {
+      const storedToken = authService.getToken();
+      if (!storedToken) return;
       try {
-        const storedToken = authService.getToken();
-        if (storedToken) {
-          const profile = await authService.getCurrentUser();
-          if (mounted) {
-            if (profile) {
-              setUser(profile);
-              setToken(storedToken);
-            } else {
-              setUser(null);
-              setToken(null);
-            }
-          }
+        const profile = await authService.getCurrentUser();
+        if (mounted && profile) {
+          setUser(profile);
+          setToken(storedToken);
+          authService.setSession(storedToken, profile);
         }
       } catch (err) {
         if (mounted) {
+          authService.clearSession();
           setUser(null);
           setToken(null);
         }
-      } finally {
-        if (mounted) setIsLoading(false);
       }
     }
 
@@ -46,7 +40,7 @@ export function AuthProvider({ children }) {
       authService.clearSession();
       setUser(null);
       setToken(null);
-      setIsAuthModalOpen(true);
+      setIsAuthModalOpen(false);
     };
 
     window.addEventListener('auth:unauthorized', handleUnauthorized);
@@ -93,7 +87,7 @@ export function AuthProvider({ children }) {
     authService.clearSession();
     setUser(null);
     setToken(null);
-    setIsAuthModalOpen(true);
+    setIsAuthModalOpen(false);
   }, []);
 
   const changePassword = useCallback(async (oldPassword, newPassword) => {

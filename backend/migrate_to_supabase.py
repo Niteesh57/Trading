@@ -60,7 +60,13 @@ TABLE_ORDER = [
     "investor_profiles",
     "investor_holdings",
     "investor_activity",
-    "index_analytics_cache"
+    "index_analytics_cache",
+    "users",
+    "user_watchlists",
+    "user_portfolios",
+    "user_portfolio_positions",
+    "user_indicator_presets",
+    "user_audit_logs"
 ]
 
 

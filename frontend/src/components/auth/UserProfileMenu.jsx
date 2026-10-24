@@ -1,8 +1,17 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User, LogOut, KeyRound, Shield, LogIn, ChevronDown } from 'lucide-react';
+import {
+  User,
+  LogOut,
+  KeyRound,
+  LogIn,
+  ChevronDown,
+  Star,
+  Briefcase,
+  TrendingUp
+} from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 
-export default function UserProfileMenu() {
+export default function UserProfileMenu({ onOpenUserModal, onNavigateAccount }) {
   const { user, isAuthenticated, logout, openAuthModal, openChangePassword } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef(null);
@@ -22,6 +31,15 @@ export default function UserProfileMenu() {
     };
   }, [isOpen]);
 
+  const handleSelectSection = (sectionTab) => {
+    setIsOpen(false);
+    if (onNavigateAccount) {
+      onNavigateAccount(sectionTab);
+    } else if (onOpenUserModal) {
+      onOpenUserModal(sectionTab);
+    }
+  };
+
   if (!isAuthenticated || !user) {
     return (
       <button
@@ -31,26 +49,23 @@ export default function UserProfileMenu() {
           alignItems: 'center',
           gap: '8px',
           padding: '6px 14px',
-          backgroundColor: 'rgba(0, 122, 255, 0.15)',
-          border: '1px solid rgba(0, 122, 255, 0.4)',
+          backgroundColor: '#242424',
+          border: '1px solid rgba(255, 255, 255, 0.12)',
           borderRadius: '999px',
-          color: '#38bdf8',
+          color: '#ffffff',
           fontSize: '0.82rem',
           fontWeight: 600,
           cursor: 'pointer',
-          transition: 'all 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
-          boxShadow: '0 2px 8px rgba(0, 122, 255, 0.2)'
+          transition: 'all 0.15s ease'
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.backgroundColor = 'rgba(0, 122, 255, 0.28)';
-          e.currentTarget.style.transform = 'translateY(-1px)';
+          e.currentTarget.style.backgroundColor = '#2a2a2a';
         }}
         onMouseLeave={(e) => {
-          e.currentTarget.style.backgroundColor = 'rgba(0, 122, 255, 0.15)';
-          e.currentTarget.style.transform = 'none';
+          e.currentTarget.style.backgroundColor = '#242424';
         }}
       >
-        <LogIn size={14} />
+        <LogIn size={14} color="#ffffff" />
         <span>Sign In</span>
       </button>
     );
@@ -67,19 +82,27 @@ export default function UserProfileMenu() {
           alignItems: 'center',
           gap: '8px',
           padding: '4px 10px 4px 5px',
-          backgroundColor: 'rgba(255, 255, 255, 0.06)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
+          backgroundColor: '#1c1c1c',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
           borderRadius: '999px',
-          color: 'var(--text-main, #ffffff)',
+          color: '#ffffff',
           cursor: 'pointer',
-          transition: 'all 0.18s'
+          transition: 'all 0.15s ease'
+        }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.backgroundColor = '#242424';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.backgroundColor = '#1c1c1c';
         }}
       >
+        {/* Monochromatic Institutional Avatar Badge (Zero Blue) */}
         <div style={{
           width: '26px',
           height: '26px',
           borderRadius: '50%',
-          background: 'linear-gradient(135deg, #007aff, #5856d6)',
+          backgroundColor: '#2e2e2e',
+          border: '1px solid rgba(255, 255, 255, 0.16)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -89,81 +112,160 @@ export default function UserProfileMenu() {
         }}>
           {initial}
         </div>
-        <span style={{ fontSize: '0.82rem', fontWeight: 600, maxWidth: '110px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+        <span style={{
+          fontSize: '0.82rem',
+          fontWeight: 600,
+          maxWidth: '110px',
+          overflow: 'hidden',
+          textOverflow: 'ellipsis',
+          whiteSpace: 'nowrap',
+          color: '#ffffff'
+        }}>
           {user.username || user.email}
         </span>
-        <ChevronDown size={14} style={{ color: 'var(--text-muted, #94a3b8)', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }} />
+        <ChevronDown size={14} style={{ color: '#94a3b8', transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }} />
       </button>
 
-      {/* Dropdown Menu */}
+      {/* Pure Institutional Dark Dropdown Menu (Zero Blue) */}
       {isOpen && (
         <div style={{
           position: 'absolute',
           right: 0,
           top: 'calc(100% + 8px)',
-          width: '220px',
-          backgroundColor: 'rgba(18, 22, 32, 0.96)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '16px',
-          padding: '8px',
-          boxShadow: '0 16px 40px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.05)',
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
+          width: '230px',
+          backgroundColor: '#181818',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          borderRadius: '12px',
+          padding: '6px',
+          boxShadow: '0 12px 32px rgba(0, 0, 0, 0.75)',
           zIndex: 9999
         }}>
-          <div style={{ padding: '8px 10px 10px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', marginBottom: '6px' }}>
-            <div style={{ fontSize: '0.84rem', fontWeight: 700, color: '#f8fafc' }}>
+          {/* User Info (NO 'AUTHENTICATED' badge as requested) */}
+          <div style={{
+            padding: '10px 10px 8px',
+            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+            marginBottom: '4px'
+          }}>
+            <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#ffffff' }}>
               {user.full_name || user.username}
             </div>
-            <div style={{ fontSize: '0.74rem', color: 'rgba(255, 255, 255, 0.5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {user.email}
-            </div>
             <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              marginTop: '6px',
-              padding: '2px 8px',
-              borderRadius: '999px',
-              backgroundColor: 'rgba(16, 185, 129, 0.15)',
-              border: '1px solid rgba(16, 185, 129, 0.3)',
-              color: '#34d399',
-              fontSize: '0.68rem',
-              fontWeight: 700
+              fontSize: '0.74rem',
+              color: '#94a3b8',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
+              marginTop: '2px'
             }}>
-              <Shield size={10} />
-              <span>AUTHENTICATED</span>
+              {user.email}
             </div>
           </div>
 
+          {/* Quick-Access Platform Features */}
           <button
-            onClick={() => {
-              setIsOpen(false);
-              openChangePassword();
-            }}
+            onClick={() => handleSelectSection('watchlists')}
             style={{
               width: '100%',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '10px',
               padding: '8px 10px',
               borderRadius: '8px',
               border: 'none',
               backgroundColor: 'transparent',
-              color: 'rgba(255, 255, 255, 0.85)',
+              color: '#e2e8f0',
               fontSize: '0.82rem',
               fontWeight: 500,
               cursor: 'pointer',
               textAlign: 'left',
-              transition: 'background-color 0.15s'
+              transition: 'background-color 0.12s ease'
             }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(255, 255, 255, 0.08)'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#242424'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
           >
-            <KeyRound size={15} color="#c084fc" />
+            <Star size={14} color="#94a3b8" />
+            <span>My Watchlists</span>
+          </button>
+
+          <button
+            onClick={() => handleSelectSection('portfolios')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: '#e2e8f0',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              textAlign: 'left',
+              transition: 'background-color 0.12s ease'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#242424'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+          >
+            <Briefcase size={14} color="#94a3b8" />
+            <span>My Portfolios</span>
+          </button>
+
+          <button
+            onClick={() => handleSelectSection('monthly-pnl')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: '#e2e8f0',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              textAlign: 'left',
+              transition: 'background-color 0.12s ease'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#242424'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+          >
+            <TrendingUp size={14} color="#94a3b8" />
+            <span>Monthly Gains & Losses</span>
+          </button>
+
+          <div style={{ height: '1px', backgroundColor: 'rgba(255, 255, 255, 0.08)', margin: '4px 0' }} />
+
+          {/* Change Password */}
+          <button
+            onClick={() => handleSelectSection('password')}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '10px',
+              padding: '8px 10px',
+              borderRadius: '8px',
+              border: 'none',
+              backgroundColor: 'transparent',
+              color: '#e2e8f0',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+              cursor: 'pointer',
+              textAlign: 'left',
+              transition: 'background-color 0.12s ease'
+            }}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#242424'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+          >
+            <KeyRound size={14} color="#94a3b8" />
             <span>Change Password</span>
           </button>
 
+          {/* Sign Out */}
           <button
             onClick={() => {
               setIsOpen(false);
@@ -173,23 +275,22 @@ export default function UserProfileMenu() {
               width: '100%',
               display: 'flex',
               alignItems: 'center',
-              gap: '8px',
+              gap: '10px',
               padding: '8px 10px',
               borderRadius: '8px',
               border: 'none',
               backgroundColor: 'transparent',
-              color: '#f87171',
+              color: '#ef4444',
               fontSize: '0.82rem',
               fontWeight: 500,
               cursor: 'pointer',
               textAlign: 'left',
-              marginTop: '2px',
-              transition: 'background-color 0.15s'
+              transition: 'background-color 0.12s ease'
             }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.12)'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(239, 68, 68, 0.12)'; }}
+            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
           >
-            <LogOut size={15} />
+            <LogOut size={14} color="#ef4444" />
             <span>Sign Out</span>
           </button>
         </div>

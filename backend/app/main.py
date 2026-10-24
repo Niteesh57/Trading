@@ -15,6 +15,8 @@ from .routers.websocket_router import router as websocket_router
 from .routers.scanner_router import router as scanner_router
 from .routers.auth_router import router as auth_router
 from .routers.indicator_router import router as indicator_router
+from .routers.watchlist_router import router as watchlist_router
+from .routers.options_portfolio_router import router as options_portfolio_router
 
 from contextlib import asynccontextmanager
 import threading
@@ -53,6 +55,8 @@ app.add_middleware(
 # Include Routers
 app.include_router(auth_router)
 app.include_router(indicator_router)
+app.include_router(watchlist_router)
+app.include_router(options_portfolio_router)
 app.include_router(stocks_router)
 app.include_router(ticker_router)
 app.include_router(indices_router)

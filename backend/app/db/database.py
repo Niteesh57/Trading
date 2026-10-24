@@ -88,6 +88,14 @@ class DBCursor:
     def fetchall(self):
         return self.cur.fetchall()
 
+    @property
+    def lastrowid(self):
+        return getattr(self.cur, "lastrowid", None)
+
+    @property
+    def rowcount(self):
+        return getattr(self.cur, "rowcount", -1)
+
 
 class DBConnection:
     """Universal SQLite / Database connection wrapper."""

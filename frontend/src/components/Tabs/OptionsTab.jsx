@@ -18,6 +18,8 @@ const OptionsGraphs = lazy(() => import('./OptionsGraphs'));
 import { GlassDropdown } from '../ui_layouts/GlassDropdown';
 import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
 import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
+import { useAuth } from '../../context/AuthContext';
+import OptionTradeModal from '../options/OptionTradeModal';
 
 export default function OptionsTab({
   symbol = 'NVDA',
@@ -26,6 +28,25 @@ export default function OptionsTab({
   onSelectExpiration,
   loading,
 }) {
+  const { isAuthenticated, openAuthModal } = useAuth();
+  const [selectedTradeContract, setSelectedTradeContract] = useState(null);
+  const [isTradeModalOpen, setIsTradeModalOpen] = useState(false);
+
+  const handleOpenTrade = (contractData, optionType, strike) => {
+    if (!isAuthenticated) {
+      openAuthModal('login');
+      return;
+    }
+    setSelectedTradeContract({
+      symbol: symbol,
+      option_type: optionType,
+      strike_price: strike,
+      expiration_date: selected_expiration,
+      lastPrice: contractData?.lastPrice || contractData?.ask || contractData?.bid || 1.00
+    });
+    setIsTradeModalOpen(true);
+  };
+
   const [activeViewMode, setActiveViewMode] = useState(() => {
     try {
       return localStorage.getItem('quantpulse_options_viewmode') || 'graphs';
@@ -398,18 +419,19 @@ export default function OptionsTab({
               <table className="styled-data-table">
                 <thead>
                   <tr>
-                    <th colSpan={6} style={{ textAlign: 'center', backgroundColor: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', borderRight: '1px solid #27272a', fontWeight: 700 }}>
+                    <th colSpan={7} style={{ textAlign: 'center', backgroundColor: 'rgba(34, 197, 94, 0.12)', color: '#22c55e', borderRight: '1px solid #27272a', fontWeight: 700 }}>
                       CALL OPTIONS
                     </th>
                     <th style={{ textAlign: 'center', backgroundColor: '#16161a', color: '#ffffff', fontWeight: 800 }}>
                       STRIKE
                     </th>
-                    <th colSpan={6} style={{ textAlign: 'center', backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', fontWeight: 700 }}>
+                    <th colSpan={7} style={{ textAlign: 'center', backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#ef4444', fontWeight: 700 }}>
                       PUT OPTIONS
                     </th>
                   </tr>
                   <tr>
                     {/* Calls */}
+                    <th style={{ textAlign: 'center', width: '56px' }}>Trade</th>
                     <th>Last</th>
                     <th>Bid / Ask</th>
                     <th>Change %</th>
@@ -425,12 +447,13 @@ export default function OptionsTab({
                     <th>Vol</th>
                     <th>OI</th>
                     <th>IV %</th>
+                    <th style={{ textAlign: 'center', width: '56px' }}>Trade</th>
                   </tr>
                 </thead>
                 <tbody>
                   {sortedStrikes.length === 0 ? (
                     <tr>
-                      <td colSpan={13} style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary)' }}>
+                      <td colSpan={15} style={{ textAlign: 'center', padding: '2.5rem 1rem', color: 'var(--text-secondary)' }}>
                         No option contracts found for the current strike filter. Switch to <strong>All Strikes</strong> to view the full chain.
                       </td>
                     </tr>
@@ -442,6 +465,30 @@ export default function OptionsTab({
 
                       return (
                         <tr key={row.strike} style={{ backgroundColor: isATM ? '#18181c' : undefined }}>
+                        {/* Call Trade Button */}
+                        <td style={{ textAlign: 'center', backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
+                          {call ? (
+                            <button
+                              onClick={() => handleOpenTrade(call, 'CALL', row.strike)}
+                              title="Trade Call Option"
+                              style={{
+                                padding: '2px 7px',
+                                fontSize: '0.64rem',
+                                fontWeight: 700,
+                                backgroundColor: '#18181b',
+                                color: '#22c55e',
+                                border: '1px solid rgba(34, 197, 94, 0.4)',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                transition: 'all 0.12s ease'
+                              }}
+                              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#22c55e'; e.currentTarget.style.color = '#000000'; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#18181b'; e.currentTarget.style.color = '#22c55e'; }}
+                            >
+                              + Trade
+                            </button>
+                          ) : '—'}
+                        </td>
                         {/* Call Columns */}
                         <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, backgroundColor: call?.inTheMoney ? 'rgba(34, 197, 94, 0.08)' : undefined }}>
                           {call ? formatCurrency(call.lastPrice) : '—'}
@@ -486,6 +533,30 @@ export default function OptionsTab({
                         <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
                           {put?.impliedVolatility ? `${(put.impliedVolatility * 100).toFixed(1)}%` : '—'}
                         </td>
+                        {/* Put Trade Button */}
+                        <td style={{ textAlign: 'center', backgroundColor: put?.inTheMoney ? 'rgba(239, 68, 68, 0.08)' : undefined }}>
+                          {put ? (
+                            <button
+                              onClick={() => handleOpenTrade(put, 'PUT', row.strike)}
+                              title="Trade Put Option"
+                              style={{
+                                padding: '2px 7px',
+                                fontSize: '0.64rem',
+                                fontWeight: 700,
+                                backgroundColor: '#18181b',
+                                color: '#ef4444',
+                                border: '1px solid rgba(239, 68, 68, 0.4)',
+                                borderRadius: '4px',
+                                cursor: 'pointer',
+                                transition: 'all 0.12s ease'
+                              }}
+                              onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#ef4444'; e.currentTarget.style.color = '#000000'; }}
+                              onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = '#18181b'; e.currentTarget.style.color = '#ef4444'; }}
+                            >
+                              + Trade
+                            </button>
+                          ) : '—'}
+                        </td>
                       </tr>
                     );
                   })
@@ -512,6 +583,7 @@ export default function OptionsTab({
                     <th>Open Interest</th>
                     <th>Implied Volatility</th>
                     <th>Moneyness</th>
+                    <th style={{ textAlign: 'center', width: '60px' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -554,6 +626,23 @@ export default function OptionsTab({
                             {isITM ? 'ITM' : 'OTM'}
                           </span>
                         </td>
+                        <td style={{ textAlign: 'center' }}>
+                          <button
+                            onClick={() => handleOpenTrade(c, optionTypeView === 'calls' ? 'CALL' : 'PUT', c.strike)}
+                            style={{
+                              padding: '3px 8px',
+                              fontSize: '0.68rem',
+                              fontWeight: 700,
+                              backgroundColor: '#ffffff',
+                              color: '#000000',
+                              border: 'none',
+                              borderRadius: '4px',
+                              cursor: 'pointer'
+                            }}
+                          >
+                            + Trade
+                          </button>
+                        </td>
                       </tr>
                     );
                   })}
@@ -563,6 +652,14 @@ export default function OptionsTab({
           </div>
         )
       )}
+
+      {/* 1-Click Option Trade Modal */}
+      <OptionTradeModal
+        isOpen={isTradeModalOpen}
+        onClose={() => setIsTradeModalOpen(false)}
+        contract={selectedTradeContract}
+        onTradeSuccess={() => {}}
+      />
     </div>
   );
 }

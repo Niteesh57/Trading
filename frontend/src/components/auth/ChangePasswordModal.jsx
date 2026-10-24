@@ -72,10 +72,10 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
         style={{
           width: '100%',
           maxWidth: '420px',
-          backgroundColor: 'rgba(18, 22, 32, 0.92)',
+          backgroundColor: '#181818',
           border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '24px',
-          boxShadow: '0 24px 64px -12px rgba(0, 0, 0, 0.8)',
+          borderRadius: '16px',
+          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)',
           overflow: 'hidden',
           position: 'relative'
         }}
@@ -108,17 +108,17 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
             justifyContent: 'center',
             width: '46px',
             height: '46px',
-            borderRadius: '14px',
-            background: 'rgba(168, 85, 247, 0.18)',
-            border: '1px solid rgba(168, 85, 247, 0.35)',
+            borderRadius: '12px',
+            background: '#242424',
+            border: '1px solid rgba(255, 255, 255, 0.15)',
             marginBottom: '10px'
           }}>
-            <KeyRound size={24} color="#c084fc" />
+            <KeyRound size={22} color="#ffffff" />
           </div>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 6px' }}>
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#ffffff', margin: '0 0 6px' }}>
             Change Password
           </h3>
-          <p style={{ fontSize: '0.82rem', color: 'rgba(255, 255, 255, 0.6)', margin: 0 }}>
+          <p style={{ fontSize: '0.82rem', color: '#94a3b8', margin: 0 }}>
             Update your account security credentials
           </p>
         </div>
@@ -257,16 +257,16 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
             style={{
               marginTop: '6px',
               padding: '11px',
-              borderRadius: '12px',
+              borderRadius: '8px',
               border: 'none',
-              background: 'linear-gradient(135deg, #a855f7, #7c3aed)',
-              color: '#ffffff',
+              background: '#ffffff',
+              color: '#000000',
               fontSize: '0.88rem',
-              fontWeight: 600,
+              fontWeight: 700,
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
               opacity: isSubmitting ? 0.7 : 1,
-              boxShadow: '0 4px 16px rgba(168, 85, 247, 0.35)',
-              transition: 'all 0.2s'
+              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
+              transition: 'all 0.15s ease'
             }}
           >
             {isSubmitting ? 'Updating Password…' : 'Update Password'}

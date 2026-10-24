@@ -191,6 +191,87 @@ CREATE TABLE IF NOT EXISTS public.index_analytics_cache (
 );
 
 -- ==============================================================================
+-- 2b. User Authentication & Platform Tables
+-- ==============================================================================
+
+-- Users & Profiles
+CREATE TABLE IF NOT EXISTS public.users (
+    id VARCHAR(36) PRIMARY KEY,
+    username VARCHAR(50) UNIQUE NOT NULL,
+    email VARCHAR(120) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    full_name VARCHAR(100),
+    avatar_url TEXT,
+    role VARCHAR(20) DEFAULT 'user',
+    is_active SMALLINT DEFAULT 1,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- User Watchlists
+CREATE TABLE IF NOT EXISTS public.user_watchlists (
+    id BIGSERIAL PRIMARY KEY,
+    user_id VARCHAR(36) NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL DEFAULT 'My Watchlist',
+    symbols TEXT[] DEFAULT ARRAY[]::TEXT[],
+    is_default SMALLINT DEFAULT 1,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_user_watchlist_name UNIQUE (user_id, name)
+);
+
+-- User Virtual Portfolios
+CREATE TABLE IF NOT EXISTS public.user_portfolios (
+    id BIGSERIAL PRIMARY KEY,
+    user_id VARCHAR(36) NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL DEFAULT 'Main Portfolio',
+    currency VARCHAR(10) DEFAULT 'USD',
+    initial_balance DOUBLE PRECISION DEFAULT 100000.0,
+    cash_balance DOUBLE PRECISION DEFAULT 100000.0,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_user_portfolio_name UNIQUE (user_id, name)
+);
+
+-- User Portfolio Positions
+CREATE TABLE IF NOT EXISTS public.user_portfolio_positions (
+    position_id BIGSERIAL PRIMARY KEY,
+    portfolio_id BIGINT NOT NULL REFERENCES public.user_portfolios(id) ON DELETE CASCADE,
+    symbol VARCHAR(50) NOT NULL,
+    shares DOUBLE PRECISION NOT NULL,
+    average_buy_price DOUBLE PRECISION NOT NULL,
+    current_price DOUBLE PRECISION,
+    notes TEXT,
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_portfolio_symbol UNIQUE (portfolio_id, symbol)
+);
+
+-- User Custom Indicator Strategy Presets
+CREATE TABLE IF NOT EXISTS public.user_indicator_presets (
+    preset_id BIGSERIAL PRIMARY KEY,
+    user_id VARCHAR(36) NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    name VARCHAR(100) NOT NULL,
+    indicators JSONB NOT NULL,
+    timeframe VARCHAR(20) DEFAULT '6mo',
+    interval VARCHAR(20) DEFAULT '1d',
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW(),
+    CONSTRAINT uq_user_preset_name UNIQUE (user_id, name)
+);
+
+-- User Audit & Security Activity Logs
+CREATE TABLE IF NOT EXISTS public.user_audit_logs (
+    log_id BIGSERIAL PRIMARY KEY,
+    user_id VARCHAR(36) REFERENCES public.users(id) ON DELETE SET NULL,
+    action VARCHAR(100) NOT NULL,
+    ip_address VARCHAR(45),
+    user_agent TEXT,
+    details JSONB,
+    created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- ==============================================================================
 -- 3. High-Performance Indexes
 -- ==============================================================================
 CREATE INDEX IF NOT EXISTS idx_stocks_name ON public.stocks(name);
@@ -204,6 +285,15 @@ CREATE INDEX IF NOT EXISTS idx_investor_holdings_symbol ON public.investor_holdi
 CREATE INDEX IF NOT EXISTS idx_investor_activity_investor ON public.investor_activity(investor_id);
 CREATE INDEX IF NOT EXISTS idx_investor_activity_symbol ON public.investor_activity(symbol);
 CREATE INDEX IF NOT EXISTS idx_investor_profiles_type ON public.investor_profiles(investor_type);
+
+-- User Indexes
+CREATE INDEX IF NOT EXISTS idx_users_username ON public.users(username);
+CREATE INDEX IF NOT EXISTS idx_users_email ON public.users(email);
+CREATE INDEX IF NOT EXISTS idx_user_watchlists_user ON public.user_watchlists(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_portfolios_user ON public.user_portfolios(user_id);
+CREATE INDEX IF NOT EXISTS idx_portfolio_positions_sym ON public.user_portfolio_positions(symbol);
+CREATE INDEX IF NOT EXISTS idx_user_indicator_presets_user ON public.user_indicator_presets(user_id);
+CREATE INDEX IF NOT EXISTS idx_user_audit_logs_user ON public.user_audit_logs(user_id);
 
 -- Trigram search indexes for rapid symbol & name auto-complete
 CREATE INDEX IF NOT EXISTS idx_stocks_symbol_trgm ON public.stocks USING gin (symbol gin_trgm_ops);
@@ -407,7 +497,13 @@ DECLARE
         'investor_profiles',
         'investor_holdings',
         'investor_activity',
-        'index_analytics_cache'
+        'index_analytics_cache',
+        'users',
+        'user_watchlists',
+        'user_portfolios',
+        'user_portfolio_positions',
+        'user_indicator_presets',
+        'user_audit_logs'
     ];
 BEGIN
     FOREACH tbl IN ARRAY tables LOOP

@@ -97,26 +97,15 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
         style={{
           width: '100%',
-          maxWidth: '440px',
-          backgroundColor: 'rgba(18, 22, 32, 0.88)',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '24px',
-          boxShadow: '0 24px 64px -12px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.05)',
+          maxWidth: '420px',
+          backgroundColor: '#1c1c1c',
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          borderRadius: '14px',
+          boxShadow: '0 24px 64px -12px rgba(0, 0, 0, 0.85)',
           overflow: 'hidden',
           position: 'relative'
         }}
       >
-        {/* Glow ambient header decoration */}
-        <div style={{
-          position: 'absolute',
-          top: 0,
-          left: '20%',
-          right: '20%',
-          height: '2px',
-          background: 'linear-gradient(90deg, transparent, var(--primary, #007aff), transparent)',
-          filter: 'blur(1px)'
-        }} />
-
         {/* Dismiss Button (Only if authenticated or allowed) */}
         {isAuthenticated && (
           <button
@@ -148,19 +137,19 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
             display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            width: '48px',
-            height: '48px',
-            borderRadius: '16px',
-            background: 'linear-gradient(135deg, rgba(0, 122, 255, 0.2), rgba(88, 86, 214, 0.2))',
-            border: '1px solid rgba(0, 122, 255, 0.3)',
+            width: '42px',
+            height: '42px',
+            borderRadius: '10px',
+            background: '#242424',
+            border: '1px solid rgba(255, 255, 255, 0.12)',
             marginBottom: '12px'
           }}>
-            <ShieldCheck size={26} color="#007aff" />
+            <Lock size={20} color="#ffffff" />
           </div>
           <h2 style={{
-            fontSize: '1.35rem',
+            fontSize: '1.25rem',
             fontWeight: 700,
-            color: '#f8fafc',
+            color: '#ffffff',
             margin: '0 0 6px',
             letterSpacing: '-0.02em'
           }}>
@@ -321,12 +310,12 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                 disabled={isSubmitting}
                 style={{
                   marginTop: '6px',
-                  padding: '12px',
-                  borderRadius: '12px',
+                  padding: '11px',
+                  borderRadius: '8px',
                   border: 'none',
-                  background: 'linear-gradient(135deg, #007aff, #0051d4)',
-                  color: '#ffffff',
-                  fontSize: '0.9rem',
+                  backgroundColor: '#ffffff',
+                  color: '#000000',
+                  fontSize: '0.88rem',
                   fontWeight: 600,
                   display: 'flex',
                   alignItems: 'center',
@@ -334,8 +323,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                   gap: '8px',
                   cursor: isSubmitting ? 'not-allowed' : 'pointer',
                   opacity: isSubmitting ? 0.7 : 1,
-                  boxShadow: '0 4px 16px rgba(0, 122, 255, 0.35)',
-                  transition: 'all 0.2s'
+                  transition: 'background-color 0.15s ease'
                 }}
               >
                 {isSubmitting ? (
@@ -477,10 +465,10 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                 style={{
                   marginTop: '8px',
                   padding: '11px',
-                  borderRadius: '12px',
+                  borderRadius: '8px',
                   border: 'none',
-                  background: 'linear-gradient(135deg, #10b981, #059669)',
-                  color: '#ffffff',
+                  backgroundColor: '#ffffff',
+                  color: '#000000',
                   fontSize: '0.88rem',
                   fontWeight: 600,
                   display: 'flex',
@@ -489,8 +477,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
                   gap: '8px',
                   cursor: isSubmitting ? 'not-allowed' : 'pointer',
                   opacity: isSubmitting ? 0.7 : 1,
-                  boxShadow: '0 4px 16px rgba(16, 185, 129, 0.35)',
-                  transition: 'all 0.2s'
+                  transition: 'background-color 0.15s ease'
                 }}
               >
                 {isSubmitting ? (

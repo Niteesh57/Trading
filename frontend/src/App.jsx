@@ -7,6 +7,9 @@ import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 import { useAuth } from './context/AuthContext';
 import AuthModal from './components/auth/AuthModal';
 import ChangePasswordModal from './components/auth/ChangePasswordModal';
+import LoginScreen from './components/auth/LoginScreen';
+import UserPlatformModal from './components/user/UserPlatformModal';
+import UserAccountWorkspace from './components/user/UserAccountWorkspace';
 import { useIndicatorSettings } from './hooks/useIndicatorSettings';
 
 // ─── Lazy-loaded heavy views (only parsed when first rendered) ───────────────
@@ -260,6 +263,16 @@ export default function App() {
   // Timeframe: 6mo by default
   const [currentPeriod, setCurrentPeriod] = useState(initial.period);
   const [currentInterval, setCurrentInterval] = useState(initial.interval);
+
+  // User Platform Management (Watchlists, Portfolios, Presets)
+  const [isUserPlatformOpen, setIsUserPlatformOpen] = useState(false);
+  const [userPlatformTab, setUserPlatformTab] = useState('watchlists');
+  const [accountTab, setAccountTab] = useState('watchlists');
+
+  const handleNavigateAccount = useCallback((tab = 'watchlists') => {
+    setAccountTab(tab);
+    setCurrentView('account');
+  }, []);
 
   // Active Tab in Stock Studio
   const [activeTab, setActiveTab] = useState(initial.tab);
@@ -994,90 +1007,16 @@ export default function App() {
         backTarget={backTarget}
         canGoBack={navHistoryStack.length > 0}
         navSection={navSection}
+        onOpenUserModal={(tab) => {
+          setUserPlatformTab(tab || 'watchlists');
+          setIsUserPlatformOpen(true);
+        }}
+        onNavigateAccount={handleNavigateAccount}
       />
 
-      {/* If Unauthenticated: Display Locked Terminal Screen */}
-      {!isAuthenticated && !isAuthLoading ? (
-        <div className="auth-locked-screen" style={{
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          minHeight: 'calc(100vh - 72px)',
-          padding: '32px 20px',
-          textAlign: 'center',
-          position: 'relative',
-          background: 'radial-gradient(ellipse 70% 50% at 50% 30%, rgba(0, 122, 255, 0.15), transparent 70%)'
-        }}>
-          <div style={{
-            maxWidth: '500px',
-            padding: '44px 36px',
-            backgroundColor: 'rgba(18, 22, 32, 0.85)',
-            border: '1px solid rgba(255, 255, 255, 0.14)',
-            borderRadius: '28px',
-            backdropFilter: 'blur(24px)',
-            WebkitBackdropFilter: 'blur(24px)',
-            boxShadow: '0 32px 80px rgba(0, 0, 0, 0.75)'
-          }}>
-            <div style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: '58px',
-              height: '58px',
-              borderRadius: '20px',
-              background: 'linear-gradient(135deg, rgba(0, 122, 255, 0.25), rgba(88, 86, 214, 0.25))',
-              border: '1px solid rgba(0, 122, 255, 0.45)',
-              marginBottom: '18px'
-            }}>
-              <ShieldCheck size={32} color="#007aff" />
-            </div>
-
-            <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#f8fafc', margin: '0 0 10px', letterSpacing: '-0.02em' }}>
-              QuantPulse Terminal
-            </h2>
-            <p style={{ fontSize: '0.88rem', color: 'rgba(255, 255, 255, 0.65)', lineHeight: 1.55, margin: '0 0 26px' }}>
-              Sign in to unlock real-time market momentum scanners, institutional technical indicators, hedge fund portfolio tracking, and options intelligence.
-            </p>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-              <button
-                onClick={() => openAuthModal('login')}
-                style={{
-                  padding: '12px 20px',
-                  borderRadius: '12px',
-                  border: 'none',
-                  background: 'linear-gradient(135deg, #007aff, #0051d4)',
-                  color: '#ffffff',
-                  fontSize: '0.92rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  boxShadow: '0 4px 18px rgba(0, 122, 255, 0.38)',
-                  transition: 'all 0.2s'
-                }}
-              >
-                Sign In to Access Terminal
-              </button>
-
-              <button
-                onClick={() => openAuthModal('register')}
-                style={{
-                  padding: '12px 20px',
-                  borderRadius: '12px',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
-                  background: 'rgba(255, 255, 255, 0.06)',
-                  color: '#f8fafc',
-                  fontSize: '0.92rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  transition: 'all 0.2s'
-                }}
-              >
-                Create Free Account
-              </button>
-            </div>
-          </div>
-        </div>
+      {/* If Unauthenticated: Display Minimal Black Login Screen */}
+      {!isAuthenticated ? (
+        <LoginScreen />
       ) : (
         /* Main Layout Area */
         <div className="main-layout">
@@ -1124,6 +1063,23 @@ export default function App() {
               isRefreshing={isRefreshingIndices}
               autoRefreshEnabled={autoRefreshEnabled}
               onToggleAutoRefresh={() => setAutoRefreshEnabled(!autoRefreshEnabled)}
+            />
+          )}
+
+          {currentView === 'account' && (
+            /* ================= VIEW: USER & ADMIN DEDICATED WORKSPACE ================= */
+            <UserAccountWorkspace
+              initialTab={accountTab}
+              onBack={() => setCurrentView('indices')}
+              onSelectStock={(sym) => {
+                handleSelectStock(sym);
+                setCurrentView('ticker');
+              }}
+              onApplyPreset={(preset) => {
+                handleApplyPreset(preset);
+                setCurrentView('ticker');
+              }}
+              activeIndicators={activeIndicators}
             />
           )}
 
@@ -1351,17 +1307,35 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Authentication Modal */}
-      <AuthModal
-        isOpen={isAuthModalOpen}
-        onClose={closeAuthModal}
-        initialTab={authModalTab}
-      />
+      {/* Authentication Modal (only when authenticated, e.g. session timeout) */}
+      {isAuthenticated && (
+        <AuthModal
+          isOpen={isAuthModalOpen}
+          onClose={closeAuthModal}
+          initialTab={authModalTab}
+        />
+      )}
 
       {/* Change Password Modal */}
       <ChangePasswordModal
         isOpen={isChangePasswordOpen}
         onClose={closeChangePassword}
+      />
+
+      {/* User Platform Modal (Watchlists, Portfolios, Presets) */}
+      <UserPlatformModal
+        isOpen={isUserPlatformOpen}
+        onClose={() => setIsUserPlatformOpen(false)}
+        initialTab={userPlatformTab}
+        onSelectStock={(sym) => {
+          handleSelectStock(sym);
+          setIsUserPlatformOpen(false);
+        }}
+        onApplyPreset={(preset) => {
+          handleApplyPreset(preset);
+          setIsUserPlatformOpen(false);
+        }}
+        activeIndicators={activeIndicators}
       />
     </div>
   );

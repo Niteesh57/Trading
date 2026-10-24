@@ -20,6 +20,7 @@ import { searchStocks } from '../services/api';
 import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
 import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
 import UserProfileMenu from './auth/UserProfileMenu';
+import { useAuth } from '../context/AuthContext';
 
 export default function Header({
   activeSymbol,
@@ -37,25 +38,19 @@ export default function Header({
   backTarget = null,
   canGoBack = false,
   navSection = 'indices',
+  onOpenUserModal,
+  onNavigateAccount,
 }) {
+  const { isAuthenticated } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const searchRef = useRef(null);
 
-  // View switcher options for GlacialSwitch
-  const viewOptions = [
-    { value: 'indices',   label: 'Indices',       icon: Activity },
-    { value: 'scanner',   label: 'Scanner',       icon: Flame },
-    { value: 'calendar',  label: 'Events & News', icon: Calendar },
-    { value: 'universe',  label: 'Universe',      icon: LayoutGrid },
-    { value: 'investors', label: 'Profiles',      icon: Users },
-  ];
-
-
   // Debounced search
   useEffect(() => {
+    if (!isAuthenticated) return;
     if (!searchQuery.trim()) {
       setSearchResults([]);
       setShowDropdown(false);
@@ -76,10 +71,11 @@ export default function Header({
     }, 200);
 
     return () => clearTimeout(timer);
-  }, [searchQuery]);
+  }, [searchQuery, isAuthenticated]);
 
   // Click outside listener for dropdown
   useEffect(() => {
+    if (!isAuthenticated) return;
     function handleClickOutside(event) {
       if (searchRef.current && !searchRef.current.contains(event.target)) {
         setShowDropdown(false);
@@ -87,7 +83,46 @@ export default function Header({
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+  }, [isAuthenticated]);
+
+  if (!isAuthenticated) {
+    return (
+      <header
+        className="main-header"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          height: '56px',
+          borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
+          backgroundColor: '#121212',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <TrendingUp size={19} color="#ffffff" />
+          <span
+            style={{
+              fontSize: '1.05rem',
+              fontWeight: 700,
+              color: '#ffffff',
+              letterSpacing: '-0.02em',
+            }}
+          >
+            QuantPulse
+          </span>
+        </div>
+      </header>
+    );
+  }
+
+  // View switcher options for GlacialSwitch
+  const viewOptions = [
+    { value: 'indices',   label: 'Indices',       icon: Activity },
+    { value: 'scanner',   label: 'Scanner',       icon: Flame },
+    { value: 'calendar',  label: 'Events & News', icon: Calendar },
+    { value: 'universe',  label: 'Universe',      icon: LayoutGrid },
+    { value: 'investors', label: 'Profiles',      icon: Users },
+  ];
 
   const handleSelectResult = (symbol) => {
     onSelectSymbol(symbol);
@@ -259,11 +294,11 @@ export default function Header({
           }}
           mode="segment"
           size="sm"
-          accentColor="blue"
+          accentColor="neutral"
         />
 
         {/* ── User Authentication Profile Menu ── */}
-        <UserProfileMenu />
+        <UserProfileMenu onOpenUserModal={onOpenUserModal} onNavigateAccount={onNavigateAccount} />
       </div>
     </header>
   );
