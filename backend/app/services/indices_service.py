@@ -11,7 +11,7 @@ import yfinance as yf
 import pandas as pd
 import numpy as np
 
-from ..db.database import get_db, get_cached_analytics, set_cached_analytics
+from ..db.database import get_index_constituent_counts, get_cached_analytics, set_cached_analytics
 from .yfinance_service import (
     get_ticker_history,
     get_ticker_options,
@@ -261,15 +261,7 @@ def _fetch_and_cache_summary() -> Dict[str, Any]:
     # 1. Retrieve constituent counts from database
     constituents_count_map = {}
     try:
-        with get_db() as conn:
-            rows = conn.execute("""
-                SELECT index_id, COUNT(DISTINCT symbol) 
-                FROM index_constituents 
-                WHERE is_active = 1 
-                GROUP BY index_id
-            """).fetchall()
-            for r in rows:
-                constituents_count_map[r[0]] = r[1]
+        constituents_count_map = get_index_constituent_counts()
     except Exception as e:
         logger.warning(f"Failed to load constituent counts from DB: {e}")
 

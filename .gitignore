@@ -62,3 +62,6 @@ verify_*
 test*
 .gemini*
 supabase/*
+scripts
+migration
+.kiro

@@ -10,7 +10,10 @@ beautifulsoup4>=4.12.0
 finnhub-python>=2.4.19
 tabulate>=0.9.0
 tqdm>=4.66.0
-supabase
+SQLAlchemy>=2.0.25
+psycopg[binary]>=3.1.18
+bcrypt>=4.0.0
+PyJWT>=2.8.0
 pymssql>=2.2.8
 pyodbc>=5.0.0
 python-dotenv>=1.0.0

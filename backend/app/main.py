@@ -3,8 +3,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from .config import CORS_ORIGINS, HOST, PORT, DATABASE_PATH, FRONTEND_DIST
+from fastapi.responses import FileResponse, JSONResponse
+from .config import CORS_ORIGINS, HOST, PORT, FRONTEND_DIST
 from .routers.stocks_router import router as stocks_router
 from .routers.ticker_router import router as ticker_router
 from .routers.investors_router import router as investors_router
@@ -16,22 +16,21 @@ from .routers.scanner_router import router as scanner_router
 from .routers.auth_router import router as auth_router
 from .routers.indicator_router import router as indicator_router
 from .routers.watchlist_router import router as watchlist_router
-from .routers.options_portfolio_router import router as options_portfolio_router
 from .routers.strategy_router import router as strategy_router
-from .routers.portfolio_analytics_router import router as portfolio_analytics_router
 from .routers.admin_router import router as admin_router
 
 from contextlib import asynccontextmanager
 import threading
 from .services.indices_service import warm_up_indices_cache
 from .services.live_market_service import live_market_hub
-from .db.database import check_db_health
-from .repositories.user_repository import ensure_user_table_exists
+from .db.database import check_db_health, get_engine
+from .db.migrate import auto_migrate
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Ensure database tables (e.g. users) exist on startup
-    ensure_user_table_exists()
+    # Bring the database schema up to date with db/schema.py.
+    # Fails startup if the configured database is unreachable (no fallback).
+    auto_migrate(get_engine())
     # Pre-warm indices cache in background immediately on Cloud Run container startup
     threading.Thread(target=warm_up_indices_cache, daemon=True, name="startup-warmup").start()
     # Live market streaming hub starts on-demand when users open a chart
@@ -41,7 +40,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Market Intelligence & Technicals API",
-    description="High-performance backend powered by Supabase & SQLite universe and Yahoo Finance",
+    description="High-performance backend powered by Supabase Postgres and Yahoo Finance",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -59,10 +58,8 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(indicator_router)
 app.include_router(strategy_router)
-app.include_router(portfolio_analytics_router)
 app.include_router(admin_router)
 app.include_router(watchlist_router)
-app.include_router(options_portfolio_router)
 app.include_router(stocks_router)
 app.include_router(ticker_router)
 app.include_router(indices_router)
@@ -75,11 +72,8 @@ app.include_router(scanner_router)
 
 @app.get("/api/health")
 def health_check():
-    db_health = check_db_health()
-    return {
-        "status": "healthy",
-        **db_health
-    }
+    health = check_db_health()
+    return JSONResponse(health, status_code=200 if health["connected"] else 503)
 
 # ============================================================================
 # Frontend SPA & Static Assets Serving (Cloud Run Single-Container Deployment)

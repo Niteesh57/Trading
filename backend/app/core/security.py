@@ -65,7 +65,6 @@ def decode_access_token(token: str) -> Optional[Dict[str, Any]]:
 async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] = Depends(security_bearer)) -> Dict[str, Any]:
     """
     FastAPI Dependency to enforce JWT authentication.
-    Validates local JWT tokens as well as Supabase access tokens.
     Raises 401 Unauthorized if token is missing, invalid, or expired.
     """
     if not credentials or not credentials.credentials:
@@ -77,7 +76,6 @@ async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] =
 
     token = credentials.credentials
 
-    # 1. First attempt to decode with local JWT secret
     payload = decode_access_token(token)
     if payload:
         user_id = payload.get("sub") or payload.get("user_id")
@@ -93,17 +91,6 @@ async def get_current_user(credentials: Optional[HTTPAuthorizationCredentials] =
                 "provider": payload.get("provider", "local")
             }
 
-    # 2. If local decode fails, check if it is a Supabase Auth access token
-    from ..services.auth_service import verify_supabase_token
-    supabase_user = verify_supabase_token(token)
-    if supabase_user:
-        if supabase_user.get("email") == "admin517@gmail.com":
-            supabase_user["role"] = "admin"
-        elif "role" not in supabase_user:
-            supabase_user["role"] = "user"
-        return supabase_user
-
-    # 3. Token is neither valid local JWT nor valid Supabase token
     raise HTTPException(
         status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired token. Please sign in again.",

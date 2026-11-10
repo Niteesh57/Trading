@@ -6,8 +6,6 @@ import {
   LogIn,
   ChevronDown,
   Star,
-  Briefcase,
-  TrendingUp,
   Sliders,
   ShieldCheck
 } from 'lucide-react';
@@ -189,56 +187,6 @@ export default function UserProfileMenu({ onOpenUserModal, onNavigateAccount, on
           >
             <Star size={14} color="#94a3b8" />
             <span>My Watchlists</span>
-          </button>
-
-          <button
-            onClick={() => handleSelectSection('portfolios')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '8px 10px',
-              borderRadius: '8px',
-              border: 'none',
-              backgroundColor: 'transparent',
-              color: '#e2e8f0',
-              fontSize: '0.82rem',
-              fontWeight: 500,
-              cursor: 'pointer',
-              textAlign: 'left',
-              transition: 'background-color 0.12s ease'
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#242424'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-          >
-            <Briefcase size={14} color="#94a3b8" />
-            <span>My Portfolios</span>
-          </button>
-
-          <button
-            onClick={() => handleSelectSection('monthly-pnl')}
-            style={{
-              width: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              padding: '8px 10px',
-              borderRadius: '8px',
-              border: 'none',
-              backgroundColor: 'transparent',
-              color: '#e2e8f0',
-              fontSize: '0.82rem',
-              fontWeight: 500,
-              cursor: 'pointer',
-              textAlign: 'left',
-              transition: 'background-color 0.12s ease'
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#242424'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
-          >
-            <TrendingUp size={14} color="#94a3b8" />
-            <span>Monthly Gains & Losses</span>
           </button>
 
           {/* Strategy Presets */}

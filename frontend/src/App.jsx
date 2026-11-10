@@ -23,7 +23,6 @@ const MorningScanner       = lazy(() => import('./components/Scanner/MorningScan
 const StrategyPresetsPage  = lazy(() => import('./components/Strategies/StrategyPresetsPage'));
 const ChangePasswordPage   = lazy(() => import('./components/auth/ChangePasswordPage'));
 const AdminPanelPage       = lazy(() => import('./components/Admin/AdminPanelPage'));
-const PortfolioAnalyticsView = lazy(() => import('./components/Portfolio/PortfolioAnalyticsView'));
 
 // ─── Lazy-loaded tab panels (only parsed when the tab is first opened) ───────
 const OverviewTab    = lazy(() => import('./components/Tabs/OverviewTab'));
@@ -151,7 +150,6 @@ function getLabelForState(state) {
   if (view === 'strategies') return 'Strategy Presets';
   if (view === 'change-password') return 'Change Password';
   if (view === 'admin') return 'Admin Console';
-  if (view === 'portfolio-analytics') return 'Portfolio Analytics';
   if (view === 'ticker') return symbol ? symbol.toUpperCase() : 'Stock Studio';
   if (view === 'indices') {
     const idxMap = {
@@ -272,11 +270,10 @@ export default function App() {
   const [currentPeriod, setCurrentPeriod] = useState(initial.period);
   const [currentInterval, setCurrentInterval] = useState(initial.interval);
 
-  // User Platform Management (Watchlists, Portfolios, Presets)
+  // User Platform Management (Watchlists, Presets)
   const [isUserPlatformOpen, setIsUserPlatformOpen] = useState(false);
   const [userPlatformTab, setUserPlatformTab] = useState('watchlists');
   const [accountTab, setAccountTab] = useState('watchlists');
-  const [selectedPortfolioId, setSelectedPortfolioId] = useState(null);
 
   const handleNavigateAccount = useCallback((tab = 'watchlists') => {
     setAccountTab(tab);
@@ -1088,10 +1085,6 @@ export default function App() {
                 handleApplyPreset(preset);
                 setCurrentView('ticker');
               }}
-              onOpenAnalytics={(id) => {
-                setSelectedPortfolioId(id);
-                setCurrentView('portfolio-analytics');
-              }}
               activeIndicators={activeIndicators}
             />
           )}
@@ -1126,16 +1119,6 @@ export default function App() {
               <AdminPanelPage
                 user={user}
                 onBack={() => setCurrentView('indices')}
-              />
-            </Suspense>
-          )}
-
-          {currentView === 'portfolio-analytics' && (
-            /* ================= VIEW: PORTFOLIO QUANTITATIVE ANALYTICS ================= */
-            <Suspense fallback={<TabFallback />}>
-              <PortfolioAnalyticsView
-                portfolioId={selectedPortfolioId || 1}
-                onBack={() => setCurrentView('account')}
               />
             </Suspense>
           )}
@@ -1383,7 +1366,7 @@ export default function App() {
         onClose={closeChangePassword}
       />
 
-      {/* User Platform Modal (Watchlists, Portfolios, Presets) */}
+      {/* User Platform Modal (Watchlists, Presets) */}
       <UserPlatformModal
         isOpen={isUserPlatformOpen}
         onClose={() => setIsUserPlatformOpen(false)}

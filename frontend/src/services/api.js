@@ -404,23 +404,6 @@ export async function applyStrategyPreset(id) {
   return _authMutation(`${API_BASE}/strategies/${encodeURIComponent(id)}/apply`, 'POST');
 }
 
-// ─── Portfolio Analytics Endpoints ────────────────────────────────────────────
-export async function getPortfolioAnalytics(portfolioId) {
-  return _fetch(`${API_BASE}/portfolio-analytics/${portfolioId}/summary`, 0);
-}
-
-export async function getPortfolioReturns(portfolioId, days = 30) {
-  return _fetch(`${API_BASE}/portfolio-analytics/${portfolioId}/returns?days=${days}`, 0);
-}
-
-export async function getPortfolioExposure(portfolioId) {
-  return _fetch(`${API_BASE}/portfolio-analytics/${portfolioId}/exposure`, 0);
-}
-
-export async function runPortfolioBacktest(portfolioId) {
-  return _authMutation(`${API_BASE}/portfolio-analytics/${portfolioId}/backtest`, 'POST');
-}
-
 // ─── Admin Console Endpoints ──────────────────────────────────────────────────
 export async function getAdminUsers(page = 1, limit = 50) {
   return _fetch(`${API_BASE}/admin/users?page=${page}&limit=${limit}`, 0);

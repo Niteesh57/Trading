@@ -19,25 +19,14 @@ load_dotenv(override=False)
 
 # Paths
 BASE_DIR = ROOT_DIR
-DEFAULT_DB_PATH = (ROOT_DIR / "WorkAround" / "trading.db").resolve()
-_env_db = os.getenv("DATABASE_PATH")
-if _env_db:
-    _p = Path(_env_db)
-    if _p.is_absolute() and _p.exists():
-        DATABASE_PATH = _p
-    elif (BACKEND_DIR / _p).exists():
-        DATABASE_PATH = (BACKEND_DIR / _p).resolve()
-    elif (ROOT_DIR / _p).exists():
-        DATABASE_PATH = (ROOT_DIR / _p).resolve()
-    else:
-        DATABASE_PATH = DEFAULT_DB_PATH
-else:
-    DATABASE_PATH = DEFAULT_DB_PATH
 
-# Database Config (Supabase with automatic fallback to SQLite)
-DB_TYPE = os.getenv("DB_TYPE", "supabase")  # 'supabase' or 'sqlite'
-SUPABASE_URL = os.getenv("SUPABASE_URL", "https://pcbtqkftqbgtnelginzo.supabase.co")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "sb_publishable_3UUKzsZcRri3bktxbnOpGQ_MqJvyIWO")
+# Database Config
+# DB_MODE=local    -> SQLite file at LOCAL_DB_PATH (default: <repo>/trading.db)
+# anything else    -> Supabase Postgres at DATABASE_URL (required)
+# There is no automatic fallback between the two.
+DB_MODE = os.getenv("DB_MODE", "supabase").strip().lower()
+LOCAL_DB_PATH = Path(os.getenv("LOCAL_DB_PATH", str(ROOT_DIR / "trading.db"))).resolve()
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 
 # JWT Security Config
 JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "quantpulse-ultra-secure-jwt-secret-2026-key-trading")
@@ -67,8 +56,6 @@ else:
 
 # External API Keys & Cloud Services
 FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "d3bm6f1r01qqg7bv6regd3bm6f1r01qqg7bv6rf0")
-SUPABASE_URL = os.getenv("SUPABASE_URL", "https://pcbtqkftqbgtnelginzo.supabase.co")
-SUPABASE_KEY = os.getenv("SUPABASE_KEY", "sb_publishable_3UUKzsZcRri3bktxbnOpGQ_MqJvyIWO")
 
 # Cache TTL in seconds
 CACHE_TTL_HISTORY = int(os.getenv("CACHE_TTL_HISTORY", "120"))        # 2 minutes for price history

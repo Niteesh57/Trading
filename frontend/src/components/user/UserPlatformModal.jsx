@@ -2,24 +2,17 @@ import React, { useState, useEffect } from 'react';
 import {
   X,
   Star,
-  Briefcase,
   Sliders,
   Plus,
   Trash2,
-  TrendingUp,
-  TrendingDown,
-  ArrowRight,
-  Check,
-  AlertCircle,
-  Loader2
+  AlertCircle
 } from 'lucide-react';
 import { userPlatformService } from '../../services/userPlatformService';
-import { formatCurrency, formatPercent } from '../../utils/formatters';
 
 export default function UserPlatformModal({
   isOpen,
   onClose,
-  initialTab = 'watchlists', // 'watchlists' | 'portfolios' | 'presets'
+  initialTab = 'watchlists', // 'watchlists' | 'presets'
   onSelectStock,
   onApplyPreset,
   activeIndicators,
@@ -32,17 +25,6 @@ export default function UserPlatformModal({
   const [newWatchlistName, setNewWatchlistName] = useState('');
   const [newSymbolInput, setNewSymbolInput] = useState('');
   const [activeWatchlistId, setActiveWatchlistId] = useState(null);
-
-  // Portfolios state
-  const [portfolios, setPortfolios] = useState([]);
-  const [loadingPortfolios, setLoadingPortfolios] = useState(false);
-  const [activePortfolioId, setActivePortfolioId] = useState(null);
-  const [showAddPosition, setShowAddPosition] = useState(false);
-  const [newPortfolioName, setNewPortfolioName] = useState('');
-  const [posSymbol, setPosSymbol] = useState('');
-  const [posShares, setPosShares] = useState('');
-  const [posPrice, setPosPrice] = useState('');
-  const [posNotes, setPosNotes] = useState('');
 
   // Presets state
   const [presets, setPresets] = useState([]);
@@ -74,19 +56,6 @@ export default function UserPlatformModal({
       // ignore initial load error
     } finally {
       setLoadingWatchlists(false);
-    }
-
-    try {
-      setLoadingPortfolios(true);
-      const pData = await userPlatformService.getPortfolios();
-      setPortfolios(pData);
-      if (pData.length > 0 && !activePortfolioId) {
-        setActivePortfolioId(pData[0].id);
-      }
-    } catch (e) {
-      // ignore
-    } finally {
-      setLoadingPortfolios(false);
     }
 
     try {
@@ -157,73 +126,6 @@ export default function UserPlatformModal({
     }
   };
 
-  // --- Portfolio Handlers ---
-  const handleCreatePortfolio = async (e) => {
-    e.preventDefault();
-    if (!newPortfolioName.trim()) return;
-    try {
-      setIsSubmitting(true);
-      const created = await userPlatformService.createPortfolio(newPortfolioName.trim(), 'USD', 100000);
-      setPortfolios([...portfolios, created]);
-      setActivePortfolioId(created.id);
-      setNewPortfolioName('');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleAddPosition = async (e) => {
-    e.preventDefault();
-    if (!activePortfolioId || !posSymbol.trim() || !posShares || !posPrice) return;
-    try {
-      setIsSubmitting(true);
-      await userPlatformService.addPosition(activePortfolioId, {
-        symbol: posSymbol.trim(),
-        shares: posShares,
-        average_buy_price: posPrice,
-        notes: posNotes
-      });
-      // Refresh portfolios
-      const refreshed = await userPlatformService.getPortfolios();
-      setPortfolios(refreshed);
-      setShowAddPosition(false);
-      setPosSymbol('');
-      setPosShares('');
-      setPosPrice('');
-      setPosNotes('');
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const handleRemovePosition = async (positionId) => {
-    if (!activePortfolioId) return;
-    try {
-      await userPlatformService.removePosition(activePortfolioId, positionId);
-      const refreshed = await userPlatformService.getPortfolios();
-      setPortfolios(refreshed);
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
-  const handleDeletePortfolio = async (id) => {
-    try {
-      await userPlatformService.deletePortfolio(id);
-      const remaining = portfolios.filter(p => p.id !== id);
-      setPortfolios(remaining);
-      if (activePortfolioId === id) {
-        setActivePortfolioId(remaining.length > 0 ? remaining[0].id : null);
-      }
-    } catch (err) {
-      setError(err.message);
-    }
-  };
-
   const handleDeletePreset = async (presetId) => {
     try {
       await userPlatformService.deletePreset(presetId);
@@ -253,7 +155,6 @@ export default function UserPlatformModal({
   };
 
   const activeWl = watchlists.find(w => w.id === activeWatchlistId) || watchlists[0];
-  const activePort = portfolios.find(p => p.id === activePortfolioId) || portfolios[0];
 
   return (
     <div
@@ -314,26 +215,6 @@ export default function UserPlatformModal({
             >
               <Star size={14} color={activeTab === 'watchlists' ? '#ffffff' : '#94a3b8'} />
               <span>Watchlists</span>
-            </button>
-
-            <button
-              onClick={() => { setActiveTab('portfolios'); setError(null); }}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '6px 14px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: activeTab === 'portfolios' ? '#242424' : 'transparent',
-                color: activeTab === 'portfolios' ? '#ffffff' : '#94a3b8',
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
-            >
-              <Briefcase size={14} color={activeTab === 'portfolios' ? '#ffffff' : '#94a3b8'} />
-              <span>Portfolios</span>
             </button>
 
             <button
@@ -565,238 +446,6 @@ export default function UserPlatformModal({
               ) : (
                 <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8', fontSize: '0.86rem' }}>
                   No watchlists created yet. Create your first watchlist above!
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ================= TAB 2: PORTFOLIOS ================= */}
-          {activeTab === 'portfolios' && (
-            <div>
-              {/* Portfolio Switcher / Creator */}
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', gap: '10px' }}>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {portfolios.map(p => (
-                    <button
-                      key={p.id}
-                      onClick={() => setActivePortfolioId(p.id)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: '6px',
-                        border: '1px solid rgba(255, 255, 255, 0.1)',
-                        backgroundColor: activePortfolioId === p.id ? '#ffffff' : '#1e1e1e',
-                        color: activePortfolioId === p.id ? '#000000' : '#e2e8f0',
-                        fontSize: '0.8rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {p.name}
-                    </button>
-                  ))}
-                </div>
-
-                <form onSubmit={handleCreatePortfolio} style={{ display: 'flex', gap: '6px' }}>
-                  <input
-                    type="text"
-                    placeholder="New portfolio..."
-                    value={newPortfolioName}
-                    onChange={(e) => setNewPortfolioName(e.target.value)}
-                    style={{
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      backgroundColor: '#111111',
-                      border: '1px solid rgba(255, 255, 255, 0.12)',
-                      color: '#ffffff',
-                      fontSize: '0.8rem',
-                      width: '130px'
-                    }}
-                  />
-                  <button
-                    type="submit"
-                    disabled={isSubmitting || !newPortfolioName.trim()}
-                    style={{
-                      padding: '5px 10px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor: '#ffffff',
-                      color: '#000000',
-                      fontSize: '0.8rem',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
-                  >
-                    <Plus size={14} />
-                  </button>
-                </form>
-              </div>
-
-              {activePort ? (
-                <div>
-                  {/* Summary Cards */}
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '16px' }}>
-                    <div style={{ padding: '12px', backgroundColor: '#141414', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>TOTAL VALUE</div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff', marginTop: '4px' }}>
-                        {formatCurrency(activePort.total_portfolio_value || 0)}
-                      </div>
-                    </div>
-                    <div style={{ padding: '12px', backgroundColor: '#141414', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>CASH BALANCE</div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 700, color: '#ffffff', marginTop: '4px' }}>
-                        {formatCurrency(activePort.cash_balance || 0)}
-                      </div>
-                    </div>
-                    <div style={{ padding: '12px', backgroundColor: '#141414', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                      <div style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>UNREALIZED P&L</div>
-                      <div style={{
-                        fontSize: '1.05rem',
-                        fontWeight: 700,
-                        color: (activePort.total_unrealized_pl || 0) >= 0 ? '#1aff75' : '#ef4444',
-                        marginTop: '4px'
-                      }}>
-                        {(activePort.total_unrealized_pl || 0) >= 0 ? '+' : ''}{formatCurrency(activePort.total_unrealized_pl || 0)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Add Position Toggle Button */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                    <div style={{ fontSize: '0.86rem', fontWeight: 700, color: '#ffffff' }}>
-                      Positions ({activePort.positions?.length || 0})
-                    </div>
-                    <button
-                      onClick={() => setShowAddPosition(!showAddPosition)}
-                      style={{
-                        padding: '5px 12px',
-                        borderRadius: '6px',
-                        border: '1px solid rgba(255, 255, 255, 0.15)',
-                        backgroundColor: '#242424',
-                        color: '#ffffff',
-                        fontSize: '0.78rem',
-                        fontWeight: 600,
-                        cursor: 'pointer'
-                      }}
-                    >
-                      {showAddPosition ? 'Cancel' : '+ Add Position'}
-                    </button>
-                  </div>
-
-                  {/* Add Position Form */}
-                  {showAddPosition && (
-                    <form onSubmit={handleAddPosition} style={{ backgroundColor: '#121212', padding: '14px', borderRadius: '8px', marginBottom: '14px', border: '1px solid rgba(255, 255, 255, 0.1)' }}>
-                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px', marginBottom: '10px' }}>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '4px' }}>Symbol</label>
-                          <input
-                            type="text"
-                            placeholder="AAPL"
-                            value={posSymbol}
-                            onChange={(e) => setPosSymbol(e.target.value.toUpperCase())}
-                            style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', backgroundColor: '#1c1c1c', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontSize: '0.82rem' }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '4px' }}>Shares</label>
-                          <input
-                            type="number"
-                            step="any"
-                            placeholder="10"
-                            value={posShares}
-                            onChange={(e) => setPosShares(e.target.value)}
-                            style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', backgroundColor: '#1c1c1c', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontSize: '0.82rem' }}
-                          />
-                        </div>
-                        <div>
-                          <label style={{ display: 'block', fontSize: '0.72rem', color: '#94a3b8', marginBottom: '4px' }}>Buy Price ($)</label>
-                          <input
-                            type="number"
-                            step="any"
-                            placeholder="150.00"
-                            value={posPrice}
-                            onChange={(e) => setPosPrice(e.target.value)}
-                            style={{ width: '100%', padding: '6px 10px', borderRadius: '6px', backgroundColor: '#1c1c1c', border: '1px solid rgba(255, 255, 255, 0.1)', color: '#ffffff', fontSize: '0.82rem' }}
-                          />
-                        </div>
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={isSubmitting || !posSymbol.trim() || !posShares || !posPrice}
-                        style={{
-                          width: '100%',
-                          padding: '8px',
-                          borderRadius: '6px',
-                          border: 'none',
-                          backgroundColor: '#ffffff',
-                          color: '#000000',
-                          fontSize: '0.82rem',
-                          fontWeight: 600,
-                          cursor: 'pointer'
-                        }}
-                      >
-                        Buy Position
-                      </button>
-                    </form>
-                  )}
-
-                  {/* Positions Table */}
-                  <div style={{ backgroundColor: '#141414', borderRadius: '8px', overflow: 'hidden', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.82rem' }}>
-                      <thead>
-                        <tr style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.08)', color: '#94a3b8', textAlign: 'left' }}>
-                          <th style={{ padding: '8px 12px' }}>Symbol</th>
-                          <th style={{ padding: '8px 12px' }}>Shares</th>
-                          <th style={{ padding: '8px 12px' }}>Avg Price</th>
-                          <th style={{ padding: '8px 12px' }}>Market Value</th>
-                          <th style={{ padding: '8px 12px' }}>P&L</th>
-                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>Actions</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(activePort.positions || []).map(pos => (
-                          <tr key={pos.position_id} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.04)' }}>
-                            <td style={{ padding: '10px 12px', fontWeight: 700, color: '#ffffff' }}>
-                              <span
-                                onClick={() => {
-                                  if (onSelectStock) onSelectStock(pos.symbol);
-                                  onClose();
-                                }}
-                                style={{ cursor: 'pointer' }}
-                              >
-                                {pos.symbol}
-                              </span>
-                            </td>
-                            <td style={{ padding: '10px 12px', color: '#e2e8f0' }}>{pos.shares}</td>
-                            <td style={{ padding: '10px 12px', color: '#e2e8f0' }}>{formatCurrency(pos.average_buy_price)}</td>
-                            <td style={{ padding: '10px 12px', color: '#ffffff', fontWeight: 600 }}>{formatCurrency(pos.market_value || (pos.shares * pos.average_buy_price))}</td>
-                            <td style={{ padding: '10px 12px', color: (pos.unrealized_pl || 0) >= 0 ? '#1aff75' : '#ef4444' }}>
-                              {(pos.unrealized_pl || 0) >= 0 ? '+' : ''}{formatCurrency(pos.unrealized_pl || 0)}
-                            </td>
-                            <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                              <button
-                                onClick={() => handleRemovePosition(pos.position_id)}
-                                style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer' }}
-                                title="Sell / Close Position"
-                              >
-                                <Trash2 size={13} />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                        {(activePort.positions || []).length === 0 && (
-                          <tr>
-                            <td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: '#94a3b8' }}>
-                              No positions in this portfolio. Click "+ Add Position" to execute your first virtual trade.
-                            </td>
-                          </tr>
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              ) : (
-                <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8', fontSize: '0.86rem' }}>
-                  No portfolios created yet. Create one above!
                 </div>
               )}
             </div>

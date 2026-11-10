@@ -331,11 +331,6 @@ export default function AdminPanelPage({ user, onBack }) {
             <div style={{ fontSize: '11px', color: '#71717a', marginTop: '4px' }}>Across active traders</div>
           </div>
           <div style={{ backgroundColor: '#18181b', border: '1px solid #27272a', borderRadius: '8px', padding: '18px' }}>
-            <div style={{ fontSize: '11px', textTransform: 'uppercase', color: '#71717a', fontWeight: 600, marginBottom: '6px' }}>Total Portfolios</div>
-            <div style={{ fontSize: '24px', fontWeight: 700, color: '#ffffff' }}>{stats?.total_portfolios || 0}</div>
-            <div style={{ fontSize: '11px', color: '#71717a', marginTop: '4px' }}>Positions: {stats?.total_positions || 0}</div>
-          </div>
-          <div style={{ backgroundColor: '#18181b', border: '1px solid #27272a', borderRadius: '8px', padding: '18px' }}>
             <div style={{ fontSize: '11px', textTransform: 'uppercase', color: '#71717a', fontWeight: 600, marginBottom: '6px' }}>Server Market Cache</div>
             <div style={{ fontSize: '24px', fontWeight: 700, color: '#ffffff' }}>{stats?.in_memory_cache_entries || 0} <span style={{ fontSize: '13px', fontWeight: 400, color: '#71717a' }}>items</span></div>
             <div style={{ fontSize: '11px', color: '#22c55e', marginTop: '4px' }}>Status: {stats?.server_status || 'OPERATIONAL'}</div>
@@ -390,7 +385,6 @@ export default function AdminPanelPage({ user, onBack }) {
                   <th style={{ padding: '12px 20px' }}>Email</th>
                   <th style={{ padding: '12px 20px' }}>Role</th>
                   <th style={{ padding: '12px 20px' }}>Watchlists</th>
-                  <th style={{ padding: '12px 20px' }}>Portfolios</th>
                   <th style={{ padding: '12px 20px' }}>Status</th>
                   <th style={{ padding: '12px 20px', textAlign: 'right' }}>Actions</th>
                 </tr>
@@ -424,7 +418,6 @@ export default function AdminPanelPage({ user, onBack }) {
                       </span>
                     </td>
                     <td style={{ padding: '14px 20px', color: '#a1a1aa' }}>{u.watchlists_count ?? '—'}</td>
-                    <td style={{ padding: '14px 20px', color: '#a1a1aa' }}>{u.portfolios_count ?? '—'}</td>
                     <td style={{ padding: '14px 20px' }}>
                       <span style={{
                         color: u.is_active ? '#22c55e' : '#ef4444',
