@@ -1,247 +1,191 @@
-import React from 'react';
-import { Target, TrendingUp, Award, ArrowUpRight, ArrowDownRight, Layers } from 'lucide-react';
-import { formatCurrency, formatPercent, formatDate } from '../../utils/formatters';
-import { AnalystsTabSkeleton } from '../ui_layouts/GlassSkeleton';
+import { formatCurrency, formatDate } from '@/utils/formatters';
+import { cn, toneClass } from '@/lib/utils';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { EmptyState, Hint, Metric, MetricGrid, SkeletonPanel, SkeletonRows } from '@/components/shared';
+import { RangeBar } from './parts/RangeBar';
+import { gradeVariant } from './parts/ratings';
+
+const RATING_BUCKETS = [
+  { key: 'strongBuy', label: 'Strong Buy', bar: 'bg-gain', dot: 'bg-gain' },
+  { key: 'buy', label: 'Buy', bar: 'bg-gain/55', dot: 'bg-gain/55' },
+  { key: 'hold', label: 'Hold', bar: 'bg-warn', dot: 'bg-warn' },
+  { key: 'sell', label: 'Sell', bar: 'bg-loss/55', dot: 'bg-loss/55' },
+  { key: 'strongSell', label: 'Strong Sell', bar: 'bg-loss', dot: 'bg-loss' },
+];
+
+function actionVariant(action = '') {
+  const a = String(action).toLowerCase();
+  if (a.startsWith('up')) return 'gain';
+  if (a.startsWith('down')) return 'loss';
+  return 'outline';
+}
 
 export default function AnalystsTab({ analystData, currentPrice, loading }) {
   if (loading || !analystData) {
-    return <AnalystsTabSkeleton />;
+    return (
+      <div className="flex flex-col gap-4">
+        <SkeletonPanel />
+        <Card className="p-5">
+          <SkeletonRows rows={5} />
+        </Card>
+      </div>
+    );
   }
-
-  if (!analystData) return null;
 
   const { price_targets = {}, recommendations = [], upgrades_downgrades = [] } = analystData;
 
   const current = price_targets.current || currentPrice;
-  const low = price_targets.low;
-  const mean = price_targets.mean;
-  const median = price_targets.median;
-  const high = price_targets.high;
+  const { low, mean, median, high } = price_targets;
 
-  // Potential upside from mean target
-  let upsidePct = null;
-  if (current && mean && current > 0) {
-    upsidePct = ((mean - current) / current) * 100;
-  }
-
-  // Position on gauge
-  let currentPosPct = 50;
-  let meanPosPct = 50;
-  if (low && high && high > low) {
-    if (current) currentPosPct = Math.max(0, Math.min(100, ((current - low) / (high - low)) * 100));
-    if (mean) meanPosPct = Math.max(0, Math.min(100, ((mean - low) / (high - low)) * 100));
-  }
+  const upsidePct = current && mean && current > 0 ? ((mean - current) / current) * 100 : null;
 
   const latestRec = recommendations.length > 0 ? recommendations[0] : null;
-  const totalRatings = latestRec
-    ? (latestRec.strongBuy || 0) + (latestRec.buy || 0) + (latestRec.hold || 0) + (latestRec.sell || 0) + (latestRec.strongSell || 0)
-    : 0;
+  const totalRatings = latestRec ? RATING_BUCKETS.reduce((sum, b) => sum + (latestRec[b.key] || 0), 0) : 0;
 
   return (
-    <div className="tab-content-panel">
-      {/* 1. Price Target Range Gauge */}
-      <div className="stats-card">
-        <div className="card-title">
-          <Target size={18} color="var(--primary)" />
-          Wall Street Analyst Price Targets
-        </div>
-
-        {low && high ? (
-          <div style={{ padding: '1rem 0' }}>
-            <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.25rem' }}>
-              <div>
-                <span className="quick-stat-label">Average 12-Month Target</span>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.6rem' }}>
-                  <span style={{ fontFamily: 'var(--font-mono)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                    {formatCurrency(mean)}
-                  </span>
-                  {upsidePct !== null && (
-                    <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.9rem', fontWeight: 600, color: upsidePct >= 0 ? 'var(--gain-text)' : 'var(--loss-text)' }}>
-                      {upsidePct >= 0 ? '+' : ''}{upsidePct.toFixed(1)}% {upsidePct >= 0 ? 'Upside' : 'Downside'}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '1.5rem', textAlign: 'right' }}>
-                <div>
-                  <span className="quick-stat-label">Low Target</span>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--loss-text)' }}>
-                    {formatCurrency(low)}
-                  </div>
-                </div>
-                <div>
-                  <span className="quick-stat-label">Median Target</span>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--text-main)' }}>
-                    {formatCurrency(median)}
-                  </div>
-                </div>
-                <div>
-                  <span className="quick-stat-label">High Target</span>
-                  <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, color: 'var(--gain-text)' }}>
-                    {formatCurrency(high)}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Target Visual Range Bar */}
-            <div style={{ position: 'relative', margin: '2.5rem 10px 1.5rem' }}>
-              <div style={{ height: '10px', backgroundColor: '#27272a', borderRadius: '5px' }}>
-                {/* Mean target zone fill */}
-                <div
-                  style={{
-                    height: '100%',
-                    borderRadius: '5px',
-                    backgroundColor: 'rgba(255, 255, 255, 0.25)',
-                    width: `${meanPosPct}%`,
-                  }}
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Hint id="price_target">Price targets</Hint>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {low && high ? (
+            <div className="flex flex-col gap-5">
+              <MetricGrid cols={5}>
+                <Metric label="Average target" hint="price_target" value={formatCurrency(mean)} size="lg" />
+                <Metric
+                  label="Upside"
+                  hint="target_upside"
+                  value={upsidePct != null ? `${upsidePct >= 0 ? '+' : ''}${upsidePct.toFixed(1)}%` : '—'}
+                  tone={upsidePct}
+                  size="lg"
                 />
+                <Metric label="Low" hint="target_range" value={formatCurrency(low)} />
+                <Metric label="Median" value={formatCurrency(median)} />
+                <Metric label="High" hint="target_range" value={formatCurrency(high)} />
+              </MetricGrid>
+
+              <div className="flex flex-col gap-2">
+                <RangeBar
+                  low={low}
+                  high={high}
+                  value={current}
+                  mid={mean}
+                  lowLabel={formatCurrency(low)}
+                  highLabel={formatCurrency(high)}
+                />
+                <div className="flex flex-wrap gap-4 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-full bg-foreground" /> Current {formatCurrency(current)}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="size-2.5 rounded-full border-2 border-foreground bg-card" /> Average target {formatCurrency(mean)}
+                  </span>
+                </div>
               </div>
-
-              {/* Current Price Marker */}
-              {current && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: `${currentPosPct}%`,
-                    top: '-24px',
-                    transform: 'translateX(-50%)',
-                    textAlign: 'center',
-                  }}
-                >
-                  <span style={{ fontSize: '0.7rem', fontWeight: 700, backgroundColor: '#ffffff', color: '#000000', padding: '2px 6px', borderRadius: '4px' }}>
-                    Current: {formatCurrency(current)}
-                  </span>
-                  <div style={{ width: '2px', height: '12px', backgroundColor: '#ffffff', margin: '2px auto 0' }} />
-                </div>
-              )}
-
-              {/* Mean Target Marker */}
-              {mean && (
-                <div
-                  style={{
-                    position: 'absolute',
-                    left: `${meanPosPct}%`,
-                    bottom: '-28px',
-                    transform: 'translateX(-50%)',
-                    textAlign: 'center',
-                  }}
-                >
-                  <div style={{ width: '2px', height: '12px', backgroundColor: '#ffffff', margin: '0 auto 2px' }} />
-                  <span style={{ fontSize: '0.7rem', fontWeight: 700, color: '#ffffff' }}>
-                    Target: {formatCurrency(mean)}
-                  </span>
-                </div>
-              )}
             </div>
-          </div>
-        ) : (
-          <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem', padding: '1rem 0' }}>
-            No price target consensus available.
-          </div>
-        )}
-      </div>
+          ) : (
+            <p className="text-[13px] text-muted-foreground">No price target consensus available.</p>
+          )}
+        </CardContent>
+      </Card>
 
-      {/* 2. Analyst Recommendation Distribution */}
       {latestRec && totalRatings > 0 && (
-        <div className="stats-card">
-          <div className="card-title">
-            <Award size={18} color="var(--primary)" />
-            Consensus Recommendations ({totalRatings} Analysts)
-          </div>
-
-          <div style={{ display: 'flex', height: '16px', borderRadius: '8px', overflow: 'hidden', margin: '1rem 0' }}>
-            {latestRec.strongBuy > 0 && (
-              <div style={{ width: `${(latestRec.strongBuy / totalRatings) * 100}%`, backgroundColor: '#15803d' }} title={`Strong Buy: ${latestRec.strongBuy}`} />
-            )}
-            {latestRec.buy > 0 && (
-              <div style={{ width: `${(latestRec.buy / totalRatings) * 100}%`, backgroundColor: '#10b981' }} title={`Buy: ${latestRec.buy}`} />
-            )}
-            {latestRec.hold > 0 && (
-              <div style={{ width: `${(latestRec.hold / totalRatings) * 100}%`, backgroundColor: '#f59e0b' }} title={`Hold: ${latestRec.hold}`} />
-            )}
-            {latestRec.sell > 0 && (
-              <div style={{ width: `${(latestRec.sell / totalRatings) * 100}%`, backgroundColor: '#ef4444' }} title={`Sell: ${latestRec.sell}`} />
-            )}
-            {latestRec.strongSell > 0 && (
-              <div style={{ width: `${(latestRec.strongSell / totalRatings) * 100}%`, backgroundColor: '#991b1b' }} title={`Strong Sell: ${latestRec.strongSell}`} />
-            )}
-          </div>
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', marginTop: '0.75rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#15803d' }} />
-              <span>Strong Buy: <strong>{latestRec.strongBuy || 0}</strong></span>
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <Hint id="analyst_rating">Recommendations</Hint>
+            </CardTitle>
+            <span className="text-xs text-muted-foreground">
+              <Hint id="num_analysts">{`${totalRatings} analysts`}</Hint>
+            </span>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <div className="flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full">
+              {RATING_BUCKETS.map((b) => {
+                const n = latestRec[b.key] || 0;
+                if (n <= 0) return null;
+                return (
+                  <Hint key={b.key} label={`${b.label}: ${n}`}>
+                    <div className={cn('h-full w-(--w)', b.bar)} style={{ '--w': `${(n / totalRatings) * 100}%` }} />
+                  </Hint>
+                );
+              })}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#10b981' }} />
-              <span>Buy: <strong>{latestRec.buy || 0}</strong></span>
+            <div className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-5">
+              {RATING_BUCKETS.map((b) => {
+                const n = latestRec[b.key] || 0;
+                return (
+                  <div key={b.key} className="flex items-center justify-between gap-2 text-[13px]">
+                    <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                      <span className={cn('size-2 rounded-sm', b.dot)} />
+                      {b.label}
+                    </span>
+                    <span className="font-mono font-medium tabular-nums">
+                      {n}
+                      <span className="ml-1 text-[11px] text-muted-foreground">{Math.round((n / totalRatings) * 100)}%</span>
+                    </span>
+                  </div>
+                );
+              })}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#f59e0b' }} />
-              <span>Hold: <strong>{latestRec.hold || 0}</strong></span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#ef4444' }} />
-              <span>Sell: <strong>{latestRec.sell || 0}</strong></span>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
-              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#991b1b' }} />
-              <span>Strong Sell: <strong>{latestRec.strongSell || 0}</strong></span>
-            </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       )}
 
-      {/* 3. Upgrades & Downgrades History */}
-      {upgrades_downgrades.length > 0 && (
-        <div className="stats-card">
-          <div className="card-title">
-            <Layers size={18} color="var(--primary)" />
-            Recent Upgrades & Downgrades
-          </div>
-
-          <div className="data-table-container">
-            <table className="styled-data-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th>Research Firm</th>
-                  <th>Action</th>
-                  <th>To Rating</th>
-                  <th>From Rating</th>
-                  <th>Target Price</th>
-                </tr>
-              </thead>
-              <tbody>
-                {upgrades_downgrades.slice(0, 15).map((item, idx) => (
-                  <tr key={idx}>
-                    <td style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                      {formatDate(item.Date || item.index || item.gradeDate)}
-                    </td>
-                    <td style={{ fontWeight: 600 }}>{item.Firm}</td>
-                    <td>
-                      <span className="badge-pill" style={{ textTransform: 'capitalize' }}>
-                        {item.Action || 'Updated'}
-                      </span>
-                    </td>
-                    <td style={{ fontWeight: 600, color: 'var(--primary)' }}>
-                      {item.ToGrade || '—'}
-                    </td>
-                    <td style={{ color: 'var(--text-muted)' }}>
-                      {item.FromGrade || '—'}
-                    </td>
-                    <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 600 }}>
-                      {item.currentPriceTarget ? formatCurrency(item.currentPriceTarget) : '—'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+      <Card>
+        <CardHeader>
+          <CardTitle>Upgrades &amp; downgrades</CardTitle>
+        </CardHeader>
+        <CardContent className="px-0 pb-2">
+          {upgrades_downgrades.length === 0 ? (
+            <EmptyState title="No recent rating changes" />
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-5">Date</TableHead>
+                  <TableHead>Firm</TableHead>
+                  <TableHead>Action</TableHead>
+                  <TableHead>To</TableHead>
+                  <TableHead>From</TableHead>
+                  <TableHead numeric className="pr-5">
+                    <Hint id="price_target">Target</Hint>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {upgrades_downgrades.slice(0, 15).map((item, idx) => {
+                  const target = item.currentPriceTarget;
+                  const diff = target && current ? target - current : null;
+                  return (
+                    <TableRow key={idx}>
+                      <TableCell className="pl-5 text-muted-foreground">{formatDate(item.Date || item.index || item.gradeDate)}</TableCell>
+                      <TableCell className="font-medium">{item.Firm}</TableCell>
+                      <TableCell>
+                        <Badge variant={actionVariant(item.Action)} className="capitalize">
+                          {item.Action || 'Updated'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell>
+                        {item.ToGrade ? <Badge variant={gradeVariant(item.ToGrade)}>{item.ToGrade}</Badge> : '—'}
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">{item.FromGrade || '—'}</TableCell>
+                      <TableCell numeric className={cn('pr-5', target ? toneClass(diff) : undefined)}>
+                        {target ? formatCurrency(target) : '—'}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }

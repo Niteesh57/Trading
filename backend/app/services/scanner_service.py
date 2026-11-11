@@ -8,7 +8,7 @@ import numpy as np
 import yfinance as yf
 
 from .yfinance_service import get_from_cache, set_in_cache, clean_val, sanitize_for_json
-from ..db.database import get_stocks_by_tier, get_stock_profile
+from ..db.database import get_stocks_by_tier, get_stock_profiles
 
 logger = logging.getLogger(__name__)
 
@@ -298,6 +298,13 @@ def get_morning_scanner_data(limit: int = 35, force_refresh: bool = False) -> Di
 
     results: List[Dict[str, Any]] = []
 
+    # One query for all profiles instead of one per symbol.
+    try:
+        profiles = get_stock_profiles(universe)
+    except Exception as e:
+        logger.warning(f"Scanner profile lookup failed: {e}")
+        profiles = {}
+
     for sym in universe:
         if sym in ("SPY", "QQQ", "IWM"):
             continue  # Keep indices out of individual stock rankings
@@ -310,7 +317,7 @@ def get_morning_scanner_data(limit: int = 35, force_refresh: bool = False) -> Di
             else:
                 continue
 
-            profile = get_stock_profile(sym)
+            profile = profiles.get(sym)
             calc = calculate_stock_momentum(sym, df_sym, prev_date, today_date, spy_change, profile)
             if calc:
                 results.append(calc)

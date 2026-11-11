@@ -1,18 +1,17 @@
-import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+﻿import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, memo } from 'react';
 import Header from './components/Header';
 import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
-import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
 import { useAuth } from './context/AuthContext';
-import AuthModal from './components/auth/AuthModal';
-import ChangePasswordModal from './components/auth/ChangePasswordModal';
 import LoginScreen from './components/auth/LoginScreen';
-import UserPlatformModal from './components/user/UserPlatformModal';
-import UserAccountWorkspace from './components/user/UserAccountWorkspace';
 import { useIndicatorSettings, getActiveCount } from './hooks/useIndicatorSettings';
+import { useLiveQuote, mergeQuote } from './services/liveQuotes';
+import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs';
+import { ViewFallback, SkeletonPanel } from './components/shared';
+import { cn } from './lib/utils';
 
-// ─── Lazy-loaded heavy views (only parsed when first rendered) ───────────────
+// â”€â”€â”€ Lazy-loaded heavy views (only parsed when first rendered) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const TradingChart       = lazy(() => import('./components/TradingChart'));
 const UniverseGrid       = lazy(() => import('./components/UniverseGrid'));
 const IndicatorModalCenter = lazy(() => import('./components/IndicatorModalCenter'));
@@ -23,8 +22,12 @@ const MorningScanner       = lazy(() => import('./components/Scanner/MorningScan
 const StrategyPresetsPage  = lazy(() => import('./components/Strategies/StrategyPresetsPage'));
 const ChangePasswordPage   = lazy(() => import('./components/auth/ChangePasswordPage'));
 const AdminPanelPage       = lazy(() => import('./components/Admin/AdminPanelPage'));
+const UserAccountWorkspace = lazy(() => import('./components/user/UserAccountWorkspace'));
+const UserPlatformModal    = lazy(() => import('./components/user/UserPlatformModal'));
+const AuthModal            = lazy(() => import('./components/auth/AuthModal'));
+const ChangePasswordModal  = lazy(() => import('./components/auth/ChangePasswordModal'));
 
-// ─── Lazy-loaded tab panels (only parsed when the tab is first opened) ───────
+// â”€â”€â”€ Lazy-loaded tab panels (only parsed when the tab is first opened) â”€â”€â”€â”€â”€â”€â”€
 const OverviewTab    = lazy(() => import('./components/Tabs/OverviewTab'));
 const OptionsTab     = lazy(() => import('./components/Tabs/OptionsTab'));
 const FinancialsTab  = lazy(() => import('./components/Tabs/FinancialsTab'));
@@ -33,8 +36,43 @@ const EstimatesTab   = lazy(() => import('./components/Tabs/EstimatesTab'));
 const NewsTab        = lazy(() => import('./components/Tabs/NewsTab'));
 const HoldersTab     = lazy(() => import('./components/Tabs/HoldersTab'));
 
-// ─── Minimal suspense fallback — no MUI Skeleton, zero extra imports ─────────
-const TabFallback = () => <div style={{ padding: '32px', opacity: 0.4, textAlign: 'center', fontSize: 13 }}>Loading…</div>;
+// â”€â”€â”€ Suspense fallbacks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const TabFallback = () => <SkeletonPanel />;
+
+const TICKER_TABS = [
+  { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'options', label: 'Options', icon: Layers },
+  { id: 'financials', label: 'Financials', icon: FileText },
+  { id: 'analysts', label: 'Analysts', icon: Target },
+  { id: 'estimates', label: 'Estimates', icon: DollarSign },
+  { id: 'news', label: 'News', icon: Newspaper },
+  { id: 'holders', label: 'Holders', icon: ShieldCheck },
+];
+
+/** Stock hero bound to the live quote store, so ticks re-render only this subtree. */
+const LiveStockHero = memo(function LiveStockHero({ symbol, overview, loading }) {
+  const tick = useLiveQuote(symbol);
+  const merged = useMemo(() => mergeQuote(overview, tick), [overview, tick]);
+  return <StockHero overview={merged} loading={loading} />;
+});
+
+/** Trading chart bound to the live quote store. */
+const LiveTradingChart = memo(function LiveTradingChart({ symbol, ...props }) {
+  const tick = useLiveQuote(symbol);
+  return <TradingChart symbol={symbol} latestTick={tick} {...props} />;
+});
+
+/**
+ * Fade + small slide when the top-level view changes. Pure CSS (tw-animate-css):
+ * no exit delay, no JS animation runtime; disabled by prefers-reduced-motion in app.css.
+ */
+function ViewTransition({ viewKey, children }) {
+  return (
+    <div key={viewKey} className="mx-auto flex min-h-full w-full max-w-[1600px] animate-in flex-col fade-in-0 slide-in-from-bottom-1 duration-200 ease-out">
+      {children}
+    </div>
+  );
+}
 
 import {
   getTickerHistory,
@@ -50,7 +88,6 @@ import {
   getIndicesSummary,
   getMarketStatus
 } from './services/api';
-import { liveSocket } from './services/liveSocket';
 
 import {
   Activity,
@@ -60,7 +97,6 @@ import {
   DollarSign,
   Newspaper,
   ShieldCheck,
-  LayoutGrid
 } from 'lucide-react';
 
 // Helper to restore initial application state from URL search params or localStorage on refresh
@@ -247,11 +283,9 @@ export default function App() {
   const {
     user,
     isAuthenticated,
-    isLoading: isAuthLoading,
     isAuthModalOpen,
     authModalTab,
     closeAuthModal,
-    openAuthModal,
     isChangePasswordOpen,
     closeChangePassword,
   } = useAuth();
@@ -713,43 +747,8 @@ export default function App() {
     return () => { controller.abort(); };
   }, [activeSymbol, isAuthenticated]);
 
-  // 2b. Real-time Live Market WebSocket Stream (TradingView Feed)
-  const [latestLiveTick, setLatestLiveTick] = useState(null);
-
-  useEffect(() => {
-    if (!activeSymbol || currentView !== 'ticker') return;
-
-    const unsubscribe = liveSocket.subscribe(activeSymbol, (msg) => {
-      if (msg.type === 'tick') {
-        setLatestLiveTick(msg);
-
-        // Update Overview quote values in real time
-        setOverview((prev) => {
-          if (!prev) return prev;
-          const newPrice = msg.price ?? prev.currentPrice;
-          const newChange = msg.change ?? prev.priceChange;
-          const newChangePct = msg.change_percent ?? prev.priceChangePct;
-          const newVol = msg.volume ?? prev.volume;
-          return {
-            ...prev,
-            currentPrice: newPrice,
-            priceChange: newChange,
-            priceChangePct: newChangePct,
-            volume: newVol,
-            dayHigh: msg.high ? Math.max(prev.dayHigh || 0, msg.high) : prev.dayHigh,
-            dayLow: msg.low ? Math.min(prev.dayLow || Infinity, msg.low) : prev.dayLow,
-            isLive: true,
-            lastTickTime: msg.timestamp,
-          };
-        });
-      }
-    });
-
-    return () => {
-      unsubscribe();
-      setLatestLiveTick(null);
-    };
-  }, [activeSymbol, currentView]);
+  // 2b. Live ticks are consumed by LiveStockHero / LiveTradingChart through the liveQuotes store,
+  //     so App itself never re-renders on a tick.
 
   // 3. Fetch History when Period or Interval changes
   const handlePeriodChange = useCallback(async (period, interval) => {
@@ -873,8 +872,6 @@ export default function App() {
     }, { push: true });
   }, [navigateTo]);
 
-  const handleSelectIndex = handleSelectIndexStudio;
-
   const handleSelectTier = useCallback((tier) => {
     if (!tier) return;
     navigateTo({
@@ -994,344 +991,211 @@ export default function App() {
     return getActiveCount(activeIndicators);
   }, [activeIndicators]);
 
+
+  const toggleSidebar = useCallback(() => setIsSidebarOpen((v) => !v), []);
+  const openIndicatorModal = useCallback(() => setIsIndicatorModalOpen(true), [setIsIndicatorModalOpen]);
+  const openUserPlatform = useCallback((tab) => {
+    setUserPlatformTab(tab || 'watchlists');
+    setIsUserPlatformOpen(true);
+  }, []);
+  const handleIntervalChange = useCallback((newI) => handlePeriodChange(currentPeriod, newI), [handlePeriodChange, currentPeriod]);
+  const goHome = useCallback(() => setCurrentView('indices'), []);
+
+  const showIndicesBar = currentView === 'indices' || currentView === 'universe' || currentView === 'ticker';
+  const viewKey = currentView === 'ticker' ? `ticker-${activeSymbol}` : currentView === 'investors' ? `investors-${selectedInvestorId || 'hub'}` : currentView;
+
   return (
-    <div className="app-container">
-      {/* Top Header */}
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <Header
         activeSymbol={activeSymbol}
         onSelectSymbol={handleSelectStock}
-        selectedIndex={selectedIndex}
-        onSelectIndex={handleSelectIndex}
         isSidebarOpen={isSidebarOpen}
-        onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+        onToggleSidebar={toggleSidebar}
         currentView={currentView}
         onChangeView={handleChangeView}
-        indexTitle={selectedIndex}
         selectedInvestorId={selectedInvestorId}
-        onSelectInvestor={handleSelectInvestor}
         onGoBack={handleGoBack}
         backTarget={backTarget}
         canGoBack={navHistoryStack.length > 0}
-        navSection={navSection}
-        onOpenUserModal={(tab) => {
-          setUserPlatformTab(tab || 'watchlists');
-          setIsUserPlatformOpen(true);
-        }}
+        onOpenUserModal={openUserPlatform}
         onNavigateAccount={handleNavigateAccount}
       />
 
-      {/* If Unauthenticated: Display Minimal Black Login Screen */}
       {!isAuthenticated ? (
         <LoginScreen />
       ) : (
-        /* Main Layout Area */
-        <div className="main-layout">
-        {/* Mobile only: tap the scrim to dismiss the navigation drawer */}
-        {isSidebarOpen && (
-          <div className="mobile-scrim" onClick={() => setIsSidebarOpen(false)} />
-        )}
-        {/* 4-Option Navigation Sidebar (Indices, Cap/Sec, Stocks, Profiles) */}
-        <WatchlistSidebar
-          isOpen={isSidebarOpen}
-          activeSymbol={activeSymbol}
-          onSelectSymbol={handleSelectStock}
-          selectedIndex={selectedIndex}
-          onSelectIndex={handleSelectIndexStocks}
-          selectedTier={selectedTier}
-          onSelectTier={handleSelectTier}
-          selectedSector={selectedSector}
-          onSelectSector={setSelectedSector}
-          navSection={navSection}
-          onSetNavSection={setNavSection}
-          onOpenUniverseView={handleOpenUniverseView}
-          selectedInvestorId={selectedInvestorId}
-          onSelectInvestor={handleSelectInvestor}
-          onOpenInvestorsView={() => handleSelectInvestor(null)}
-          stockSignals={historyData?.signals || {}}
-          onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
-          activeIndicatorsCount={activeIndicatorsCount}
-          universeStocks={universeStocks}
-          currentView={currentView}
-          onOpenCalendarView={handleOpenCalendarView}
-          onOpenScannerView={handleOpenScannerView}
-        />
-
-        {/* Content Workspace */}
-        <main ref={mainContentRef} className={`content-workspace ${currentView === 'calendar' ? 'calendar-workspace' : ''}`}>
-          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling (Shown on Indices, Universe, & Stocks views) */}
-          {(currentView === 'indices' || currentView === 'universe' || currentView === 'ticker') && (
-            <TopIndicesBar
-              indices={indicesSummary}
-              marketStatus={marketStatus}
-              selectedIndex={selectedIndex}
-              onSelectIndex={handleSelectIndexStudio}
-              onRefresh={handleManualRefreshIndices}
-              isRefreshing={isRefreshingIndices}
-              autoRefreshEnabled={autoRefreshEnabled}
-              onToggleAutoRefresh={() => setAutoRefreshEnabled(!autoRefreshEnabled)}
+        <div className="relative flex min-h-0 flex-1">
+          {isSidebarOpen && (
+            <button
+              type="button"
+              aria-label="Close sidebar"
+              className="fixed inset-0 top-14 z-20 bg-black/30 md:hidden"
+              onClick={() => setIsSidebarOpen(false)}
             />
           )}
+          <WatchlistSidebar
+            isOpen={isSidebarOpen}
+            selectedIndex={selectedIndex}
+            onSelectIndex={handleSelectIndexStocks}
+            selectedTier={selectedTier}
+            onSelectTier={handleSelectTier}
+            selectedSector={selectedSector}
+            onSelectSector={setSelectedSector}
+            navSection={navSection}
+            onOpenUniverseView={handleOpenUniverseView}
+            selectedInvestorId={selectedInvestorId}
+            onSelectInvestor={handleSelectInvestor}
+            onOpenInvestorsView={() => handleSelectInvestor(null)}
+            stockSignals={historyData?.signals || {}}
+            onOpenIndicatorModal={openIndicatorModal}
+            activeIndicatorsCount={activeIndicatorsCount}
+            universeStocks={universeStocks}
+            currentView={currentView}
+            onOpenCalendarView={handleOpenCalendarView}
+            onOpenScannerView={handleOpenScannerView}
+            onChangeView={handleChangeView}
+          />
 
-          {currentView === 'account' && (
-            /* ================= VIEW: USER & ADMIN DEDICATED WORKSPACE ================= */
-            <UserAccountWorkspace
-              initialTab={accountTab}
-              onBack={() => setCurrentView('indices')}
-              onSelectStock={(sym) => {
-                handleSelectStock(sym);
-                setCurrentView('ticker');
-              }}
-              onApplyPreset={(preset) => {
-                handleApplyPreset(preset);
-                setCurrentView('ticker');
-              }}
-              activeIndicators={activeIndicators}
-            />
-          )}
-
-          {currentView === 'strategies' && (
-            /* ================= VIEW: STRATEGY PRESETS & BLUEPRINTS ================= */
-            <Suspense fallback={<TabFallback />}>
-              <StrategyPresetsPage
-                onBack={() => setCurrentView('indices')}
-                onApplyToChart={(presetIndicators, timeframe) => {
-                  handleApplyPreset(presetIndicators);
-                  if (timeframe) setCurrentInterval(timeframe);
-                  setCurrentView('ticker');
-                }}
+          <main ref={mainContentRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+            {showIndicesBar && (
+              <TopIndicesBar
+                indices={indicesSummary}
+                marketStatus={marketStatus}
+                selectedIndex={selectedIndex}
+                onSelectIndex={handleSelectIndexStudio}
+                onRefresh={handleManualRefreshIndices}
+                isRefreshing={isRefreshingIndices}
+                autoRefreshEnabled={autoRefreshEnabled}
+                onToggleAutoRefresh={() => setAutoRefreshEnabled((v) => !v)}
               />
-            </Suspense>
-          )}
+            )}
 
-          {currentView === 'change-password' && (
-            /* ================= VIEW: DEDICATED CHANGE PASSWORD SCREEN ================= */
-            <Suspense fallback={<TabFallback />}>
-              <ChangePasswordPage
-                onBack={() => setCurrentView('indices')}
-                onSuccess={() => setCurrentView('indices')}
-              />
-            </Suspense>
-          )}
-
-          {currentView === 'admin' && (
-            /* ================= VIEW: DEDICATED ADMIN MANAGEMENT CONSOLE ================= */
-            <Suspense fallback={<TabFallback />}>
-              <AdminPanelPage
-                user={user}
-                onBack={() => setCurrentView('indices')}
-              />
-            </Suspense>
-          )}
-
-          {currentView === 'calendar' && (
-            /* ================= VIEW 4: UNTITLED UI FINANCIAL CALENDAR ================= */
-            <Suspense fallback={<TabFallback />}>
-              <MarketCalendar onSelectStock={handleSelectStock} />
-            </Suspense>
-          )}
-
-          {currentView === 'scanner' && (
-            /* ================= VIEW: MORNING INTRADAY MOMENTUM SCANNER ================= */
-            <Suspense fallback={<TabFallback />}>
-              <MorningScanner onSelectStock={handleSelectStock} />
-            </Suspense>
-          )}
-
-          {currentView === 'indices' && (
-            /* ================= VIEW 0: BENCHMARK INDICES COMMAND CENTER ================= */
-            <Suspense fallback={<TabFallback />}>
-            <IndexStudio
-              indexId={selectedIndex}
-              indexMeta={activeIndexMeta}
-              activeTab={indexStudioTab}
-              onChangeTab={setIndexStudioTab}
-              onSelectStock={handleSelectStock}
-              onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
-              activeIndicators={activeIndicators}
-              onToggleIndicator={handleToggleIndicator}
-              marketStatus={marketStatus}
-              refreshTrigger={indicesRefreshTrigger}
-              onManualRefresh={handleManualRefreshIndices}
-            />
-            </Suspense>
-          )}
-
-          {currentView === 'universe' && (
-            /* ================= VIEW 1: UNIVERSE DISCOVERY BENTO GRID ================= */
-            <Suspense fallback={<TabFallback />}>
-              <UniverseGrid
-                title={universeTitle}
-                subtitle={universeSubtitle}
-                stocks={universeStocks}
-                loading={loadingUniverse}
-                activeSymbol={activeSymbol}
-                onSelectStock={handleSelectStock}
-                selectedSector={selectedSector}
-                onSelectSector={setSelectedSector}
-              />
-            </Suspense>
-          )}
-
-          {currentView === 'investors' && (
-            /* ================= VIEW 3: INDIVIDUAL & INSTITUTIONAL PROFILES ================= */
-            <Suspense fallback={<TabFallback />}>
-              <InvestorsHub
-                selectedInvestorId={selectedInvestorId}
-                onSelectInvestor={handleSelectInvestor}
-                onSelectStock={handleSelectStock}
-              />
-            </Suspense>
-          )}
-
-          {currentView === 'ticker' && (
-            /* ================= VIEW 2: STOCK DEEP DIVE STUDIO ================= */
-            <div className="ticker-studio-container">
-              {/* Modern Stock Hero Card */}
-              <StockHero
-                overview={overview}
-                loading={loadingOverview}
-              />
-
-              {/* Interactive Chart Studio with Technical Indicators */}
-              <Suspense fallback={<TabFallback />}>
-                <TradingChart
-                  symbol={activeSymbol}
-                  historyData={historyData}
-                  currentPeriod={currentPeriod}
-                  onPeriodChange={handlePeriodChange}
-                  currentInterval={currentInterval}
-                  onIntervalChange={(newI) => handlePeriodChange(currentPeriod, newI)}
-                  loading={loadingHistory}
-                  activeIndicators={activeIndicators}
-                  onToggleIndicator={handleToggleIndicator}
-                  onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
-                  latestTick={latestLiveTick}
-                  isMarketOpen={Boolean(marketStatus?.is_open || marketStatus?.is_live)}
-                />
-              </Suspense>
-
-              {/* Multi-Tab Navigation Strip (iOS Glass Segmented Dock) */}
-              <div className="tabs-navigation-strip glass-tabs-dock">
-                <button
-                  className={`tab-nav-btn ${activeTab === 'overview' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('overview')}
-                >
-                  <IosGlassIcon icon={Activity} variant="blue" size={26} />
-                  <span>Overview & Technicals</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'options' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('options')}
-                >
-                  <IosGlassIcon icon={Layers} variant="purple" size={26} />
-                  <span>Options Chain & AI</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'financials' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('financials')}
-                >
-                  <IosGlassIcon icon={FileText} variant="green" size={26} />
-                  <span>Financial Statements</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'analysts' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('analysts')}
-                >
-                  <IosGlassIcon icon={Target} variant="amber" size={26} />
-                  <span>Analysts & Targets</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'estimates' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('estimates')}
-                >
-                  <IosGlassIcon icon={DollarSign} variant="teal" size={26} />
-                  <span>Estimates & Revisions</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'news' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('news')}
-                >
-                  <IosGlassIcon icon={Newspaper} variant="cyan" size={26} />
-                  <span>News & Media</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'holders' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('holders')}
-                >
-                  <IosGlassIcon icon={ShieldCheck} variant="indigo" size={26} />
-                  <span>Holders & Insiders</span>
-                </button>
-              </div>
-
-              {/* Active Tab Panel — each panel is lazy-loaded on first access */}
-              <Suspense fallback={<TabFallback />}>
-                {activeTab === 'overview' && (
-                  <OverviewTab
-                    overview={overview}
-                    historyData={historyData}
+            <ViewTransition viewKey={viewKey}>
+              <Suspense fallback={<ViewFallback />}>
+                {currentView === 'account' && (
+                  <UserAccountWorkspace
+                    initialTab={accountTab}
+                    onBack={goHome}
+                    onSelectStock={(sym) => {
+                      handleSelectStock(sym);
+                      setCurrentView('ticker');
+                    }}
+                    onApplyPreset={(preset) => {
+                      handleApplyPreset(preset);
+                      setCurrentView('ticker');
+                    }}
+                    activeIndicators={activeIndicators}
                   />
                 )}
 
-                {activeTab === 'options' && (
-                  <OptionsTab
-                    symbol={activeSymbol}
-                    optionsData={optionsData}
-                    currentPrice={overview?.currentPrice}
-                    onSelectExpiration={handleSelectExpiration}
-                    loading={loadingOptions}
+                {currentView === 'strategies' && (
+                  <StrategyPresetsPage
+                    onBack={goHome}
+                    onApplyToChart={(presetIndicators, timeframe) => {
+                      handleApplyPreset(presetIndicators);
+                      if (timeframe) setCurrentInterval(timeframe);
+                      setCurrentView('ticker');
+                    }}
                   />
                 )}
 
-                {activeTab === 'financials' && (
-                  <FinancialsTab
-                    financials={financials}
-                    loading={loadingFinancials}
+                {currentView === 'change-password' && <ChangePasswordPage onBack={goHome} onSuccess={goHome} />}
+
+                {currentView === 'admin' && <AdminPanelPage user={user} onBack={goHome} />}
+
+                {currentView === 'calendar' && <MarketCalendar onSelectStock={handleSelectStock} />}
+
+                {currentView === 'scanner' && <MorningScanner onSelectStock={handleSelectStock} />}
+
+                {currentView === 'indices' && (
+                  <IndexStudio
+                    indexId={selectedIndex}
+                    indexMeta={activeIndexMeta}
+                    activeTab={indexStudioTab}
+                    onChangeTab={setIndexStudioTab}
+                    onSelectStock={handleSelectStock}
+                    onOpenIndicatorModal={openIndicatorModal}
+                    activeIndicators={activeIndicators}
+                    onToggleIndicator={handleToggleIndicator}
+                    marketStatus={marketStatus}
+                    refreshTrigger={indicesRefreshTrigger}
+                    onManualRefresh={handleManualRefreshIndices}
                   />
                 )}
 
-                {activeTab === 'analysts' && (
-                  <AnalystsTab
-                    analystData={analystData}
-                    currentPrice={overview?.currentPrice}
-                    loading={loadingAnalysts}
+                {currentView === 'universe' && (
+                  <UniverseGrid
+                    title={universeTitle}
+                    subtitle={universeSubtitle}
+                    stocks={universeStocks}
+                    loading={loadingUniverse}
+                    activeSymbol={activeSymbol}
+                    onSelectStock={handleSelectStock}
+                    selectedSector={selectedSector}
+                    onSelectSector={setSelectedSector}
                   />
                 )}
 
-                {activeTab === 'estimates' && (
-                  <EstimatesTab
-                    estimatesData={estimatesData}
-                    currentPrice={overview?.currentPrice}
-                    loading={loadingEstimates}
-                  />
+                {currentView === 'investors' && (
+                  <InvestorsHub selectedInvestorId={selectedInvestorId} onSelectInvestor={handleSelectInvestor} onSelectStock={handleSelectStock} />
                 )}
 
-                {activeTab === 'news' && (
-                  <NewsTab
-                    newsData={newsData}
-                    loading={loadingNews}
-                  />
-                )}
+                {currentView === 'ticker' && (
+                  <div className="flex flex-col gap-4 p-4 md:p-6">
+                    <LiveStockHero symbol={activeSymbol} overview={overview} loading={loadingOverview} />
 
-                {activeTab === 'holders' && (
-                  <HoldersTab
-                    holdersData={holdersData}
-                    loading={loadingHolders}
-                  />
+                    <LiveTradingChart
+                      symbol={activeSymbol}
+                      historyData={historyData}
+                      currentPeriod={currentPeriod}
+                      onPeriodChange={handlePeriodChange}
+                      currentInterval={currentInterval}
+                      onIntervalChange={handleIntervalChange}
+                      loading={loadingHistory}
+                      activeIndicators={activeIndicators}
+                      onToggleIndicator={handleToggleIndicator}
+                      onOpenIndicatorModal={openIndicatorModal}
+                      isMarketOpen={Boolean(marketStatus?.is_open || marketStatus?.is_live)}
+                    />
+
+                    <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
+                      <TabsList variant="line" className="sticky top-0 z-10 bg-background">
+                        {TICKER_TABS.map(({ id, label, icon: Icon }) => (
+                          <TabsTrigger key={id} value={id}>
+                            <Icon className="size-3.5" />
+                            {label}
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                    </Tabs>
+
+                    <Suspense fallback={<TabFallback />}>
+                      <div key={activeTab} className={cn('animate-in fade-in-0 duration-200')}>
+                        {activeTab === 'overview' && <OverviewTab overview={overview} historyData={historyData} />}
+                        {activeTab === 'options' && (
+                          <OptionsTab
+                            symbol={activeSymbol}
+                            optionsData={optionsData}
+                            currentPrice={overview?.currentPrice}
+                            onSelectExpiration={handleSelectExpiration}
+                            loading={loadingOptions}
+                          />
+                        )}
+                        {activeTab === 'financials' && <FinancialsTab financials={financials} loading={loadingFinancials} />}
+                        {activeTab === 'analysts' && <AnalystsTab analystData={analystData} currentPrice={overview?.currentPrice} loading={loadingAnalysts} />}
+                        {activeTab === 'estimates' && <EstimatesTab estimatesData={estimatesData} currentPrice={overview?.currentPrice} loading={loadingEstimates} />}
+                        {activeTab === 'news' && <NewsTab newsData={newsData} loading={loadingNews} />}
+                        {activeTab === 'holders' && <HoldersTab holdersData={holdersData} loading={loadingHolders} />}
+                      </div>
+                    </Suspense>
+                  </div>
                 )}
               </Suspense>
-            </div>
-          )}
-        </main>
-      </div>
+            </ViewTransition>
+          </main>
+        </div>
       )}
 
-      {/* Technical Indicators Popup Modal — lazy loaded, only when opened */}
       {isIndicatorModalOpen && (
         <Suspense fallback={null}>
           <IndicatorModalCenter
@@ -1345,42 +1209,32 @@ export default function App() {
             symbol={activeSymbol}
             onNavigateView={(view) => {
               setIsIndicatorModalOpen(false);
-              navigateToView({ view }, { push: true });
+              handleChangeView(view);
             }}
           />
         </Suspense>
       )}
 
-      {/* Authentication Modal (only when authenticated, e.g. session timeout) */}
-      {isAuthenticated && (
-        <AuthModal
-          isOpen={isAuthModalOpen}
-          onClose={closeAuthModal}
-          initialTab={authModalTab}
-        />
-      )}
-
-      {/* Change Password Modal */}
-      <ChangePasswordModal
-        isOpen={isChangePasswordOpen}
-        onClose={closeChangePassword}
-      />
-
-      {/* User Platform Modal (Watchlists, Presets) */}
-      <UserPlatformModal
-        isOpen={isUserPlatformOpen}
-        onClose={() => setIsUserPlatformOpen(false)}
-        initialTab={userPlatformTab}
-        onSelectStock={(sym) => {
-          handleSelectStock(sym);
-          setIsUserPlatformOpen(false);
-        }}
-        onApplyPreset={(preset) => {
-          handleApplyPreset(preset);
-          setIsUserPlatformOpen(false);
-        }}
-        activeIndicators={activeIndicators}
-      />
+      <Suspense fallback={null}>
+        {isAuthenticated && isAuthModalOpen && <AuthModal isOpen={isAuthModalOpen} onClose={closeAuthModal} initialTab={authModalTab} />}
+        {isChangePasswordOpen && <ChangePasswordModal isOpen={isChangePasswordOpen} onClose={closeChangePassword} />}
+        {isUserPlatformOpen && (
+          <UserPlatformModal
+            isOpen={isUserPlatformOpen}
+            onClose={() => setIsUserPlatformOpen(false)}
+            initialTab={userPlatformTab}
+            onSelectStock={(sym) => {
+              handleSelectStock(sym);
+              setIsUserPlatformOpen(false);
+            }}
+            onApplyPreset={(preset) => {
+              handleApplyPreset(preset);
+              setIsUserPlatformOpen(false);
+            }}
+            activeIndicators={activeIndicators}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

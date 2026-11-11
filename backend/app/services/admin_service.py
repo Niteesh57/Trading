@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
-from ..db.database import execute, get_db, load_json, query_all, query_value
+from ..db.database import execute, load_json, query_all, query_value, read_db
 from ..services.yfinance_service import market_cache
 
 logger = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ def get_users_list(page: int = 1, limit: int = 50) -> Dict[str, Any]:
     """Retrieve paginated user list with activity status and platform stats."""
     offset = (max(page, 1) - 1) * limit
 
-    with get_db() as conn:
+    with read_db() as conn:
         total_count = query_value("SELECT COUNT(*) FROM users", conn=conn) or 0
         users = query_all(
             """
@@ -89,7 +89,7 @@ def toggle_user_status(admin_id: str, target_user_id: str, is_active: bool) -> D
 
 def get_system_stats() -> Dict[str, Any]:
     """Aggregate high-level system metrics."""
-    with get_db() as conn:
+    with read_db() as conn:
         total_users = query_value("SELECT COUNT(*) FROM users", conn=conn)
         active_users = query_value("SELECT COUNT(*) FROM users WHERE is_active = 1", conn=conn)
         total_watchlists = query_value("SELECT COUNT(*) FROM user_watchlists", conn=conn)
@@ -141,7 +141,7 @@ def get_audit_logs(page: int = 1, limit: int = 50) -> Dict[str, Any]:
     """Retrieve paginated admin audit trail."""
     offset = (max(page, 1) - 1) * limit
 
-    with get_db() as conn:
+    with read_db() as conn:
         total = query_value("SELECT COUNT(*) FROM admin_audit_log", conn=conn) or 0
         logs = query_all(
             """

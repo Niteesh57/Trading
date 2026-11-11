@@ -1,747 +1,154 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import {
-  X,
-  Search,
-  CheckCircle2,
-  RotateCcw,
-  Star,
-  ExternalLink,
-  Layers,
-  Sliders,
-  Check,
-  ChevronRight,
-  TrendingUp,
-  Activity,
-} from 'lucide-react';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Tooltip,
-  IconButton,
-} from '@mui/material';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Check, ExternalLink, RotateCcw, Search, X } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input, ScrollArea, Switch } from '@/components/ui/misc';
+import { EmptyState, Hint, InfoHint } from '@/components/shared';
+import { cn } from '@/lib/utils';
 import { INDICATORS_REGISTRY } from '../data/indicatorsRegistry';
 import { calculateIndicator } from '../utils/indicatorsEngine';
-import { GlossyGlassButton } from './ui_layouts/GlossyGlassButton';
 import { isIndicatorActive, getActiveCount } from '../hooks/useIndicatorSettings';
 import { getBuiltinStrategyTemplates, getStrategyPresets } from '../services/api';
+import { TRADINGVIEW_BUILTIN_STRATEGIES, TRADINGVIEW_PATTERNS } from './chart/indicatorLibraryData';
 
-// TradingView style category tabs
-const TRADINGVIEW_TABS = [
-  { id: 'Indicators', label: 'Indicators' },
+// eslint-disable-next-line react/only-export-components
+export { TRADINGVIEW_BUILTIN_STRATEGIES, TRADINGVIEW_PATTERNS };
+
+const LIBRARY_TABS = [
+  { id: 'Indicators', label: 'All indicators' },
   { id: 'Strategies', label: 'Strategies' },
-  { id: 'Profiles', label: 'Profiles' },
   { id: 'Patterns', label: 'Patterns' },
-  { id: 'Options', label: 'Options' },
+  { id: 'Profiles', label: 'Volume profiles' },
+  { id: 'Options', label: 'Volatility' },
 ];
 
-// ============================================================================
-// TRADINGVIEW STANDARD BUILT-IN QUANTITATIVE STRATEGIES
-// ============================================================================
-export const TRADINGVIEW_BUILTIN_STRATEGIES = [
-  {
-    id: 'tv_barupdn',
-    name: 'BarUpDn Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Momentum',
-    description: 'Enters long if current bar close is higher than previous bar high. Exits on opposite candle reversal.',
-    timeframe: '1d',
-    indicators: ['Volume', 'Relative_Strength_Index'],
-    winRate: '54.2%',
-    rules: 'Long: Close > High[1] | Short: Close < Low[1]',
-  },
-  {
-    id: 'tv_bollinger_bands',
-    name: 'Bollinger Bands Breakout Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Volatility',
-    description: 'Buys when price breaks out and closes above the 20-period upper Bollinger Band with confirming momentum. Exits at middle basis line.',
-    timeframe: '1d',
-    indicators: ['Bollinger_Bands', 'Relative_Strength_Index'],
-    winRate: '61.8%',
-    rules: 'Long: Close > UpperBand && RSI > 50 | Exit: Close < Basis',
-  },
-  {
-    id: 'tv_channel_breakout',
-    name: 'Channel Breakout Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Trend',
-    description: 'Classic Richard Dennis Turtle Trading 20-bar Donchian channel breakout system. Buys on 20-bar high, sells on 10-bar low.',
-    timeframe: '1d',
-    indicators: ['Donchian_Channels', 'Volume'],
-    winRate: '58.4%',
-    rules: 'Long: High >= Highest(High, 20) | Short: Low <= Lowest(Low, 10)',
-  },
-  {
-    id: 'tv_consecutive_updn',
-    name: 'Consecutive Up/Down Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Mean Reversion',
-    description: 'Mean reversion strategy buying when price registers 3 consecutive down candles and selling after 3 consecutive up candles.',
-    timeframe: '1d',
-    indicators: ['Relative_Strength_Index', 'Simple_Moving_Average'],
-    winRate: '63.1%',
-    rules: 'Long: DownBars >= 3 && RSI < 40 | Exit: UpBars >= 3',
-  },
-  {
-    id: 'tv_ema_cross',
-    name: 'Dual Moving Average Cross Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Trend',
-    description: 'Classic trend-following system generating buy signals on Golden Cross (Fast EMA 9 crossing above Slow EMA 21) and exits on Death Cross.',
-    timeframe: '1d',
-    indicators: ['EMA', 'Simple_Moving_Average'],
-    winRate: '59.7%',
-    rules: 'Long: EMA(9) crosses over EMA(21) | Exit: EMA(9) crosses under EMA(21)',
-  },
-  {
-    id: 'tv_greedy',
-    name: 'Greedy Contrarian Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Contrarian',
-    description: 'Aggressive dip-buyer accumulating oversold opportunities during severe capitulation selloffs, riding rebounds to fair value.',
-    timeframe: '1d',
-    indicators: ['Relative_Strength_Index', 'Bollinger_Bands'],
-    winRate: '64.5%',
-    rules: 'Long: RSI < 25 && Close < LowerBand | Exit: RSI > 55',
-  },
-  {
-    id: 'tv_inside_bar',
-    name: 'Inside Bar Breakout Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Price Action',
-    description: 'Consolidation breakout strategy trading explosive expansions when a candle range forms entirely inside the prior candle range.',
-    timeframe: '15m',
-    indicators: ['Average_True_Range', 'Volume'],
-    winRate: '56.3%',
-    rules: 'Long: High[1] > High && Low[1] < Low && Close > High[1]',
-  },
-  {
-    id: 'tv_keltner',
-    name: 'Keltner Channels Pullback Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Trend',
-    description: 'Buys pullbacks to the middle EMA 20 line within an established uptrend, targeting the upper Keltner ATR band.',
-    timeframe: '1d',
-    indicators: ['Keltner_Channels', 'Average_True_Range'],
-    winRate: '62.0%',
-    rules: 'Long: Low <= MiddleBand && Close > MiddleBand && Trend == Up',
-  },
-  {
-    id: 'tv_macd_cross',
-    name: 'MACD Signal Line Cross Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Momentum',
-    description: 'Goes long when the MACD line crosses above the 9-period Signal line below the zero line, filtering for turnaround setups.',
-    timeframe: '1d',
-    indicators: ['MACD', 'Volume'],
-    winRate: '57.8%',
-    rules: 'Long: MACD crosses over Signal && MACD < 0 | Exit: MACD crosses under Signal',
-  },
-  {
-    id: 'tv_momentum',
-    name: 'Momentum Oscillator Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Momentum',
-    description: 'Enters long when 10-period price rate of momentum accelerates through zero threshold with sustained positive velocity.',
-    timeframe: '1d',
-    indicators: ['Relative_Strength_Index', 'MACD'],
-    winRate: '55.6%',
-    rules: 'Long: Momentum(10) crosses over 0 | Exit: Momentum(10) crosses under 0',
-  },
-  {
-    id: 'tv_parabolic_sar',
-    name: 'Parabolic SAR Trailing Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Trend',
-    description: 'Systematic trend-following strategy maintaining long positions while price remains above the dynamic accelerating parabolic dots.',
-    timeframe: '1d',
-    indicators: ['Parabolic_SAR', 'Average_Directional_Index'],
-    winRate: '53.9%',
-    rules: 'Long: Close crosses over SAR | Exit: Close crosses under SAR',
-  },
-  {
-    id: 'tv_rsi_strategy',
-    name: 'RSI 14 Oversold / Overbought Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Mean Reversion',
-    description: 'Enters long when RSI dips below 30 and recovers back above 30. Exits or shorts when RSI reaches the overbought 70 ceiling.',
-    timeframe: '1d',
-    indicators: ['Relative_Strength_Index'],
-    winRate: '65.2%',
-    rules: 'Long: RSI crosses over 30 | Exit: RSI >= 70',
-  },
-  {
-    id: 'tv_supertrend_strategy',
-    name: 'Supertrend Volatility Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Trend',
-    description: 'ATR-based trailing stop system entering long when price closes above the trailing band and switching to cash/short when broken.',
-    timeframe: '1d',
-    indicators: ['Supertrend', 'Average_True_Range'],
-    winRate: '60.4%',
-    rules: 'Long: Close > SupertrendBand | Exit: Close < SupertrendBand',
-  },
-  {
-    id: 'tv_tema_cross',
-    name: 'Triple EMA (TEMA) Cross Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Trend',
-    description: 'Ultra-low lag triple smoothed exponential moving average cross system capturing institutional micro-trends without whip-saw delay.',
-    timeframe: '15m',
-    indicators: ['Triple_EMA', 'MACD'],
-    winRate: '58.1%',
-    rules: 'Long: TEMA(9) crosses over TEMA(21) | Exit: TEMA(9) crosses under TEMA(21)',
-  },
-  {
-    id: 'tv_vwap_reversion',
-    name: 'VWAP Mean Reversion Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Institutional',
-    description: 'Intraday institutional execution strategy buying when price stretches 2 standard deviations below VWAP and selling at benchmark VWAP.',
-    timeframe: '5m',
-    indicators: ['VWAP', 'Volume'],
-    winRate: '66.4%',
-    rules: 'Long: Price <= VWAP - 2σ | Exit: Price >= VWAP',
-  },
-  {
-    id: 'tv_stoch_rsi',
-    name: 'Stochastic RSI Divergence Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Oscillators',
-    description: 'High-frequency oscillator strategy executing long when %K crosses %D in the sub-20 oversold regime with expanding candle volume.',
-    timeframe: '1h',
-    indicators: ['Stochastic_RSI', 'Bollinger_Bands'],
-    winRate: '62.7%',
-    rules: 'Long: StochRSI_K crosses over StochRSI_D && StochRSI_K < 20',
-  },
-  {
-    id: 'tv_volume_flow',
-    name: 'Volume Flow & CMF Accumulation Strategy',
-    author: 'TradingView',
-    type: 'strategy',
-    category: 'Volume',
-    description: 'Follows institutional smart money footprints by entering when Chaikin Money Flow crosses above zero alongside positive On-Balance Volume slope.',
-    timeframe: '1d',
-    indicators: ['Chaikin_Money_Flow', 'On_Balance_Volume'],
-    winRate: '61.1%',
-    rules: 'Long: CMF > 0 && OBV > OBV_SMA(20) | Exit: CMF < 0',
-  },
-];
+const CATEGORY_PREFIX = 'cat:';
+const CATEGORIES = [...new Set(INDICATORS_REGISTRY.map((ind) => ind.category).filter(Boolean))].sort();
+const SORTED_REGISTRY = [...INDICATORS_REGISTRY].sort((a, b) => a.name.localeCompare(b.name));
+const EMPTY = {};
 
-// ============================================================================
-// TRADINGVIEW STANDARD CANDLESTICK & CHART PATTERNS
-// ============================================================================
-export const TRADINGVIEW_PATTERNS = [
-  {
-    id: 'pat_bullish_engulfing',
-    name: 'Bullish Engulfing Pattern',
-    category: 'Candlestick Pattern',
-    type: 'reversal',
-    reliability: 'High',
-    description: 'Two-candle bullish reversal where a large green candle body completely engulfs the prior red candle body.',
-    detect: (candles) => {
-      if (!candles || candles.length < 2) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c = candles[candles.length - 1];
-      const p = candles[candles.length - 2];
-      const isEngulf = p.close < p.open && c.close > c.open && c.close > p.open && c.open < p.close;
-      return { detected: isEngulf, status: isEngulf ? 'Bullish Engulfing Active' : 'No Pattern', signal: isEngulf ? 'bullish' : 'neutral' };
-    },
-  },
-  {
-    id: 'pat_bearish_engulfing',
-    name: 'Bearish Engulfing Pattern',
-    category: 'Candlestick Pattern',
-    type: 'reversal',
-    reliability: 'High',
-    description: 'Two-candle bearish reversal where a large red candle body completely engulfs the prior green candle body.',
-    detect: (candles) => {
-      if (!candles || candles.length < 2) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c = candles[candles.length - 1];
-      const p = candles[candles.length - 2];
-      const isEngulf = p.close > p.open && c.close < c.open && c.close < p.open && c.open > p.close;
-      return { detected: isEngulf, status: isEngulf ? 'Bearish Engulfing Active' : 'No Pattern', signal: isEngulf ? 'bearish' : 'neutral' };
-    },
-  },
-  {
-    id: 'pat_hammer',
-    name: 'Hammer / Bullish Pin Bar',
-    category: 'Candlestick Pattern',
-    type: 'reversal',
-    reliability: 'Moderate-High',
-    description: 'Small body at upper range with lower shadow at least twice the real body, rejecting lower lows.',
-    detect: (candles) => {
-      if (!candles || candles.length < 1) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c = candles[candles.length - 1];
-      const range = c.high - c.low;
-      const body = Math.abs(c.close - c.open);
-      const lowerShadow = Math.min(c.open, c.close) - c.low;
-      const upperShadow = c.high - Math.max(c.open, c.close);
-      const isHammer = range > 0 && body < range * 0.35 && lowerShadow >= body * 2 && upperShadow < range * 0.15;
-      return { detected: isHammer, status: isHammer ? 'Hammer Formed' : 'No Hammer', signal: isHammer ? 'bullish' : 'neutral' };
-    },
-  },
-  {
-    id: 'pat_shooting_star',
-    name: 'Shooting Star / Bearish Pin Bar',
-    category: 'Candlestick Pattern',
-    type: 'reversal',
-    reliability: 'Moderate-High',
-    description: 'Small body at lower range with long upper wick at least twice the body size, showing rejection of highs.',
-    detect: (candles) => {
-      if (!candles || candles.length < 1) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c = candles[candles.length - 1];
-      const range = c.high - c.low;
-      const body = Math.abs(c.close - c.open);
-      const upperShadow = c.high - Math.max(c.open, c.close);
-      const lowerShadow = Math.min(c.open, c.close) - c.low;
-      const isStar = range > 0 && body < range * 0.35 && upperShadow >= body * 2 && lowerShadow < range * 0.15;
-      return { detected: isStar, status: isStar ? 'Shooting Star Formed' : 'No Shooting Star', signal: isStar ? 'bearish' : 'neutral' };
-    },
-  },
-  {
-    id: 'pat_morning_star',
-    name: 'Morning Star Pattern',
-    category: 'Candlestick Pattern',
-    type: 'reversal',
-    reliability: 'Very High',
-    description: 'Three-candle bullish turnaround: long red candle, small gapped indecision candle, followed by strong green candle.',
-    detect: (candles) => {
-      if (!candles || candles.length < 3) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c1 = candles[candles.length - 3];
-      const c2 = candles[candles.length - 2];
-      const c3 = candles[candles.length - 1];
-      const isMorning = c1.close < c1.open && Math.abs(c2.close - c2.open) < (c1.high - c1.low) * 0.3 && c3.close > c3.open && c3.close > (c1.open + c1.close) / 2;
-      return { detected: isMorning, status: isMorning ? 'Morning Star Confirmed' : 'No Pattern', signal: isMorning ? 'bullish' : 'neutral' };
-    },
-  },
-  {
-    id: 'pat_evening_star',
-    name: 'Evening Star Pattern',
-    category: 'Candlestick Pattern',
-    type: 'reversal',
-    reliability: 'Very High',
-    description: 'Three-candle top reversal: long green candle, small gapped indecision candle, followed by strong red candle.',
-    detect: (candles) => {
-      if (!candles || candles.length < 3) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c1 = candles[candles.length - 3];
-      const c2 = candles[candles.length - 2];
-      const c3 = candles[candles.length - 1];
-      const isEvening = c1.close > c1.open && Math.abs(c2.close - c2.open) < (c1.high - c1.low) * 0.3 && c3.close < c3.open && c3.close < (c1.open + c1.close) / 2;
-      return { detected: isEvening, status: isEvening ? 'Evening Star Confirmed' : 'No Pattern', signal: isEvening ? 'bearish' : 'neutral' };
-    },
-  },
-  {
-    id: 'pat_doji',
-    name: 'Doji Indecision Pattern',
-    category: 'Candlestick Pattern',
-    type: 'indecision',
-    reliability: 'Moderate',
-    description: 'Open and close are virtually identical with shadows representing a stalemate between buyers and sellers.',
-    detect: (candles) => {
-      if (!candles || candles.length < 1) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c = candles[candles.length - 1];
-      const range = c.high - c.low;
-      const body = Math.abs(c.close - c.open);
-      const isDoji = range > 0 && body <= range * 0.08;
-      return { detected: isDoji, status: isDoji ? 'Doji Stalemate' : 'Normal Candle', signal: 'neutral' };
-    },
-  },
-  {
-    id: 'pat_three_white_soldiers',
-    name: 'Three White Soldiers',
-    category: 'Candlestick Pattern',
-    type: 'continuation',
-    reliability: 'High',
-    description: 'Three consecutive long green candles closing near their highs, signaling relentless bullish accumulation.',
-    detect: (candles) => {
-      if (!candles || candles.length < 3) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c1 = candles[candles.length - 3];
-      const c2 = candles[candles.length - 2];
-      const c3 = candles[candles.length - 1];
-      const is3White = c1.close > c1.open && c2.close > c2.open && c3.close > c3.open && c2.close > c1.close && c3.close > c2.close;
-      return { detected: is3White, status: is3White ? 'Three White Soldiers Active' : 'No Pattern', signal: is3White ? 'bullish' : 'neutral' };
-    },
-  },
-  {
-    id: 'pat_three_black_crows',
-    name: 'Three Black Crows',
-    category: 'Candlestick Pattern',
-    type: 'continuation',
-    reliability: 'High',
-    description: 'Three consecutive long red candles closing near their lows, indicating aggressive institutional distribution.',
-    detect: (candles) => {
-      if (!candles || candles.length < 3) return { detected: false, status: 'Scanning...', signal: 'neutral' };
-      const c1 = candles[candles.length - 3];
-      const c2 = candles[candles.length - 2];
-      const c3 = candles[candles.length - 1];
-      const is3Crows = c1.close < c1.open && c2.close < c2.open && c3.close < c3.open && c2.close < c1.close && c3.close < c2.close;
-      return { detected: is3Crows, status: is3Crows ? 'Three Black Crows Active' : 'No Pattern', signal: is3Crows ? 'bearish' : 'neutral' };
-    },
-  },
-  {
-    id: 'Auto_Fib_Retracement',
-    name: 'Auto Fibonacci Retracement',
-    category: 'Chart Geometry',
-    type: 'overlay',
-    reliability: 'High',
-    description: 'Auto-detects swing highs and swing lows to project key golden ratio levels (0.382, 0.500, 0.618, 0.786).',
-    detect: () => ({ detected: true, status: 'Fib Levels Plotted', signal: 'neutral' }),
-  },
-  {
-    id: 'Auto_Fib_Extension',
-    name: 'Auto Fibonacci Extension',
-    category: 'Chart Geometry',
-    type: 'overlay',
-    reliability: 'High',
-    description: 'Projects key profit targets beyond swing boundaries (1.272, 1.618, 2.618) based on primary impulsive trends.',
-    detect: () => ({ detected: true, status: 'Extension Targets Active', signal: 'neutral' }),
-  },
-  {
-    id: 'Auto_Key_Levels',
-    name: 'Auto Key Levels (Support & Resistance)',
-    category: 'Chart Geometry',
-    type: 'overlay',
-    reliability: 'High',
-    description: 'Clusters high-volume pivot turning points into structural horizontal support and resistance zones.',
-    detect: () => ({ detected: true, status: 'Key Zones Active', signal: 'neutral' }),
-  },
-  {
-    id: 'Auto_Trendlines',
-    name: 'Auto Trendlines',
-    category: 'Chart Geometry',
-    type: 'overlay',
-    reliability: 'Moderate-High',
-    description: 'Draws statistically verified dynamic ascending and descending boundary rails across candle wicks.',
-    detect: () => ({ detected: true, status: 'Trendlines Active', signal: 'neutral' }),
-  },
-  {
-    id: 'Auto_Pitchfork',
-    name: 'Auto Pitchfork (Andrews)',
-    category: 'Chart Geometry',
-    type: 'overlay',
-    reliability: 'Moderate',
-    description: "Anchors three primary pivot points to project Andrews' median line and parallel trend channels.",
-    detect: () => ({ detected: true, status: 'Pitchfork Active', signal: 'neutral' }),
-  },
-  {
-    id: 'Zigzag',
-    name: 'Zigzag Wave Identifier',
-    category: 'Chart Geometry',
-    type: 'overlay',
-    reliability: 'Moderate',
-    description: 'Filters out noise smaller than 5% threshold to outline pure Elliott Wave swing highs and swing lows.',
-    detect: () => ({ detected: true, status: 'Wave Pivots Active', signal: 'neutral' }),
-  },
-];
+const SEARCH_PLACEHOLDER = {
+  Strategies: 'Search strategies',
+  Patterns: 'Search patterns',
+};
 
-// ============================================================================
-// INDICATOR ROW COMPONENT
-// ============================================================================
-const IndicatorRow = React.memo(function IndicatorRow({
-  ind,
-  isActive,
-  onToggle,
-  calc,
-}) {
-  const [isHovered, setIsHovered] = useState(false);
+function matchesTab(ind, tab) {
+  const id = ind.id?.toLowerCase() || '';
+  if (tab.startsWith(CATEGORY_PREFIX)) return ind.category === tab.slice(CATEGORY_PREFIX.length);
+  switch (tab) {
+    case 'Profiles':
+      return ind.category === 'Volume & Flow' || ind.category === 'Breadth' || id.includes('volume') || id.includes('profile') || id.includes('vwap');
+    case 'Options':
+      return ind.category === 'Volatility' || id.includes('volatility') || id.includes('greeks') || id.includes('atr') || id.includes('bollinger');
+    default:
+      return true;
+  }
+}
 
-  const signalType = calc?.signal || 'neutral';
-  const signalColor =
-    signalType === 'bullish'
-      ? '#22c55e'
-      : signalType === 'bearish'
-      ? '#ef4444'
-      : '#a1a1aa';
+function signalVariant(signal) {
+  if (signal === 'bullish') return 'gain';
+  if (signal === 'bearish') return 'loss';
+  return 'outline';
+}
 
+/* ── Rows ──────────────────────────────────────────────────────────────── */
+// Controls inside a clickable row must not also trigger the row's toggle.
+const stop = (e) => e.stopPropagation();
+
+const rowClass =
+  'group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50';
+
+const IndicatorRow = memo(function IndicatorRow({ ind, isActive, onToggle, calc }) {
+  const toggle = () => onToggle?.(ind.id);
   return (
     <div
-      onClick={() => onToggle(ind.id)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0.48rem 0.75rem',
-        borderRadius: '6px',
-        cursor: 'pointer',
-        transition: 'background-color 0.12s ease',
-        backgroundColor: isHovered
-          ? '#18181d'
-          : isActive
-          ? '#222228'
-          : 'transparent',
+      role="button"
+      tabIndex={0}
+      onClick={toggle}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle();
+        }
       }}
+      className={cn(rowClass, isActive && 'bg-muted')}
     >
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.65rem',
-          minWidth: 0,
-          flex: 1,
-        }}
-      >
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggle(ind.id);
-          }}
-          style={{
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: isActive ? '#f59e0b' : '#71717a',
-            transition: 'color 0.15s ease',
-          }}
-          title={isActive ? 'Active indicator (click to disable)' : 'Click to activate'}
-        >
-          <Star
-            size={16}
-            fill={isActive ? '#f59e0b' : 'none'}
-            strokeWidth={1.75}
-          />
-        </button>
-
-        <span
-          style={{
-            fontSize: '0.84rem',
-            fontWeight: isActive ? 600 : 400,
-            color: isActive ? '#ffffff' : '#d4d4d8',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {ind.name}
-        </span>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.6rem',
-          flexShrink: 0,
-        }}
-      >
-        {calc?.value && calc.value !== '—' && (
-          <span
-            style={{
-              fontSize: '0.74rem',
-              fontWeight: 600,
-              color: signalColor,
-              backgroundColor:
-                signalType === 'bullish'
-                  ? 'rgba(34, 197, 94, 0.12)'
-                  : signalType === 'bearish'
-                  ? 'rgba(239, 68, 68, 0.12)'
-                  : 'rgba(161, 161, 170, 0.08)',
-              border: `1px solid ${
-                signalType === 'bullish'
-                  ? 'rgba(34, 197, 94, 0.3)'
-                  : signalType === 'bearish'
-                  ? 'rgba(239, 68, 68, 0.3)'
-                  : 'rgba(161, 161, 170, 0.2)'
-              }`,
-              padding: '2px 7px',
-              borderRadius: '4px',
-              maxWidth: '120px',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            {calc.value}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className={cn('truncate text-[13px]', isActive ? 'font-semibold' : 'font-medium')}>{ind.name}</span>
+          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{ind.shortName}</span>
+        </div>
+        {ind.description && (
+          <span className="truncate text-[12px] text-muted-foreground" title={ind.description}>
+            {ind.description}
           </span>
         )}
-
-        <div style={{ width: '22px', display: 'flex', justifyContent: 'center' }}>
-          <Tooltip title={ind.description || ind.name} arrow placement="left">
-            <button
-              type="button"
-              onClick={(e) => e.stopPropagation()}
-              style={{
-                width: '18px',
-                height: '18px',
-                borderRadius: '50%',
-                border: '1px solid #3f3f46',
-                background: '#18181b',
-                color: '#71717a',
-                fontSize: '0.66rem',
-                fontWeight: 700,
-                display: isHovered ? 'flex' : 'none',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'help',
-                padding: 0,
-              }}
-            >
-              ?
-            </button>
-          </Tooltip>
-        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2" onClick={stop} onKeyDown={stop}>
+        {calc?.value && calc.value !== '—' && (
+          <Hint id="indicator_preview">
+            <Badge variant={signalVariant(calc.signal)} className="max-w-28 truncate font-mono tabular-nums">
+              {calc.value}
+            </Badge>
+          </Hint>
+        )}
+        {ind.description && <InfoHint body={ind.description} label={ind.name} />}
+        <Switch checked={isActive} onCheckedChange={toggle} aria-label={`Show ${ind.name}`} />
       </div>
     </div>
   );
 });
 
-// ============================================================================
-// STRATEGY ROW COMPONENT
-// ============================================================================
-const StrategyRow = React.memo(function StrategyRow({
-  strat,
-  isActive,
-  onApply,
-}) {
-  const [isHovered, setIsHovered] = useState(false);
-
-  // Parse indicators preview list
-  const indicatorNames = useMemo(() => {
-    if (!strat.indicators) return [];
-    return strat.indicators.map((ind) => (typeof ind === 'string' ? ind : (ind.name || ind.id)));
-  }, [strat.indicators]);
-
+const StrategyRow = memo(function StrategyRow({ strat, isActive, onApply }) {
+  const indicatorNames = useMemo(
+    () => (strat.indicators || []).map((ind) => (typeof ind === 'string' ? ind : ind.name || ind.id)),
+    [strat.indicators]
+  );
   return (
     <div
-      onClick={() => onApply(strat)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '0.35rem',
-        padding: '0.65rem 0.8rem',
-        borderRadius: '8px',
-        cursor: 'pointer',
-        transition: 'all 0.15s ease',
-        backgroundColor: isHovered
-          ? '#18181d'
-          : isActive
-          ? '#1c1c22'
-          : '#111114',
-        border: isActive ? '1px solid #ffffff' : '1px solid #27272a',
-        marginBottom: '0.45rem',
-      }}
+      className={cn(
+        'flex flex-col gap-2 rounded-lg border p-3 transition-colors hover:bg-accent/60',
+        isActive && 'border-foreground/40 bg-muted'
+      )}
     >
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', minWidth: 0, flex: 1 }}>
-          <Star
-            size={16}
-            fill={isActive ? '#f59e0b' : 'none'}
-            color={isActive ? '#f59e0b' : '#71717a'}
-            strokeWidth={1.75}
-          />
-          <span style={{ fontSize: '0.86rem', fontWeight: 700, color: '#ffffff' }}>
-            {strat.name}
-          </span>
-          <span
-            style={{
-              fontSize: '0.66rem',
-              fontWeight: 700,
-              padding: '1px 6px',
-              borderRadius: '4px',
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              backgroundColor: strat.author === 'TradingView' ? '#27272a' : strat.author === 'QuantPulse Institutional' ? '#18181b' : '#3f3f46',
-              color: '#d4d4d8',
-              border: '1px solid #3f3f46',
-            }}
-          >
-            {strat.author || 'Strategy'}
-          </span>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="text-[13px] font-semibold">{strat.name}</span>
+          <Badge variant="outline">{strat.author || 'Strategy'}</Badge>
           {strat.timeframe && (
-            <span style={{ fontSize: '0.68rem', color: '#a1a1aa', backgroundColor: '#18181b', padding: '1px 5px', borderRadius: '3px' }}>
+            <Badge variant="outline" className="font-mono">
               {strat.timeframe}
-            </span>
+            </Badge>
           )}
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+        <div className="flex shrink-0 items-center gap-2">
           {strat.winRate && (
-            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: '#22c55e', backgroundColor: 'rgba(34, 197, 94, 0.1)', padding: '2px 6px', borderRadius: '4px', border: '1px solid rgba(34, 197, 94, 0.25)' }}>
-              {strat.winRate} Win
-            </span>
+            <Hint id="strategy_win_rate">
+              <Badge variant="gain" className="font-mono tabular-nums">
+                {strat.winRate} win
+              </Badge>
+            </Hint>
           )}
-
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onApply(strat);
-            }}
-            style={{
-              border: isActive ? '1px solid #ffffff' : '1px solid #3f3f46',
-              borderRadius: '4px',
-              padding: '3px 9px',
-              fontSize: '0.72rem',
-              fontWeight: 700,
-              backgroundColor: isActive ? '#ffffff' : '#1e1e24',
-              color: isActive ? '#000000' : '#ffffff',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.3rem',
-              transition: 'all 0.15s ease',
-            }}
-          >
+          <Button variant={isActive ? 'secondary' : 'outline'} size="xs" onClick={() => onApply(strat)}>
             {isActive ? (
               <>
-                <Check size={12} strokeWidth={2.5} /> Active
+                <Check />
+                Active
               </>
             ) : (
               'Apply'
             )}
-          </button>
+          </Button>
         </div>
       </div>
-
-      {strat.description && (
-        <p style={{ margin: 0, fontSize: '0.74rem', color: '#a1a1aa', lineHeight: '1.25' }}>
-          {strat.description}
-        </p>
-      )}
-
-      {/* Indicator Chips */}
+      {strat.description && <p className="line-clamp-2 text-[12px] text-muted-foreground">{strat.description}</p>}
       {indicatorNames.length > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginTop: '0.15rem' }}>
+        <div className="flex flex-wrap gap-1">
           {indicatorNames.map((name, i) => (
-            <span
-              key={i}
-              style={{
-                fontSize: '0.66rem',
-                color: '#a1a1aa',
-                backgroundColor: '#18181b',
-                border: '1px solid #27272a',
-                padding: '1px 6px',
-                borderRadius: '3px',
-              }}
-            >
-              {name}
-            </span>
+            <Badge key={`${name}-${i}`} variant="secondary" className="font-normal">
+              {String(name).replace(/_/g, ' ')}
+            </Badge>
           ))}
         </div>
       )}
@@ -749,17 +156,7 @@ const StrategyRow = React.memo(function StrategyRow({
   );
 });
 
-// ============================================================================
-// PATTERN ROW COMPONENT
-// ============================================================================
-const PatternRow = React.memo(function PatternRow({
-  pat,
-  candles,
-  isActive,
-  onToggle,
-}) {
-  const [isHovered, setIsHovered] = useState(false);
-
+const PatternRow = memo(function PatternRow({ pat, candles, isActive, onToggle }) {
   const detection = useMemo(() => {
     try {
       return pat.detect(candles);
@@ -767,89 +164,60 @@ const PatternRow = React.memo(function PatternRow({
       return { detected: false, status: 'Active', signal: 'neutral' };
     }
   }, [pat, candles]);
-
-  const signalColor =
-    detection.signal === 'bullish'
-      ? '#22c55e'
-      : detection.signal === 'bearish'
-      ? '#ef4444'
-      : '#a1a1aa';
+  const toggle = () => onToggle?.(pat.id);
 
   return (
     <div
-      onClick={() => onToggle(pat.id)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0.52rem 0.75rem',
-        borderRadius: '6px',
-        cursor: 'pointer',
-        transition: 'background-color 0.12s ease',
-        backgroundColor: isHovered
-          ? '#18181d'
-          : isActive
-          ? '#222228'
-          : 'transparent',
+      role="button"
+      tabIndex={0}
+      onClick={toggle}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle();
+        }
       }}
+      className={cn(rowClass, isActive && 'bg-muted')}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
-        <Star
-          size={16}
-          fill={isActive ? '#f59e0b' : 'none'}
-          color={isActive ? '#f59e0b' : '#71717a'}
-          strokeWidth={1.75}
-        />
-        <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-            <span style={{ fontSize: '0.84rem', fontWeight: isActive ? 600 : 400, color: '#ffffff' }}>
-              {pat.name}
-            </span>
-            <span style={{ fontSize: '0.64rem', color: '#71717a', backgroundColor: '#18181b', padding: '1px 5px', borderRadius: '3px', border: '1px solid #27272a' }}>
-              {pat.category}
-            </span>
-          </div>
-          <span style={{ fontSize: '0.7rem', color: '#71717a', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '320px' }}>
-            {pat.description}
-          </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className={cn('truncate text-[13px]', isActive ? 'font-semibold' : 'font-medium')}>{pat.name}</span>
+          <Badge variant="outline" className="shrink-0">
+            {pat.category}
+          </Badge>
         </div>
-      </div>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexShrink: 0 }}>
-        <span
-          style={{
-            fontSize: '0.72rem',
-            fontWeight: 600,
-            color: signalColor,
-            backgroundColor:
-              detection.signal === 'bullish'
-                ? 'rgba(34, 197, 94, 0.12)'
-                : detection.signal === 'bearish'
-                ? 'rgba(239, 68, 68, 0.12)'
-                : 'rgba(161, 161, 170, 0.08)',
-            border: `1px solid ${
-              detection.signal === 'bullish'
-                ? 'rgba(34, 197, 94, 0.3)'
-                : detection.signal === 'bearish'
-                ? 'rgba(239, 68, 68, 0.3)'
-                : 'rgba(161, 161, 170, 0.2)'
-            }`,
-            padding: '2px 7px',
-            borderRadius: '4px',
-          }}
-        >
-          {detection.status}
+        <span className="truncate text-[12px] text-muted-foreground" title={pat.description}>
+          {pat.description}
         </span>
+      </div>
+      <div className="flex shrink-0 items-center gap-2" onClick={stop} onKeyDown={stop}>
+        <Hint id="pattern_status">
+          <Badge variant={signalVariant(detection.signal)}>{detection.status}</Badge>
+        </Hint>
+        {pat.reliability && (
+          <InfoHint body={`${pat.description} Reliability: ${pat.reliability}.`} label={pat.name} />
+        )}
+        <Switch checked={isActive} onCheckedChange={toggle} aria-label={`Show ${pat.name}`} />
       </div>
     </div>
   );
 });
 
-// ============================================================================
-// MAIN INDICATOR & STRATEGY MODAL
-// ============================================================================
+function NavButton({ active, onClick, children, count }) {
+  return (
+    <button
+      type="button"
+      data-active={active}
+      onClick={onClick}
+      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[active=true]:bg-accent data-[active=true]:font-medium data-[active=true]:text-foreground"
+    >
+      <span className="truncate">{children}</span>
+      {count != null && <span className="font-mono text-[11px] tabular-nums">{count}</span>}
+    </button>
+  );
+}
+
+/* ── Modal ─────────────────────────────────────────────────────────────── */
 export default function IndicatorModalCenter({
   isOpen = false,
   onClose,
@@ -863,599 +231,288 @@ export default function IndicatorModalCenter({
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTab, setSelectedTab] = useState('Indicators');
-
-  // Strategies state: templates & custom presets
   const [builtinBlueprints, setBuiltinBlueprints] = useState([]);
   const [customPresets, setCustomPresets] = useState([]);
+  const query = useDeferredValue(searchQuery).toLowerCase().trim();
 
-  // Load backend templates & custom presets when modal opens
+  // Load backend templates & custom presets when the modal opens.
   useEffect(() => {
-    if (!isOpen) return;
-    let isMounted = true;
-
-    async function fetchStrategies() {
-      try {
-        const [tpls, custom] = await Promise.all([
-          getBuiltinStrategyTemplates().catch(() => []),
-          getStrategyPresets().catch(() => []),
-        ]);
-        if (!isMounted) return;
-        setBuiltinBlueprints(
-          (tpls || []).map((t) => ({
-            ...t,
-            author: 'QuantPulse Institutional',
-            type: 'blueprint',
-          }))
-        );
-        setCustomPresets(
-          (custom || []).map((c) => ({
-            ...c,
-            author: 'My Custom Strategy',
-            type: 'custom',
-          }))
-        );
-      } catch {
-        // ignore
-      }
-    }
-
-    fetchStrategies();
+    if (!isOpen) return undefined;
+    let mounted = true;
+    Promise.all([getBuiltinStrategyTemplates().catch(() => []), getStrategyPresets().catch(() => [])])
+      .then(([tpls, custom]) => {
+        if (!mounted) return;
+        setBuiltinBlueprints((tpls || []).map((t) => ({ ...t, author: 'QuantPulse', type: 'blueprint' })));
+        setCustomPresets((custom || []).map((c) => ({ ...c, author: 'My strategy', type: 'custom' })));
+      })
+      .catch(() => {});
     return () => {
-      isMounted = false;
+      mounted = false;
     };
   }, [isOpen]);
 
-  // Pre-calculate live preview signals ONCE per candle update using bounded 60-candle slice
-  const indicatorSignals = useMemo(() => {
-    if (!candles || candles.length === 0) return {};
-    const sample = candles.length > 60 ? candles.slice(-60) : candles;
-    const map = {};
-    for (let i = 0; i < INDICATORS_REGISTRY.length; i++) {
-      const ind = INDICATORS_REGISTRY[i];
-      try {
-        map[ind.id] = calculateIndicator(ind.id, sample, { summaryOnly: true });
-      } catch {
-        map[ind.id] = { value: '—', status: 'Active', signal: 'neutral' };
-      }
-    }
-    return map;
-  }, [candles]);
+  const activeCount = useMemo(() => getActiveCount(activeIndicators), [activeIndicators]);
 
-  // Count active indicators
-  const activeCount = useMemo(() => {
-    return getActiveCount(activeIndicators);
-  }, [activeIndicators]);
+  const allStrategies = useMemo(
+    () => [...customPresets, ...builtinBlueprints, ...TRADINGVIEW_BUILTIN_STRATEGIES],
+    [customPresets, builtinBlueprints]
+  );
 
-  // Consolidated strategies list
-  const allStrategies = useMemo(() => {
-    return [
-      ...customPresets,
-      ...builtinBlueprints,
-      ...TRADINGVIEW_BUILTIN_STRATEGIES,
-    ];
-  }, [customPresets, builtinBlueprints]);
+  const isStrategyActive = useCallback(
+    (strat) => {
+      if (!strat?.indicators?.length) return false;
+      return strat.indicators.every((ind) => isIndicatorActive(typeof ind === 'string' ? ind : ind.id || ind.key, activeIndicators));
+    },
+    [activeIndicators]
+  );
 
-  // Check if a strategy is currently active
-  const isStrategyActive = useCallback((strat) => {
-    if (!strat || !strat.indicators) return false;
-    if (strat.indicators.length === 0) return false;
-    return strat.indicators.every((ind) => {
-      const id = typeof ind === 'string' ? ind : (ind.id || ind.key);
-      return isIndicatorActive(id, activeIndicators);
-    });
-  }, [activeIndicators]);
+  const categoryCounts = useMemo(() => {
+    const counts = {};
+    for (const ind of INDICATORS_REGISTRY) counts[ind.category] = (counts[ind.category] || 0) + 1;
+    return counts;
+  }, []);
 
-  // Tab category matching logic for indicators
-  const matchesTab = (ind, tab) => {
-    switch (tab) {
-      case 'Profiles':
-        return (
-          ind.category === 'Volume & Flow' ||
-          ind.category === 'Breadth' ||
-          ind.id?.toLowerCase().includes('volume') ||
-          ind.id?.toLowerCase().includes('profile') ||
-          ind.id?.toLowerCase().includes('vwap')
-        );
-      case 'Patterns':
-        return (
-          ind.category === 'Drawing' ||
-          ind.category === 'Bands & Channels' ||
-          ind.id?.toLowerCase().includes('fib') ||
-          ind.id?.toLowerCase().includes('pattern') ||
-          ind.id?.toLowerCase().includes('pivot') ||
-          ind.id?.toLowerCase().includes('reversal') ||
-          ind.id?.toLowerCase().includes('zigzag')
-        );
-      case 'Options':
-        return (
-          ind.category === 'Volatility' ||
-          ind.id?.toLowerCase().includes('volatility') ||
-          ind.id?.toLowerCase().includes('greeks') ||
-          ind.id?.toLowerCase().includes('atr') ||
-          ind.id?.toLowerCase().includes('bollinger')
-        );
-      case 'Indicators':
-      default:
-        return true;
-    }
-  };
-
-  // Filtered indicators
+  // Search spans every indicator; without a query the selected tab/category filters.
   const filteredIndicators = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return INDICATORS_REGISTRY.filter((ind) => {
-      if (q) {
-        return (
-          ind.name.toLowerCase().includes(q) ||
-          ind.shortName.toLowerCase().includes(q) ||
-          ind.tvCode.toLowerCase().includes(q) ||
-          ind.category.toLowerCase().includes(q) ||
-          ind.description.toLowerCase().includes(q)
-        );
-      }
-      return matchesTab(ind, selectedTab);
-    }).sort((a, b) => a.name.localeCompare(b.name));
-  }, [searchQuery, selectedTab]);
-
-  // Filtered strategies
-  const filteredStrategies = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return allStrategies;
-    return allStrategies.filter((s) => {
-      const matchName = s.name.toLowerCase().includes(q);
-      const matchDesc = s.description ? s.description.toLowerCase().includes(q) : false;
-      const matchAuthor = s.author ? s.author.toLowerCase().includes(q) : false;
-      const matchInds = s.indicators
-        ? s.indicators.some((ind) => {
-            const name = typeof ind === 'string' ? ind : (ind.name || ind.id);
-            return name.toLowerCase().includes(q);
-          })
-        : false;
-      return matchName || matchDesc || matchAuthor || matchInds;
-    });
-  }, [allStrategies, searchQuery]);
-
-  // Filtered patterns
-  const filteredPatterns = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    if (!q) return TRADINGVIEW_PATTERNS;
-    return TRADINGVIEW_PATTERNS.filter((p) => {
-      return (
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.description.toLowerCase().includes(q)
+    if (query) {
+      return SORTED_REGISTRY.filter(
+        (ind) =>
+          ind.name.toLowerCase().includes(query) ||
+          ind.shortName?.toLowerCase().includes(query) ||
+          ind.tvCode?.toLowerCase().includes(query) ||
+          ind.category?.toLowerCase().includes(query) ||
+          ind.description?.toLowerCase().includes(query)
       );
-    });
-  }, [searchQuery]);
-
-  // Handle applying a strategy
-  const handleApplyStrategy = (strat) => {
-    if (onApplyPreset) {
-      onApplyPreset(strat);
     }
+    return SORTED_REGISTRY.filter((ind) => matchesTab(ind, selectedTab));
+  }, [query, selectedTab]);
+
+  const filteredStrategies = useMemo(() => {
+    if (!query) return allStrategies;
+    return allStrategies.filter((s) => {
+      if (s.name?.toLowerCase().includes(query)) return true;
+      if (s.description?.toLowerCase().includes(query)) return true;
+      if (s.author?.toLowerCase().includes(query)) return true;
+      return (s.indicators || []).some((ind) => String(typeof ind === 'string' ? ind : ind.name || ind.id).toLowerCase().includes(query));
+    });
+  }, [allStrategies, query]);
+
+  const filteredPatterns = useMemo(() => {
+    if (!query) return TRADINGVIEW_PATTERNS;
+    return TRADINGVIEW_PATTERNS.filter(
+      (p) => p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query) || p.description.toLowerCase().includes(query)
+    );
+  }, [query]);
+
+  // Previews are computed lazily for visible rows only and cached per candle sample.
+  const sample = useMemo(() => (candles?.length > 60 ? candles.slice(-60) : candles), [candles]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- a fresh cache per candle sample
+  const previewCache = useMemo(() => new Map(), [sample]);
+  const isIndicatorList = selectedTab !== 'Strategies' && selectedTab !== 'Patterns';
+  const previews = useMemo(() => {
+    if (!isOpen || !isIndicatorList || !sample?.length) return EMPTY;
+    const out = {};
+    for (const ind of filteredIndicators) {
+      if (!previewCache.has(ind.id)) {
+        let res;
+        try {
+          res = calculateIndicator(ind.id, sample, { summaryOnly: true });
+        } catch {
+          res = { value: '—', status: 'Active', signal: 'neutral' };
+        }
+        previewCache.set(ind.id, res);
+      }
+      out[ind.id] = previewCache.get(ind.id);
+    }
+    return out;
+  }, [isOpen, isIndicatorList, sample, filteredIndicators, previewCache]);
+
+  const handleApplyStrategy = useCallback((strat) => onApplyPreset?.(strat), [onApplyPreset]);
+
+  const selectTab = (id) => {
+    setSelectedTab(id);
+    setSearchQuery('');
   };
+
+  const emptyTitle = query ? `No results for “${searchQuery.trim()}”` : 'Nothing here yet';
 
   return (
-    <Dialog
-      open={isOpen}
-      onClose={onClose}
-      maxWidth="sm"
-      fullWidth
-      slotProps={{
-        backdrop: {
-          sx: {
-            backdropFilter: 'none',
-            WebkitBackdropFilter: 'none',
-            backgroundColor: 'rgba(0, 0, 0, 0.75)',
-          },
-        },
-      }}
-      PaperProps={{
-        sx: {
-          borderRadius: '16px',
-          background: '#0c0c0e',
-          border: '1px solid #27272a',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)',
-          maxHeight: '84vh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        },
-      }}
-    >
-      {/* Dialog Header — TradingView Style Pills */}
-      <DialogTitle
-        sx={{
-          m: 0,
-          p: '1.1rem 1.4rem 0.6rem 1.4rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.85rem',
-          borderBottom: '1px solid #27272a',
-          backgroundColor: '#0c0c0e',
-        }}
-      >
-        {/* Top row: Title, Active status, Close X */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <span
-              style={{
-                fontSize: '1.05rem',
-                fontWeight: 700,
-                color: '#ffffff',
-              }}
-            >
-              Indicators &amp; Strategies
-            </span>
-            {activeCount > 0 && (
-              <span
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  backgroundColor: '#18181b',
-                  color: '#ffffff',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  border: '1px solid #3f3f46',
-                }}
-              >
-                {activeCount} Active
-              </span>
-            )}
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                color: '#a1a1aa',
-                backgroundColor: '#141418',
-                border: '1px solid #27272a',
-                padding: '2px 6px',
-                borderRadius: '4px',
-              }}
-            >
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
+      <DialogContent className="flex h-[80vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
+        {/* Header */}
+        <div className="flex flex-col gap-3 border-b px-5 pt-4 pb-3">
+          <div className="flex items-center gap-2 pr-8">
+            <DialogTitle>Indicators</DialogTitle>
+            <Badge variant="outline" className="font-mono">
               {symbol}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            {activeCount > 0 && (
-              <button
-                type="button"
-                onClick={onResetIndicators}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                  color: '#a1a1aa',
-                  background: 'none',
-                  border: '1px solid #27272a',
-                  borderRadius: '6px',
-                  padding: '3px 8px',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#27272a';
-                  e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.color = '#a1a1aa';
-                }}
-              >
-                <RotateCcw size={12} />
+            </Badge>
+            {activeCount > 0 && <Badge variant="secondary" className="tabular-nums">{activeCount} active</Badge>}
+            <DialogDescription className="sr-only">Add indicators, strategies and patterns to the chart.</DialogDescription>
+            {activeCount > 0 && onResetIndicators && (
+              <Button variant="ghost" size="xs" onClick={onResetIndicators} className="ml-auto">
+                <RotateCcw />
                 Reset
-              </button>
+              </Button>
             )}
-            <IconButton onClick={onClose} size="small" sx={{ color: '#71717a', '&:hover': { color: '#ffffff', backgroundColor: '#27272a' } }}>
-              <X size={18} />
-            </IconButton>
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={SEARCH_PLACEHOLDER[selectedTab] || 'Search indicators, e.g. RSI, MACD, Bollinger'}
+              className="pr-9 pl-9"
+              aria-label="Search"
+            />
+            {searchQuery && (
+              <Hint label="Clear search">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
+                  className="absolute top-1/2 right-1 -translate-y-1/2"
+                >
+                  <X />
+                </Button>
+              </Hint>
+            )}
           </div>
         </div>
 
-        {/* Category Pills (TradingView Style: White Active Pill, Zinc Inactive) */}
-        <div
-          style={{
-            display: 'flex',
-            gap: '0.5rem',
-            overflowX: 'auto',
-            paddingBottom: '2px',
-            scrollbarWidth: 'none',
-          }}
-        >
-          {TRADINGVIEW_TABS.map((tab) => {
-            const isSelected = selectedTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setSelectedTab(tab.id);
-                  setSearchQuery('');
-                }}
-                style={{
-                  border: isSelected ? '1px solid #ffffff' : '1px solid #27272a',
-                  outline: 'none',
-                  padding: '0.4rem 1.05rem',
-                  borderRadius: '9999px',
-                  fontSize: '0.8rem',
-                  fontWeight: isSelected ? 700 : 500,
-                  backgroundColor: isSelected ? '#ffffff' : '#141418',
-                  color: isSelected ? '#000000' : '#a1a1aa',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  whiteSpace: 'nowrap',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isSelected) {
-                    e.currentTarget.style.backgroundColor = '#27272a';
-                    e.currentTarget.style.color = '#ffffff';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isSelected) {
-                    e.currentTarget.style.backgroundColor = '#141418';
-                    e.currentTarget.style.color = '#a1a1aa';
-                  }
-                }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Clean Search Input */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.55rem',
-            background: '#141418',
-            border: '1px solid #27272a',
-            borderRadius: '8px',
-            padding: '0.45rem 0.75rem',
-          }}
-        >
-          <Search size={15} color="#71717a" />
-          <input
-            type="text"
-            placeholder={
-              selectedTab === 'Strategies'
-                ? 'Search strategies (e.g. Bollinger, Swing Trader, MACD, Scalper)...'
-                : selectedTab === 'Patterns'
-                ? 'Search patterns (e.g. Engulfing, Hammer, Morning Star, Fibonacci)...'
-                : 'Search indicators (e.g. RSI, MACD, Volume, Bollinger)...'
-            }
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              flex: 1,
-              border: 'none',
-              background: 'transparent',
-              outline: 'none',
-              fontSize: '0.84rem',
-              fontFamily: 'inherit',
-              color: '#ffffff',
-            }}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              style={{
-                border: 'none',
-                background: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                color: '#71717a',
-              }}
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        {/* Column Header: SCRIPT NAME / SIGNAL */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.3rem 0.75rem 0.1rem 0.75rem',
-            marginTop: '0.2rem',
-          }}
-        >
-          <span
-            style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              color: '#71717a',
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-            }}
-          >
-            {selectedTab === 'Strategies'
-              ? 'STRATEGY BLUEPRINT'
-              : selectedTab === 'Patterns'
-              ? 'PATTERN IDENTIFIER'
-              : 'SCRIPT NAME'}
-          </span>
-          <span
-            style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              color: '#71717a',
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              marginRight: selectedTab === 'Strategies' ? '1rem' : '2.5rem',
-            }}
-          >
-            {selectedTab === 'Strategies' ? 'ACTION / STATUS' : 'LIVE STATUS'}
-          </span>
-        </div>
-      </DialogTitle>
-
-      {/* Dialog Content */}
-      <DialogContent sx={{ p: '0.6rem 0.85rem', flex: 1, overflowY: 'auto', backgroundColor: '#0c0c0e' }}>
-        {/* ======================= STRATEGIES TAB ======================= */}
-        {selectedTab === 'Strategies' && (
-          <div>
-            {/* Quick Link banner to Strategy Studio */}
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                padding: '0.55rem 0.85rem',
-                backgroundColor: '#141418',
-                border: '1px solid #27272a',
-                borderRadius: '8px',
-                marginBottom: '0.75rem',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <Layers size={15} color="#ffffff" />
-                <span style={{ fontSize: '0.76rem', color: '#a1a1aa' }}>
-                  Build custom quantitative blueprints &amp; presets in Studio
-                </span>
+        {/* Body */}
+        <div className="flex min-h-0 flex-1">
+          <nav className="hidden w-52 shrink-0 border-r sm:block">
+            <ScrollArea className="h-full">
+              <div className="flex flex-col gap-0.5 p-2">
+                {LIBRARY_TABS.map((tab) => (
+                  <NavButton
+                    key={tab.id}
+                    active={selectedTab === tab.id}
+                    onClick={() => selectTab(tab.id)}
+                    count={
+                      tab.id === 'Strategies'
+                        ? allStrategies.length
+                        : tab.id === 'Patterns'
+                          ? TRADINGVIEW_PATTERNS.length
+                          : tab.id === 'Indicators'
+                            ? INDICATORS_REGISTRY.length
+                            : null
+                    }
+                  >
+                    {tab.label}
+                  </NavButton>
+                ))}
+                <div className="mt-3 mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                  Categories
+                </div>
+                {CATEGORIES.map((cat) => (
+                  <NavButton
+                    key={cat}
+                    active={selectedTab === CATEGORY_PREFIX + cat}
+                    onClick={() => selectTab(CATEGORY_PREFIX + cat)}
+                    count={categoryCounts[cat]}
+                  >
+                    {cat}
+                  </NavButton>
+                ))}
               </div>
-              {onNavigateView && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose?.();
-                    onNavigateView?.('strategies');
-                  }}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    background: '#ffffff',
-                    color: '#000000',
-                    border: 'none',
-                    borderRadius: '6px',
-                    padding: '4px 10px',
-                    fontSize: '0.72rem',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    transition: 'opacity 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.opacity = '0.9'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.opacity = '1'; }}
+            </ScrollArea>
+          </nav>
+
+          <div className="flex min-w-0 flex-1 flex-col">
+            {/* Compact tab strip on small screens */}
+            <div className="flex gap-1 overflow-x-auto border-b px-3 py-2 sm:hidden">
+              {LIBRARY_TABS.map((tab) => (
+                <Button
+                  key={tab.id}
+                  size="xs"
+                  variant={selectedTab === tab.id ? 'secondary' : 'ghost'}
+                  onClick={() => selectTab(tab.id)}
                 >
-                  Open Studio (/strategies)
-                  <ExternalLink size={12} />
-                </button>
-              )}
+                  {tab.label}
+                </Button>
+              ))}
             </div>
 
-            {filteredStrategies.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#71717a' }}>
-                <p style={{ margin: 0, fontSize: '0.88rem' }}>No strategies match "{searchQuery}"</p>
-              </div>
-            ) : (
-              <div>
-                {filteredStrategies.map((strat) => (
-                  <StrategyRow
-                    key={strat.id}
-                    strat={strat}
-                    isActive={isStrategyActive(strat)}
-                    onApply={handleApplyStrategy}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+            <ScrollArea className="min-h-0 flex-1">
+              <div className="flex flex-col gap-1 p-3">
+                {selectedTab === 'Strategies' && (
+                  <>
+                    {onNavigateView && (
+                      <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
+                        <span className="text-[12px] text-muted-foreground">Build and save your own presets in Strategy Studio.</span>
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => {
+                            onClose?.();
+                            onNavigateView('strategies');
+                          }}
+                        >
+                          Open Studio
+                          <ExternalLink />
+                        </Button>
+                      </div>
+                    )}
+                    {filteredStrategies.length === 0 ? (
+                      <EmptyState title={emptyTitle} />
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        {filteredStrategies.map((strat) => (
+                          <StrategyRow key={strat.id} strat={strat} isActive={isStrategyActive(strat)} onApply={handleApplyStrategy} />
+                        ))}
+                      </div>
+                    )}
+                  </>
+                )}
 
-        {/* ======================= PATTERNS TAB ======================= */}
-        {selectedTab === 'Patterns' && (
-          <div>
-            {filteredPatterns.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#71717a' }}>
-                <p style={{ margin: 0, fontSize: '0.88rem' }}>No patterns match "{searchQuery}"</p>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                {filteredPatterns.map((pat) => (
-                  <PatternRow
-                    key={pat.id}
-                    pat={pat}
-                    candles={candles}
-                    isActive={isIndicatorActive(pat.id, activeIndicators)}
-                    onToggle={onToggleIndicator}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        )}
+                {selectedTab === 'Patterns' &&
+                  (filteredPatterns.length === 0 ? (
+                    <EmptyState title={emptyTitle} />
+                  ) : (
+                    filteredPatterns.map((pat) => (
+                      <PatternRow
+                        key={pat.id}
+                        pat={pat}
+                        candles={candles}
+                        isActive={isIndicatorActive(pat.id, activeIndicators)}
+                        onToggle={onToggleIndicator}
+                      />
+                    ))
+                  ))}
 
-        {/* ======================= INDICATORS, PROFILES & OPTIONS TABS ======================= */}
-        {selectedTab !== 'Strategies' && selectedTab !== 'Patterns' && (
-          <div>
-            {filteredIndicators.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '3rem 1rem', color: '#71717a' }}>
-                <p style={{ margin: 0, fontSize: '0.88rem' }}>No indicators match "{searchQuery}"</p>
+                {isIndicatorList &&
+                  (filteredIndicators.length === 0 ? (
+                    <EmptyState title={emptyTitle} />
+                  ) : (
+                    filteredIndicators.map((ind) => (
+                      <IndicatorRow
+                        key={ind.id}
+                        ind={ind}
+                        isActive={isIndicatorActive(ind.id, activeIndicators)}
+                        onToggle={onToggleIndicator}
+                        calc={previews[ind.id]}
+                      />
+                    ))
+                  ))}
               </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                {filteredIndicators.map((ind) => (
-                  <IndicatorRow
-                    key={ind.id}
-                    ind={ind}
-                    isActive={isIndicatorActive(ind.id, activeIndicators)}
-                    onToggle={onToggleIndicator}
-                    calc={indicatorSignals[ind.id]}
-                  />
-                ))}
-              </div>
-            )}
+            </ScrollArea>
           </div>
-        )}
-      </DialogContent>
-
-      {/* Modal Footer */}
-      <DialogActions
-        sx={{
-          p: '0.85rem 1.4rem',
-          borderTop: '1px solid #27272a',
-          background: '#0c0c0e',
-          display: 'flex',
-          justifyContent: 'space-between',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            fontSize: '0.78rem',
-            color: '#a1a1aa',
-          }}
-        >
-          <CheckCircle2 size={15} color="#ffffff" />
-          <span>
-            <strong style={{ color: '#ffffff' }}>{activeCount}</strong> indicators active on{' '}
-            <strong style={{ color: '#ffffff' }}>{symbol}</strong>
-          </span>
         </div>
 
-        <GlossyGlassButton variant="primary" size="sm" onClick={onClose}>
-          Apply &amp; Close
-        </GlossyGlassButton>
-      </DialogActions>
+        {/* Footer */}
+        <div className="flex items-center justify-between gap-3 border-t px-5 py-3">
+          <span className="text-[12px] text-muted-foreground">
+            <span className="font-mono font-medium text-foreground tabular-nums">{activeCount}</span> active on{' '}
+            <span className="font-medium text-foreground">{symbol}</span>
+          </span>
+          <Button size="sm" onClick={onClose}>
+            Done
+          </Button>
+        </div>
+      </DialogContent>
     </Dialog>
   );
 }

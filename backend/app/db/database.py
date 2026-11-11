@@ -14,11 +14,12 @@ import datetime as _dt
 import json
 import logging
 import threading
+import time
 from contextlib import contextmanager
 from decimal import Decimal
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
-from sqlalchemy import create_engine, event, text
+from sqlalchemy import bindparam, create_engine, event, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.engine.url import make_url
 
@@ -96,8 +97,17 @@ def dialect_name() -> str:
 
 @contextmanager
 def get_db() -> Iterator[Connection]:
-    """Transactional connection: commits on success, rolls back on error."""
+    """Transactional connection: commits on success, rolls back on error.
+    Use for multi-statement writes that must succeed or fail together."""
     with get_engine().begin() as conn:
+        yield conn
+
+
+@contextmanager
+def read_db() -> Iterator[Connection]:
+    """Autocommit connection: no BEGIN/COMMIT round trips. Use for reads and single statements."""
+    with get_engine().connect() as conn:
+        conn = conn.execution_options(isolation_level="AUTOCOMMIT")
         yield conn
 
 
@@ -117,10 +127,13 @@ def _row_dict(row: Any) -> Dict[str, Any]:
     return {k: _plain(v) for k, v in row._mapping.items()}
 
 
+# Without an explicit `conn`, each helper runs its single statement in autocommit mode
+# (one statement is atomic on its own), which saves two network round trips per call.
+
 def query_all(sql: str, params: Optional[Dict[str, Any]] = None, conn: Optional[Connection] = None) -> List[Dict[str, Any]]:
     if conn is not None:
         return [_row_dict(r) for r in conn.execute(text(sql), params or {})]
-    with get_db() as c:
+    with read_db() as c:
         return [_row_dict(r) for r in c.execute(text(sql), params or {})]
 
 
@@ -132,7 +145,7 @@ def query_one(sql: str, params: Optional[Dict[str, Any]] = None, conn: Optional[
 def query_value(sql: str, params: Optional[Dict[str, Any]] = None, conn: Optional[Connection] = None) -> Any:
     if conn is not None:
         return _plain(conn.execute(text(sql), params or {}).scalar())
-    with get_db() as c:
+    with read_db() as c:
         return _plain(c.execute(text(sql), params or {}).scalar())
 
 
@@ -140,7 +153,7 @@ def execute(sql: str, params: Optional[Dict[str, Any]] = None, conn: Optional[Co
     """Run a write statement; returns the affected row count."""
     if conn is not None:
         return conn.execute(text(sql), params or {}).rowcount
-    with get_db() as c:
+    with read_db() as c:
         return c.execute(text(sql), params or {}).rowcount
 
 
@@ -251,7 +264,7 @@ def get_index_constituents(index_id: str, limit: int = 100, offset: int = 0) -> 
     idx = index_id.upper()
     page = {"limit": limit, "offset": offset}
 
-    with get_db() as conn:
+    with read_db() as conn:
         if idx in _INDEX_VIEWS:
             view = _INDEX_VIEWS[idx]  # whitelisted name, safe to interpolate
             total = query_value(f"SELECT COUNT(*) FROM {view}", conn=conn)
@@ -307,7 +320,7 @@ def get_market_cap_tiers() -> List[Dict[str, Any]]:
 def get_stocks_by_tier(tier_code: str, limit: int = 100, offset: int = 0) -> Dict[str, Any]:
     """Fetch stocks within a specific market cap tier."""
     tier = tier_code.upper()
-    with get_db() as conn:
+    with read_db() as conn:
         total = query_value("SELECT COUNT(*) FROM company_profiles WHERE market_cap_tier = :tier", {"tier": tier}, conn=conn)
         rows = query_all(
             """
@@ -335,9 +348,7 @@ def get_stocks_by_tier(tier_code: str, limit: int = 100, offset: int = 0) -> Dic
     return {"tier_code": tier, "total": total, "limit": limit, "offset": offset, "stocks": rows}
 
 
-def get_stock_profile(symbol: str) -> Optional[Dict[str, Any]]:
-    """Fetch the enriched stock profile for a symbol."""
-    sql = """
+_PROFILE_SELECT = """
     SELECT
         s.symbol,
         COALESCE(p.name, s.name) AS name,
@@ -366,9 +377,45 @@ def get_stock_profile(symbol: str) -> Optional[Dict[str, Any]]:
         p.last_profile_sync
     FROM stocks s
     LEFT JOIN company_profiles p ON s.symbol = p.symbol
-    WHERE s.symbol = :symbol
-    """
-    return query_one(sql, {"symbol": symbol.strip().upper()})
+"""
+
+# Company profiles change rarely (the data pipeline refreshes them), so cache them briefly
+# in memory. This avoids a database round trip on every ticker page view.
+_PROFILE_TTL_SECONDS = 600
+_profile_cache: Dict[str, Tuple[float, Optional[Dict[str, Any]]]] = {}
+_profile_cache_lock = threading.Lock()
+
+
+def get_stock_profile(symbol: str) -> Optional[Dict[str, Any]]:
+    """Fetch the enriched stock profile for a symbol."""
+    return get_stock_profiles([symbol]).get(symbol.strip().upper())
+
+
+def get_stock_profiles(symbols: List[str]) -> Dict[str, Optional[Dict[str, Any]]]:
+    """Fetch profiles for many symbols with at most one query. Returns {SYMBOL: profile or None}."""
+    wanted = {s.strip().upper() for s in symbols if s and s.strip()}
+    now = time.monotonic()
+    result: Dict[str, Optional[Dict[str, Any]]] = {}
+
+    with _profile_cache_lock:
+        for sym in wanted:
+            hit = _profile_cache.get(sym)
+            if hit and now - hit[0] < _PROFILE_TTL_SECONDS:
+                result[sym] = hit[1]
+    missing = sorted(wanted - result.keys())
+
+    if missing:
+        stmt = text(_PROFILE_SELECT + " WHERE s.symbol IN :symbols").bindparams(bindparam("symbols", expanding=True))
+        with read_db() as conn:
+            rows = [_row_dict(r) for r in conn.execute(stmt, {"symbols": missing})]
+        found = {r["symbol"]: r for r in rows}
+        with _profile_cache_lock:
+            for sym in missing:
+                result[sym] = found.get(sym)
+                _profile_cache[sym] = (now, result[sym])
+
+    # Return copies so callers can't mutate cached entries.
+    return {k: (dict(v) if v else None) for k, v in result.items()}
 
 
 def get_company_logos() -> Dict[str, str]:
@@ -412,7 +459,7 @@ def get_all_investors(
 
     where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
-    with get_db() as conn:
+    with read_db() as conn:
         total = query_value(f"SELECT COUNT(*) FROM v_investor_profiles_summary {where}", params, conn=conn)
         rows = query_all(
             f"""

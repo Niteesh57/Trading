@@ -1,7 +1,11 @@
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
-import { Lock, Eye, EyeOff, X, KeyRound, AlertCircle, CheckCircle2 } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useState } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/misc';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { toast } from '@/components/ui/sonner';
+import { Field, FormError, PasswordInput } from './parts/fields';
 
 export default function ChangePasswordModal({ isOpen, onClose }) {
   const { changePassword } = useAuth();
@@ -12,8 +16,6 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  if (!isOpen) return null;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -37,6 +39,7 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
       setIsSubmitting(true);
       await changePassword(oldPassword, newPassword);
       setSuccess(true);
+      toast.success('Password updated');
       setTimeout(() => {
         onClose();
         setSuccess(false);
@@ -52,227 +55,64 @@ export default function ChangePasswordModal({ isOpen, onClose }) {
   };
 
   return (
-    <div style={{
-      position: 'fixed',
-      inset: 0,
-      zIndex: 10000,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: 'rgba(0, 0, 0, 0.75)',
-      backdropFilter: 'blur(16px)',
-      WebkitBackdropFilter: 'blur(16px)',
-      padding: '16px'
-    }}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
-        style={{
-          width: '100%',
-          maxWidth: '420px',
-          backgroundColor: '#181818',
-          border: '1px solid rgba(255, 255, 255, 0.12)',
-          borderRadius: '16px',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.85)',
-          overflow: 'hidden',
-          position: 'relative'
-        }}
-      >
-        <button
-          onClick={onClose}
-          style={{
-            position: 'absolute',
-            top: '16px',
-            right: '16px',
-            background: 'rgba(255, 255, 255, 0.08)',
-            border: 'none',
-            borderRadius: '50%',
-            width: '32px',
-            height: '32px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: 'rgba(255, 255, 255, 0.6)',
-            cursor: 'pointer'
-          }}
-        >
-          <X size={16} />
-        </button>
+    <Dialog open={isOpen} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-w-sm gap-5">
+        <DialogHeader>
+          <DialogTitle>Change password</DialogTitle>
+          <DialogDescription className="text-[13px]">Use at least 6 characters.</DialogDescription>
+        </DialogHeader>
 
-        <div style={{ padding: '28px 28px 16px', textAlign: 'center' }}>
-          <div style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            width: '46px',
-            height: '46px',
-            borderRadius: '12px',
-            background: '#242424',
-            border: '1px solid rgba(255, 255, 255, 0.15)',
-            marginBottom: '10px'
-          }}>
-            <KeyRound size={22} color="#ffffff" />
-          </div>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: '#ffffff', margin: '0 0 6px' }}>
-            Change Password
-          </h3>
-          <p style={{ fontSize: '0.82rem', color: '#94a3b8', margin: 0 }}>
-            Update your account security credentials
-          </p>
-        </div>
-
-        {error && (
-          <div style={{
-            margin: '0 28px 14px',
-            padding: '10px 14px',
-            borderRadius: '10px',
-            backgroundColor: 'rgba(239, 68, 68, 0.15)',
-            border: '1px solid rgba(239, 68, 68, 0.3)',
-            color: '#fca5a5',
-            fontSize: '0.8rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}>
-            <AlertCircle size={16} color="#ef4444" style={{ flexShrink: 0 }} />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {success && (
-          <div style={{
-            margin: '0 28px 14px',
-            padding: '10px 14px',
-            borderRadius: '10px',
-            backgroundColor: 'rgba(16, 185, 129, 0.15)',
-            border: '1px solid rgba(16, 185, 129, 0.3)',
-            color: '#6ee7b7',
-            fontSize: '0.8rem',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}>
-            <CheckCircle2 size={16} color="#10b981" style={{ flexShrink: 0 }} />
-            <span>Password updated successfully!</span>
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} style={{ padding: '0 28px 28px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <div>
-            <label style={{ display: 'block', fontSize: '0.76rem', color: 'rgba(255, 255, 255, 0.7)', marginBottom: '4px', fontWeight: 600 }}>
-              Current Password
-            </label>
-            <input
-              type="password"
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+          <Field id="cpm-current" label="Current password">
+            <PasswordInput
+              id="cpm-current"
               value={oldPassword}
               onChange={(e) => setOldPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              style={{
-                width: '100%',
-                padding: '9px 12px',
-                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                borderRadius: '10px',
-                color: '#ffffff',
-                fontSize: '0.85rem',
-                outline: 'none',
-                boxSizing: 'border-box'
-              }}
+              autoComplete="current-password"
+              visible={false}
+              autoFocus
             />
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.76rem', color: 'rgba(255, 255, 255, 0.7)', marginBottom: '4px', fontWeight: 600 }}>
-              New Password (min 6 characters)
-            </label>
-            <div style={{ position: 'relative' }}>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="••••••••"
-                required
-                style={{
-                  width: '100%',
-                  padding: '9px 36px 9px 12px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)',
-                  borderRadius: '10px',
-                  color: '#ffffff',
-                  fontSize: '0.85rem',
-                  outline: 'none',
-                  boxSizing: 'border-box'
-                }}
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                style={{
-                  position: 'absolute',
-                  right: '12px',
-                  top: '50%',
-                  transform: 'translateY(-50%)',
-                  background: 'none',
-                  border: 'none',
-                  color: 'rgba(255, 255, 255, 0.4)',
-                  cursor: 'pointer',
-                  padding: 0
-                }}
-              >
-                {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '0.76rem', color: 'rgba(255, 255, 255, 0.7)', marginBottom: '4px', fontWeight: 600 }}>
-              Confirm New Password
-            </label>
-            <input
-              type={showPassword ? 'text' : 'password'}
+          </Field>
+          <Field id="cpm-new" label="New password">
+            <PasswordInput
+              id="cpm-new"
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              autoComplete="new-password"
+              visible={showPassword}
+              onToggle={() => setShowPassword((v) => !v)}
+            />
+          </Field>
+          <Field id="cpm-confirm" label="Confirm new password">
+            <PasswordInput
+              id="cpm-confirm"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="••••••••"
-              required
-              style={{
-                width: '100%',
-                padding: '9px 12px',
-                backgroundColor: 'rgba(255, 255, 255, 0.05)',
-                border: '1px solid rgba(255, 255, 255, 0.12)',
-                borderRadius: '10px',
-                color: '#ffffff',
-                fontSize: '0.85rem',
-                outline: 'none',
-                boxSizing: 'border-box'
-              }}
+              autoComplete="new-password"
+              visible={showPassword}
             />
-          </div>
+          </Field>
 
-          <button
-            type="submit"
-            disabled={isSubmitting || success}
-            style={{
-              marginTop: '6px',
-              padding: '11px',
-              borderRadius: '8px',
-              border: 'none',
-              background: '#ffffff',
-              color: '#000000',
-              fontSize: '0.88rem',
-              fontWeight: 700,
-              cursor: isSubmitting ? 'not-allowed' : 'pointer',
-              opacity: isSubmitting ? 0.7 : 1,
-              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.4)',
-              transition: 'all 0.15s ease'
-            }}
-          >
-            {isSubmitting ? 'Updating Password…' : 'Update Password'}
-          </button>
+          <FormError>{error}</FormError>
+          {success && (
+            <p role="status" className="flex items-center gap-1.5 text-[13px] text-gain">
+              <CheckCircle2 className="size-3.5" />
+              Password updated.
+            </p>
+          )}
+
+          <Button type="submit" className="mt-1 w-full" disabled={isSubmitting || success}>
+            {isSubmitting ? (
+              <>
+                <Spinner className="text-current" />
+                Updating…
+              </>
+            ) : (
+              'Update password'
+            )}
+          </Button>
         </form>
-      </motion.div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }
