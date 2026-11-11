@@ -1,5 +1,5 @@
 /**
- * Pure Candle Math & Transformations for QuantPulse Advanced Charting.
+ * Pure Candle Math & Transformations for Advanced Formula charting.
  * Supports:
  * - Heikin-Ashi (HA)
  * - Hollow Candlesticks

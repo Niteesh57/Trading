@@ -35,23 +35,22 @@ def auto_migrate(engine: Engine) -> Dict[str, List[str]]:
             # Transaction-scoped lock: released automatically on commit/rollback.
             conn.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": _PG_MIGRATION_LOCK_ID})
 
-        existing_tables = set(inspect(conn).get_table_names())
+        live = _read_live_schema(conn)
 
         # 1. Missing tables (created with all their columns, constraints, and indexes).
         for table in metadata.sorted_tables:
-            if table.name not in existing_tables:
+            if table.name not in live["tables"]:
                 table.create(conn)
                 summary["tables"].append(table.name)
 
         if is_pg:
-            summary["columns"].extend(_fix_legacy_supabase_columns(conn))
+            summary["columns"].extend(_fix_legacy_supabase_columns(conn, live["columns"]))
 
         # 2. Missing columns, 3. missing indexes, on tables that already existed.
-        insp = inspect(conn)
         for table in metadata.sorted_tables:
-            if table.name not in existing_tables:
+            if table.name not in live["tables"]:
                 continue
-            live_cols = {c["name"]: c for c in insp.get_columns(table.name)}
+            live_cols = live["columns"].get(table.name, {})
             for col in table.columns:
                 if col.name not in live_cols:
                     _add_column(conn, table.name, col)
@@ -61,16 +60,14 @@ def auto_migrate(engine: Engine) -> Dict[str, List[str]]:
                     if warning:
                         summary["type_warnings"].append(warning)
 
-            live_indexes = {i["name"] for i in insp.get_indexes(table.name)}
             for index in table.indexes:
-                if index.name not in live_indexes:
+                if index.name not in live["indexes"]:
                     index.create(conn)
                     summary["indexes"].append(index.name)
 
         # 4. Missing views.
-        live_views = set(inspect(conn).get_view_names())
         for name, select_sql in VIEWS.items():
-            if name not in live_views:
+            if name not in live["views"]:
                 conn.execute(text(f"CREATE VIEW {name} AS {select_sql}"))
                 summary["views"].append(name)
 
@@ -86,6 +83,33 @@ def auto_migrate(engine: Engine) -> Dict[str, List[str]]:
     for w in summary["type_warnings"]:
         logger.warning(f"[AutoMigrate] {w}")
     return summary
+
+
+def _read_live_schema(conn: Connection) -> Dict[str, Any]:
+    """
+    Snapshot of what exists in the database: tables, views, columns (with types), and index names.
+    Postgres: 3 queries total (each query is a network round trip to Supabase).
+    SQLite: uses SQLAlchemy's inspector (local file, so per-table queries are cheap).
+    """
+    if conn.dialect.name == "postgresql":
+        kinds = conn.execute(text(
+            "SELECT table_name, table_type FROM information_schema.tables WHERE table_schema = 'public'"
+        )).all()
+        tables = {n for n, k in kinds if k == "BASE TABLE"}
+        views = {n for n, k in kinds if k == "VIEW"}
+        columns: Dict[str, Dict[str, Dict[str, str]]] = {}
+        for t, c, dt in conn.execute(text(
+            "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'"
+        )):
+            columns.setdefault(t, {})[c] = {"type": dt}
+        indexes = set(conn.execute(text("SELECT indexname FROM pg_indexes WHERE schemaname = 'public'")).scalars())
+        return {"tables": tables, "views": views, "columns": columns, "indexes": indexes}
+
+    insp = inspect(conn)
+    tables = set(insp.get_table_names())
+    columns = {t: {c["name"]: {"type": str(c["type"])} for c in insp.get_columns(t)} for t in tables}
+    indexes = {i["name"] for t in tables for i in insp.get_indexes(t)}
+    return {"tables": tables, "views": set(insp.get_view_names()), "columns": columns, "indexes": indexes}
 
 
 def _add_column(conn: Connection, table_name: str, col: Column) -> None:
@@ -166,15 +190,16 @@ _LEGACY_POLICIES = {
 }
 
 
-def _fix_legacy_supabase_columns(conn: Connection) -> List[str]:
-    """Convert legacy column types left by the old Supabase SQL scripts. Returns what changed."""
-    types = {
-        (r[0], r[1]): r[2]
-        for r in conn.execute(text(
-            "SELECT table_name, column_name, data_type FROM information_schema.columns WHERE table_schema = 'public'"
-        ))
-    }
+def _fix_legacy_supabase_columns(conn: Connection, live_columns: Dict[str, Dict[str, Dict[str, str]]]) -> List[str]:
+    """
+    Convert legacy column types left by the old Supabase SQL scripts. Returns what changed.
+    `live_columns` is updated in place so later checks see the new types.
+    """
+    types = {(t, c): info["type"] for t, cols in live_columns.items() for c, info in cols.items()}
     changed: List[str] = []
+
+    def _mark(table: str, column: str, new_type: str) -> None:
+        live_columns[table][column] = {"type": new_type}
 
     # user_watchlists.symbols: TEXT[] -> JSONB
     if types.get(("user_watchlists", "symbols")) == "ARRAY":
@@ -183,6 +208,7 @@ def _fix_legacy_supabase_columns(conn: Connection) -> List[str]:
             "ALTER TABLE public.user_watchlists ALTER COLUMN symbols TYPE JSONB USING to_jsonb(symbols)"
         ))
         conn.execute(text("ALTER TABLE public.user_watchlists ALTER COLUMN symbols SET DEFAULT '[]'::jsonb"))
+        _mark("user_watchlists", "symbols", "jsonb")
         changed.append("user_watchlists.symbols (TEXT[] -> JSONB)")
 
     # UUID columns tied to Supabase Auth -> VARCHAR(36) holding the app's own user ids
@@ -203,6 +229,7 @@ def _fix_legacy_supabase_columns(conn: Connection) -> List[str]:
         conn.execute(text(
             f"ALTER TABLE public.{table} ALTER COLUMN {column} TYPE VARCHAR(36) USING {column}::text"
         ))
+        _mark(table, column, "character varying")
         changed.append(f"{table}.{column} (UUID -> VARCHAR(36))")
 
     return changed

@@ -109,7 +109,7 @@ function StatementTable({ statementType, timeframe, comparisonMode, periods, met
     <Table>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
-          <TableHead className="sticky left-0 z-10 min-w-56 bg-card pl-5">Line item</TableHead>
+          <TableHead className="sticky left-0 z-10 min-w-40 bg-muted pl-5 sm:min-w-56">Line item</TableHead>
           {periods.map((p) => (
             <TableHead key={p} numeric className="min-w-32 last:pr-5">
               {p}

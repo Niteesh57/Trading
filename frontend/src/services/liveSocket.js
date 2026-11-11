@@ -1,5 +1,5 @@
 /**
- * Real-time WebSocket Client for QuantPulse Live Market Stream.
+ * Real-time WebSocket Client for Advanced Formula Live Market Stream.
  * Handles auto-reconnect with exponential backoff, subscription multiplexing,
  * heartbeat keep-alives, and multi-subscriber dispatching.
  */

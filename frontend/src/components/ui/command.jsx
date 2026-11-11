@@ -1,10 +1,10 @@
-import { Command as P } from 'cmdk';
+﻿import { Command as P } from 'cmdk';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './dialog';
 
 export function Command({ className, ...props }) {
-  return <P className={cn('flex size-full flex-col overflow-hidden rounded-xl bg-popover text-popover-foreground', className)} {...props} />;
+  return <P className={cn('flex size-full flex-col overflow-hidden rounded-2xl bg-transparent text-popover-foreground', className)} {...props} />;
 }
 
 export function CommandDialog({ title = 'Command palette', description = 'Search for a command to run', children, open, onOpenChange, shouldFilter = true }) {
@@ -61,7 +61,7 @@ export function CommandItem({ className, ...props }) {
   return (
     <P.Item
       className={cn(
-        "relative flex cursor-default items-center gap-3 rounded-md px-2.5 py-2 text-[13px] outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
+        "relative flex cursor-default items-center gap-3 rounded-md px-2.5 py-2 text-[13px] outline-none select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-[selected=true]:bg-ring data-[selected=true]:text-white data-[selected=true]:[&_svg]:text-white [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-muted-foreground",
         className
       )}
       {...props}

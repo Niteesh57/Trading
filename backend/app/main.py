@@ -23,7 +23,7 @@ from contextlib import asynccontextmanager
 import threading
 from .services.indices_service import warm_up_indices_cache
 from .services.live_market_service import live_market_hub
-from .db.database import check_db_health, get_engine
+from .db.database import check_db_health, get_engine, prewarm_pool
 from .db.migrate import auto_migrate
 
 @asynccontextmanager
@@ -31,8 +31,9 @@ async def lifespan(app: FastAPI):
     # Bring the database schema up to date with db/schema.py.
     # Fails startup if the configured database is unreachable (no fallback).
     auto_migrate(get_engine())
-    # Pre-warm indices cache in background immediately on Cloud Run container startup
+    # Warm the indices cache and a few database connections in the background.
     threading.Thread(target=warm_up_indices_cache, daemon=True, name="startup-warmup").start()
+    threading.Thread(target=prewarm_pool, daemon=True, name="db-prewarm").start()
     # Live market streaming hub starts on-demand when users open a chart
     yield
     # Clean up live market hub on shutdown if active

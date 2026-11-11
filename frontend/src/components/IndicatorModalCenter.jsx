@@ -242,7 +242,7 @@ export default function IndicatorModalCenter({
     Promise.all([getBuiltinStrategyTemplates().catch(() => []), getStrategyPresets().catch(() => [])])
       .then(([tpls, custom]) => {
         if (!mounted) return;
-        setBuiltinBlueprints((tpls || []).map((t) => ({ ...t, author: 'QuantPulse', type: 'blueprint' })));
+        setBuiltinBlueprints((tpls || []).map((t) => ({ ...t, author: 'Advanced Formula', type: 'blueprint' })));
         setCustomPresets((custom || []).map((c) => ({ ...c, author: 'My strategy', type: 'custom' })));
       })
       .catch(() => {});
@@ -338,7 +338,7 @@ export default function IndicatorModalCenter({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
-      <DialogContent className="flex h-[80vh] max-w-4xl flex-col gap-0 overflow-hidden p-0">
+      <DialogContent className="flex h-[85dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:h-[80dvh]">
         {/* Header */}
         <div className="flex flex-col gap-3 border-b px-5 pt-4 pb-3">
           <div className="flex items-center gap-2 pr-8">

@@ -55,7 +55,7 @@ export default function IndexHeader({
   totalStocks,
 }) {
   const isOpen = Boolean(marketStatus?.is_open);
-  const name = indexId === 'NASDAQ100' ? 'Nasdaq 100' : indexMeta?.name || `${indexId} Index`;
+  const name = indexId === 'NASDAQ100' ? 'Nasdaq' : indexMeta?.name || `${indexId} Index`;
   const symbol = indexMeta?.symbol || `^${indexId}`;
   const weighting = indexMeta?.weight_type === 'price' ? 'Price-weighted' : 'Cap-weighted';
   const n = Number(changePct) || 0;

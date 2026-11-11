@@ -8,11 +8,9 @@ import {
   Compass,
   Crown,
   Flame,
-  LayoutGrid,
   Search,
   SlidersHorizontal,
   TrendingUp,
-  Users,
 } from 'lucide-react';
 import { GICS_SECTORS, computeSectorCounts } from '@/utils/sectorUtils';
 import { getInvestors } from '@/services/api';
@@ -26,17 +24,17 @@ import InvestorAvatar from './Investors/InvestorAvatar';
 
 const INDICES = [
   { id: 'SP500', name: 'S&P 500', symbol: 'SPX', desc: '500 US large caps' },
-  { id: 'NASDAQ100', name: 'Nasdaq 100', symbol: 'NDX', desc: 'Top non-financial Nasdaq names' },
-  { id: 'DJIA', name: 'Dow Jones 30', symbol: 'DJI', desc: '30 US blue chips' },
+  { id: 'NASDAQ100', name: 'Nasdaq', symbol: 'NDX', desc: 'Top non-financial Nasdaq names' },
+  { id: 'DJIA', name: 'Dow Jones', symbol: 'DJI', desc: '30 US blue chips' },
   { id: 'SP400', name: 'MidCap 400', symbol: 'MID', desc: 'US mid caps' },
   { id: 'SP600', name: 'SmallCap 600', symbol: 'SML', desc: 'US small caps' },
 ];
 
 const TIERS = [
   { code: 'MEGA', label: 'Mega cap', range: '> $200B', icon: Crown },
-  { code: 'LARGE', label: 'Large cap', range: '$10B – $200B', icon: Building2 },
-  { code: 'MID', label: 'Mid cap', range: '$2B – $10B', icon: BarChart2 },
-  { code: 'SMALL', label: 'Small cap', range: '$300M – $2B', icon: TrendingUp },
+  { code: 'LARGE', label: 'Large cap', range: '$10B â€“ $200B', icon: Building2 },
+  { code: 'MID', label: 'Mid cap', range: '$2B â€“ $10B', icon: BarChart2 },
+  { code: 'SMALL', label: 'Small cap', range: '$300M â€“ $2B', icon: TrendingUp },
   { code: 'MICRO', label: 'Micro cap', range: '< $300M', icon: Activity },
 ];
 
@@ -55,13 +53,7 @@ const INVESTOR_CATEGORIES = [
   { id: 'Trump-Linked Company', label: 'Trump-linked cos' },
 ];
 
-const MOBILE_VIEWS = [
-  { value: 'indices', label: 'Indices', icon: Activity },
-  { value: 'scanner', label: 'Scanner', icon: Flame },
-  { value: 'calendar', label: 'Events & news', icon: CalendarDays },
-  { value: 'universe', label: 'Universe', icon: LayoutGrid },
-  { value: 'investors', label: 'Profiles', icon: Users },
-];
+
 
 function SectionLabel({ children, action }) {
   return (
@@ -121,9 +113,7 @@ function WatchlistSidebar({
   universeStocks = [],
   currentView = 'indices',
   onOpenCalendarView,
-  onOpenScannerView,
-  onChangeView,
-}) {
+  onOpenScannerView,}) {
   const [investors, setInvestors] = useState([]);
   const [investorsTotal, setInvestorsTotal] = useState(0);
   const [loadingInvestors, setLoadingInvestors] = useState(false);
@@ -196,20 +186,12 @@ function WatchlistSidebar({
       aria-label="Sidebar"
       data-open={isOpen}
       className={cn(
-        'fixed top-14 bottom-0 left-0 z-30 flex w-64 shrink-0 flex-col border-r bg-sidebar text-sidebar-foreground transition-[translate,margin] duration-200 ease-out',
-        'md:static md:z-auto',
-        isOpen ? 'translate-x-0' : '-translate-x-full md:-ml-64 md:translate-x-0'
+        'fixed top-14 bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 z-30 flex w-72 max-w-[85vw] shrink-0 flex-col border-r bg-sidebar/85 text-sidebar-foreground shadow-float backdrop-blur-xl backdrop-saturate-150 transition-[translate,margin] duration-300 ease-(--ease-mac)',
+        'lg:static lg:bottom-auto lg:z-auto lg:w-64 lg:max-w-none lg:shadow-none',
+        isOpen ? 'translate-x-0' : '-translate-x-full lg:-ml-64 lg:translate-x-0'
       )}
     >
       <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3" onScroll={navSection === 'investors' ? onScroll : undefined}>
-        {/* Main navigation for small screens (header nav is hidden below lg) */}
-        <div className="lg:hidden">
-          <SectionLabel>Navigate</SectionLabel>
-          {MOBILE_VIEWS.map(({ value, label, icon }) => (
-            <NavRow key={value} active={currentView === value} onClick={() => onChangeView?.(value)} icon={<IconTile icon={icon} active={currentView === value} />} title={label} />
-          ))}
-        </div>
-
         {navSection === 'indices' && (
           <>
             <SectionLabel>Benchmark indices</SectionLabel>
@@ -309,7 +291,7 @@ function WatchlistSidebar({
                 </button>
               }
             >
-              Profiles {investorsTotal ? `· ${investorsTotal.toLocaleString()}` : ''}
+              Profiles {investorsTotal ? `Â· ${investorsTotal.toLocaleString()}` : ''}
             </SectionLabel>
             <div className="relative mb-2 px-1">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -352,7 +334,7 @@ function WatchlistSidebar({
                   />
                 ))
               )}
-              {loadingMore && <p className="py-2 text-center text-[11px] text-muted-foreground">Loading more…</p>}
+              {loadingMore && <p className="py-2 text-center text-[11px] text-muted-foreground">Loading moreâ€¦</p>}
             </div>
           </>
         )}
@@ -365,7 +347,7 @@ function WatchlistSidebar({
             <Hint id="indicators" asChild>
               <Button variant="outline" size="xs" onClick={onOpenIndicatorModal}>
                 <SlidersHorizontal />
-                Indicators{activeIndicatorsCount ? ` · ${activeIndicatorsCount}` : ''}
+                Indicators{activeIndicatorsCount ? ` Â· ${activeIndicatorsCount}` : ''}
               </Button>
             </Hint>
           </div>
@@ -394,7 +376,7 @@ function Signal({ label, hint, body, value, tone }) {
           {label}
         </Hint>
       </span>
-      <span className={cn('font-mono text-xs font-medium', tone)}>{value ?? '—'}</span>
+      <span className={cn('font-mono text-xs font-medium', tone)}>{value ?? 'â€”'}</span>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 # Implementation Plan: Trading Platform Feature Enhancement & Architecture Roadmap
 
 ## Goal Description
-Build the next major evolution of the QuantPulse Trading Platform. This plan updates the previous feature plan by:
+Build the next major evolution of the Advanced Formula Trading Platform. This plan updates the previous feature plan by:
 1. **Acknowledging Completed Work**: Formally integrating the completed **1-Minute Timeframe**, **Multi-Resolution Engine (1s to 1W)**, **All Candle Varieties** (Heikin-Ashi, Hollow, OHLC, Line, Area, Baseline), **Live WebSocket Aggregator**, and existing **Options Max Pain & Wall Analytics**.
 2. **Preserving Critical Code**: Explicitly retaining `WorkAround/`, `test.py`, and `test1.py` in the local codebase (scratch scrapers, sync pipelines, and diagnostic tools) as instructed by the user, while making Git tracking optional.
 3. **Phased Implementation of High-Value Features**:
@@ -287,7 +287,7 @@ flowchart TD
 ## Complete Target Platform Navigation Structure
 
 ```
-QUANTPULSE TRADING INTELLIGENCE
+ADVANCED FORMULA TRADING INTELLIGENCE
 │
 ├── Stock Studio (Ticker View)
 │   ├── Overview & Technicals (✅)

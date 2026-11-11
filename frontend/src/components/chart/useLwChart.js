@@ -13,6 +13,7 @@ export function useLwChart(containerRef, { height, ...options }) {
   const { resolvedTheme } = useTheme();
   const [chart, setChart] = useState(null);
   const optionsRef = useRef({ height, ...options });
+  // Sub-panes have fixed height classes; the observer above keeps charts in sync with them.
 
   useEffect(() => {
     const container = containerRef.current;
@@ -29,7 +30,9 @@ export function useLwChart(containerRef, { height, ...options }) {
     if (typeof ResizeObserver !== 'undefined') {
       observer = new ResizeObserver((entries) => {
         for (const entry of entries) {
-          if (entry.contentRect.width > 0) instance.applyOptions({ width: entry.contentRect.width });
+          const { width, height: boxHeight } = entry.contentRect;
+          // The container's CSS height (responsive classes) is the source of truth for chart height.
+          if (width > 0) instance.applyOptions(boxHeight > 0 ? { width, height: boxHeight } : { width });
         }
       });
       observer.observe(container);

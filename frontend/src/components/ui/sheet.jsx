@@ -1,4 +1,4 @@
-import { Dialog as P } from 'radix-ui';
+﻿import { Dialog as P } from 'radix-ui';
 import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -16,10 +16,10 @@ const sides = {
 export function SheetContent({ className, children, side = 'right', ...props }) {
   return (
     <P.Portal>
-      <P.Overlay className="fixed inset-0 z-[800] bg-black/40 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
+      <P.Overlay className="fixed inset-0 z-[800] bg-black/30 backdrop-blur-[2px] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
       <P.Content
         className={cn(
-          'fixed z-[801] flex flex-col gap-4 bg-popover text-popover-foreground shadow-float outline-none transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
+          'fixed z-[801] flex flex-col gap-4 bg-popover/90 text-popover-foreground shadow-float outline-none backdrop-blur-2xl backdrop-saturate-150 transition ease-in-out data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:duration-200 data-[state=open]:duration-300',
           sides[side],
           className
         )}

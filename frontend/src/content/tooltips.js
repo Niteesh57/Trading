@@ -5,7 +5,7 @@
  */
 export const TOOLTIPS = {
   /* ── Navigation & chrome ─────────────────────────────────────────────── */
-  nav_indices: { title: 'Indices', body: 'Market overview for the S&P 500, Nasdaq 100, Dow and other benchmarks.' },
+  nav_indices: { title: 'Indices', body: 'Market overview for the S&P 500, Nasdaq, Dow and other benchmarks.' },
   nav_scanner: { title: 'Scanner', body: 'Intraday momentum scanner: gappers, volume spikes and breakouts.' },
   nav_calendar: { title: 'Events & News', body: 'Earnings, economic releases and market-moving headlines.' },
   nav_universe: { title: 'Universe', body: 'Browse every tracked stock by market-cap tier and sector.' },

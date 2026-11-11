@@ -1,5 +1,6 @@
-﻿import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, memo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, memo } from 'react';
 import Header from './components/Header';
+import MobileNav from './components/MobileNav';
 import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
@@ -267,13 +268,16 @@ export default function App() {
   const [selectedTier, setSelectedTier] = useState(initial.tier);
   const [selectedSector, setSelectedSector] = useState(initial.sector);
   const [navSection, setNavSection] = useState(initial.navSection);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  // Sidebar is a docked panel on desktop (>= 1024px) and an overlay drawer on phones/tablets.
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1024);
 
   // Selected Investor ID for Profiles deep-dive
   const [selectedInvestorId, setSelectedInvestorId] = useState(initial.investor);
 
-  // Automatically reset scroll position when active view or active ticker changes
+  // Automatically reset scroll position when active view or active ticker changes.
+  // On phones/tablets the sidebar is a drawer, so close it after navigating.
   useEffect(() => {
+    if (window.innerWidth < 1024) setIsSidebarOpen(false);
     scrollToTop();
     const timer = setTimeout(scrollToTop, 25);
     return () => clearTimeout(timer);
@@ -1029,7 +1033,7 @@ export default function App() {
             <button
               type="button"
               aria-label="Close sidebar"
-              className="fixed inset-0 top-14 z-20 bg-black/30 md:hidden"
+              className="fixed inset-0 top-14 z-20 bg-black/40 lg:hidden"
               onClick={() => setIsSidebarOpen(false)}
             />
           )}
@@ -1056,7 +1060,7 @@ export default function App() {
             onChangeView={handleChangeView}
           />
 
-          <main ref={mainContentRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+          <main ref={mainContentRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]">
             {showIndicesBar && (
               <TopIndicesBar
                 indices={indicesSummary}
@@ -1193,6 +1197,7 @@ export default function App() {
               </Suspense>
             </ViewTransition>
           </main>
+        <MobileNav currentView={currentView} onChangeView={handleChangeView} />
         </div>
       )}
 

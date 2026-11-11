@@ -31,7 +31,7 @@ def search_stocks_endpoint(
 
 @router.get("/indices")
 def get_indices_endpoint():
-    """List benchmark indices (S&P 500, Nasdaq 100, Dow 30, S&P 400, S&P 600) with counts."""
+    """List benchmark indices (S&P 500, Nasdaq, Dow 30, S&P 400, S&P 600) with counts."""
     indices = get_indices()
     return {"indices": indices}
 

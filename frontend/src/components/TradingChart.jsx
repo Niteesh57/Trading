@@ -530,7 +530,7 @@ export default function TradingChart({
           </div>
         )}
 
-        <div ref={chartContainerRef} className={cn('h-[450px] w-full', !hasCandles && 'invisible')} />
+        <div ref={chartContainerRef} className={cn('h-[320px] w-full sm:h-[450px]', !hasCandles && 'invisible')} />
 
         {!hasCandles && (
           <div className="absolute inset-0 z-20 p-3">

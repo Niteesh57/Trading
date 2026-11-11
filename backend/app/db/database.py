@@ -19,7 +19,9 @@ from contextlib import contextmanager
 from decimal import Decimal
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
-from sqlalchemy import bindparam, create_engine, event, text
+from concurrent.futures import ThreadPoolExecutor
+
+from sqlalchemy import bindparam, create_engine, event, exc as sa_exc, text
 from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.engine.url import make_url
 
@@ -29,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 _engine: Optional[Engine] = None
 _engine_lock = threading.Lock()
+_IDLE_VERIFY_SECONDS = 30  # re-check a pooled connection only if unused for this long
 
 
 class DatabaseConfigError(RuntimeError):
@@ -72,13 +75,52 @@ def _build_engine() -> Engine:
         url,
         pool_size=5,
         max_overflow=5,
-        pool_pre_ping=True,
         pool_recycle=300,
         # prepare_threshold=None keeps psycopg compatible with Supabase's transaction pooler too.
-        connect_args={"connect_timeout": 10, "prepare_threshold": None},
+        # TCP keepalives stop NATs/pooler from silently dropping idle connections.
+        connect_args={
+            "connect_timeout": 10,
+            "prepare_threshold": None,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+        },
     )
+
+    # pool_pre_ping would add a full network round trip (~300 ms to Supabase) to EVERY query.
+    # Instead, only verify a connection that has been sitting idle long enough to have gone stale.
+    @event.listens_for(engine, "checkout")
+    def _verify_if_idle(dbapi_conn, record, proxy):
+        last_used = record.info.get("last_used")
+        if last_used is not None and time.monotonic() - last_used > _IDLE_VERIFY_SECONDS:
+            try:
+                dbapi_conn.execute("SELECT 1")
+                dbapi_conn.rollback()
+            except Exception:
+                raise sa_exc.DisconnectionError("stale connection")  # pool discards it and retries
+
+    @event.listens_for(engine, "checkin")
+    def _mark_used(dbapi_conn, record):
+        record.info["last_used"] = time.monotonic()
+
     logger.info(f"[DB] Using Supabase Postgres at {url.host}:{url.port}/{url.database}")
     return engine
+
+
+def prewarm_pool(connections: int = 4) -> None:
+    """Open pool connections in parallel so the first page load doesn't pay ~1.5 s per new connection."""
+    engine = get_engine()
+    if engine.dialect.name != "postgresql":
+        return
+    try:
+        with ThreadPoolExecutor(max_workers=connections) as pool:
+            opened = list(pool.map(lambda _: engine.connect(), range(connections)))
+        for conn in opened:
+            conn.close()
+        logger.info(f"[DB] Pre-warmed {len(opened)} database connections.")
+    except Exception as e:
+        logger.warning(f"[DB] Connection pre-warm skipped: {e}")
 
 
 def get_engine() -> Engine:
@@ -259,8 +301,28 @@ _INDEX_VIEWS = {
 }
 
 
+# Index membership only changes when the data pipeline runs, but the UI requests it on
+# every page view (~1.2 s each against Supabase), so keep it in memory briefly.
+_CONSTITUENTS_TTL_SECONDS = 300
+_constituents_cache: Dict[Tuple[str, int, int], Tuple[float, Dict[str, Any]]] = {}
+_constituents_lock = threading.Lock()
+
+
 def get_index_constituents(index_id: str, limit: int = 100, offset: int = 0) -> Dict[str, Any]:
-    """Fetch constituents for a benchmark index."""
+    """Fetch constituents for a benchmark index (cached for a few minutes)."""
+    key = (index_id.upper(), limit, offset)
+    now = time.monotonic()
+    with _constituents_lock:
+        hit = _constituents_cache.get(key)
+        if hit and now - hit[0] < _CONSTITUENTS_TTL_SECONDS:
+            return hit[1]
+    data = _load_index_constituents(index_id, limit, offset)
+    with _constituents_lock:
+        _constituents_cache[key] = (now, data)
+    return data
+
+
+def _load_index_constituents(index_id: str, limit: int, offset: int) -> Dict[str, Any]:
     idx = index_id.upper()
     page = {"limit": limit, "offset": offset}
 

@@ -124,7 +124,7 @@ function TopIndicesBar({
           : indices.map((idx) => {
               const selected = selectedIndex === idx.index_id;
               const pct = idx.price_change_pct ?? 0;
-              const name = idx.index_id === 'NASDAQ100' ? 'Nasdaq 100' : idx.short_name || idx.name;
+              const name = idx.index_id === 'NASDAQ100' ? 'Nasdaq' : idx.short_name || idx.name;
               return (
                 <Hint key={idx.index_id} label={`Open ${idx.name}: chart, options and constituents`} asChild>
                   <button

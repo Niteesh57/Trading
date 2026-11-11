@@ -1,5 +1,5 @@
-/* ==========================================================================
-   QuantPulse — the single global stylesheet.
+﻿/* ==========================================================================
+   Advanced Formula â€” the single global stylesheet.
    Tailwind v4 + design tokens. Components style themselves with utilities.
    Light ("white") is the default theme; [data-theme=dark] switches to black.
    ========================================================================== */
@@ -11,11 +11,11 @@
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
-/* ── Light theme (default) ─────────────────────────────────────────────── */
+/* â”€â”€ Light theme (default) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 :root {
   color-scheme: light;
 
-  --background: oklch(0.99 0 0);
+  --background: oklch(0.965 0.003 250);
   --foreground: oklch(0.17 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.17 0 0);
@@ -32,7 +32,7 @@
   --destructive: oklch(0.55 0.21 27);
   --border: oklch(0.88 0 0);
   --input: oklch(0.86 0 0);
-  --ring: oklch(0.6 0 0);
+  --ring: oklch(0.62 0.19 258);
 
   --gain: oklch(0.55 0.15 155);
   --gain-soft: oklch(0.55 0.15 155 / 0.1);
@@ -50,15 +50,15 @@
   --chart-5: oklch(0.6 0.18 350);
   --chart-grid: oklch(0.94 0 0);
 
-  --sidebar: oklch(0.985 0 0);
+  --sidebar: oklch(0.975 0.003 250);
   --sidebar-foreground: oklch(0.17 0 0);
   --sidebar-border: oklch(0.92 0 0);
 
-  --radius: 0.625rem;
+  --radius: 0.75rem;
   --shadow-float: 0 8px 30px -8px oklch(0 0 0 / 0.14), 0 2px 6px -2px oklch(0 0 0 / 0.06);
 }
 
-/* ── Dark theme ────────────────────────────────────────────────────────── */
+/* â”€â”€ Dark theme â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 [data-theme='dark'] {
   color-scheme: dark;
 
@@ -79,7 +79,7 @@
   --destructive: oklch(0.7 0.19 22);
   --border: oklch(1 0 0 / 0.12);
   --input: oklch(1 0 0 / 0.16);
-  --ring: oklch(0.55 0 0);
+  --ring: oklch(0.68 0.16 258);
 
   --gain: oklch(0.78 0.17 155);
   --gain-soft: oklch(0.78 0.17 155 / 0.12);
@@ -104,7 +104,7 @@
   --shadow-float: 0 12px 40px -8px oklch(0 0 0 / 0.6), 0 2px 8px -2px oklch(0 0 0 / 0.4);
 }
 
-/* ── Tailwind token mapping ────────────────────────────────────────────── */
+/* â”€â”€ Tailwind token mapping â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -152,7 +152,8 @@
 
   --shadow-float: var(--shadow-float);
 
-  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter Variable', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+  --ease-mac: cubic-bezier(0.32, 0.72, 0, 1);
   --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --animate-flash-up: flash-up 0.9s ease-out;
@@ -173,7 +174,7 @@
   }
 }
 
-/* ── Base ──────────────────────────────────────────────────────────────── */
+/* â”€â”€ Base â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -186,6 +187,7 @@
   body {
     @apply bg-background text-foreground font-sans text-sm antialiased;
     font-feature-settings: 'cv11' 1, 'ss01' 1;
+    letter-spacing: -0.011em;
     font-variant-numeric: tabular-nums;
     overflow: hidden;
   }
@@ -215,6 +217,15 @@
   }
 }
 
+/* iOS Safari zooms the page when a focused field is under 16px; keep fields at 16px on touch devices. */
+@media (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range']),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -224,3 +235,4 @@
     transition-duration: 0.01ms !important;
   }
 }
+

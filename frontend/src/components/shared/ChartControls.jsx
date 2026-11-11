@@ -28,7 +28,7 @@ const STYLE_ICONS = {
 export function PeriodSelector({ value, onChange, periods = PERIODS, className }) {
   return (
     <Hint id="period" asChild>
-      <ToggleGroup type="single" size="sm" value={value} onValueChange={onChange} className={className} aria-label="Chart range">
+      <ToggleGroup type="single" size="sm" value={value} onValueChange={onChange} className={cn('max-w-full overflow-x-auto', className)} aria-label="Chart range">
         {periods.map((p) => (
           <ToggleGroupItem key={p.id} value={p.id}>
             {p.label}
@@ -60,7 +60,7 @@ export function IntervalSelector({ value = '1d', onChange, currentPeriod = '6mo'
   return (
     <div className={cn('inline-flex items-center gap-1', className)}>
       <Hint id="interval" asChild>
-        <ToggleGroup type="single" size="sm" value={pinnedSelected ? normalized : ''} onValueChange={onChange} aria-label="Candle interval">
+        <ToggleGroup type="single" size="sm" value={pinnedSelected ? normalized : ''} onValueChange={onChange} className="max-w-full overflow-x-auto" aria-label="Candle interval">
           {rule.pinned.map((p) => (
             <ToggleGroupItem key={p} value={p}>
               {getDisplayLabel(p)}

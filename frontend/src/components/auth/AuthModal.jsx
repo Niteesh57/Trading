@@ -11,7 +11,7 @@ export default function AuthModal({ isOpen, onClose, initialTab = 'login' }) {
       <DialogContent className="max-w-sm gap-6" showClose={isAuthenticated}>
         <DialogHeader className="items-center pr-0 text-center">
           <BrandMark className="mb-1" />
-          <DialogTitle className="text-lg">QuantPulse</DialogTitle>
+          <DialogTitle className="text-lg">Advanced Formula</DialogTitle>
           <DialogDescription className="text-[13px]">Sign in or create an account.</DialogDescription>
         </DialogHeader>
         <AuthForm

@@ -1,5 +1,5 @@
 import { memo, useState } from 'react';
-import { Activity, ArrowLeft, CalendarDays, ChevronRight, Flame, LayoutGrid, PanelLeft, Search, Users } from 'lucide-react';
+import { ArrowLeft, ChevronRight, PanelLeft, Search } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Kbd } from '@/components/ui/misc';
@@ -8,15 +8,9 @@ import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { CommandPalette } from '@/components/shared/CommandPalette';
 import { cn } from '@/lib/utils';
 import UserProfileMenu from './auth/UserProfileMenu';
+import { NAV_VIEWS as VIEWS, TOP_LEVEL_VIEWS as TOP_LEVEL } from './navItems';
 
-const VIEWS = [
-  { value: 'indices', label: 'Indices', icon: Activity, hint: 'nav_indices' },
-  { value: 'scanner', label: 'Scanner', icon: Flame, hint: 'nav_scanner' },
-  { value: 'calendar', label: 'Events', icon: CalendarDays, hint: 'nav_calendar' },
-  { value: 'universe', label: 'Universe', icon: LayoutGrid, hint: 'nav_universe' },
-  { value: 'investors', label: 'Profiles', icon: Users, hint: 'nav_investors' },
-];
-const TOP_LEVEL = VIEWS.map((v) => v.value);
+
 
 function Brand({ onClick }) {
   return (
@@ -27,10 +21,10 @@ function Brand({ onClick }) {
     >
       <span className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background">
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M3 17l5-5 4 4 8-9" />
+          <path d="M18 5H6.5l6 7-6 7H18" />
         </svg>
       </span>
-      <span className="text-[15px] font-semibold tracking-tight">QuantPulse</span>
+      <span className="hidden text-[15px] font-semibold tracking-tight sm:inline">Advanced Formula</span>
     </button>
   );
 }
@@ -71,14 +65,23 @@ function Header({
   const showBack = crumb || (canGoBack && backTarget && !TOP_LEVEL.includes(currentView));
 
   return (
-    <header className="relative z-40 flex h-14 shrink-0 items-center gap-3 border-b bg-background/95 px-3 md:px-4">
-      <div className="flex min-w-0 items-center gap-1.5">
+    <header className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/75 px-2 backdrop-blur-xl backdrop-saturate-150 sm:gap-3 sm:px-3 md:px-4">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <Hint id="sidebar_toggle" asChild>
           <Button variant="ghost" size="icon-sm" onClick={onToggleSidebar} aria-label={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'} aria-pressed={isSidebarOpen}>
             <PanelLeft />
           </Button>
         </Hint>
-        <Brand onClick={() => onChangeView?.('indices')} />
+        <div className={showBack ? 'max-sm:hidden' : undefined}>
+          <Brand onClick={() => onChangeView?.('indices')} />
+        </div>
+        {showBack && (
+          <Hint label="Go back" asChild>
+            <Button variant="ghost" size="icon-sm" onClick={onGoBack} aria-label="Go back" className="sm:hidden">
+              <ArrowLeft />
+            </Button>
+          </Hint>
+        )}
 
         {showBack && (
           <nav aria-label="Breadcrumb" className="ml-2 hidden min-w-0 items-center gap-1 text-[13px] sm:flex">
@@ -100,21 +103,25 @@ function Header({
         )}
       </div>
 
-      <div className="flex flex-1 justify-center px-2">
+      <div className="flex min-w-0 flex-1 justify-center sm:px-2">
         <Hint id="search" asChild>
           <button
             type="button"
             onClick={() => setPaletteOpen(true)}
-            className="flex h-8 w-full max-w-md cursor-pointer items-center gap-2 rounded-lg border bg-muted/50 px-3 text-[13px] text-muted-foreground transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            aria-label="Search tickers or companies"
+            className="flex h-9 w-full min-w-0 max-w-md cursor-pointer items-center gap-2 rounded-lg border bg-muted/50 px-3 text-[13px] text-muted-foreground transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:h-8"
           >
-            <Search className="size-4" />
-            <span className="flex-1 truncate text-left">Search tickers or companies</span>
-            <Kbd className="hidden sm:inline-flex">Ctrl K</Kbd>
+            <Search className="size-4 shrink-0" />
+            <span className="flex-1 truncate text-left">
+              <span className="sm:hidden">Search</span>
+              <span className="hidden sm:inline">Search tickers or companies</span>
+            </span>
+            <Kbd className="hidden sm:inline-flex pointer-coarse:hidden">Ctrl K</Kbd>
           </button>
         </Hint>
       </div>
 
-      <div className="flex items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
         <nav aria-label="Main" className="hidden items-center gap-0.5 rounded-lg bg-muted p-[3px] lg:flex">
           {VIEWS.map(({ value, label, icon: Icon, hint }) => {
             const active = currentView === value;
@@ -136,7 +143,7 @@ function Header({
             );
           })}
         </nav>
-        <ThemeToggle />
+        <ThemeToggle className="max-sm:hidden" />
         <UserProfileMenu onOpenUserModal={onOpenUserModal} onNavigateAccount={onNavigateAccount} onNavigateView={onChangeView} />
       </div>
 

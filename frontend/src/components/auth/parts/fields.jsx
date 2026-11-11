@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input, Label } from '@/components/ui/misc';
 import { Hint } from '@/components/shared/Hint';
 
-/** Small brand mark: inverted rounded square with a line-chart glyph. */
+/** Small brand mark: inverted rounded square with a sigma (formula) glyph. */
 export function BrandMark({ className }) {
   return (
     <div className={cn('flex size-9 items-center justify-center rounded-lg bg-foreground text-background', className)}>
@@ -18,8 +18,7 @@ export function BrandMark({ className }) {
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <path d="M3 17l5-5 4 4 8-9" />
-        <path d="M15 7h5v5" />
+        <path d="M18 5H6.5l6 7-6 7H18" />
       </svg>
     </div>
   );

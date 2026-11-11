@@ -1,5 +1,23 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils';
+
+// Logo URLs that returned an error. Remembered for the session so each missing logo is requested once,
+// not once per card / re-render.
+const FAILED_KEY = 'quantpulse_failed_logos';
+const failedLogos = new Set();
+try {
+  JSON.parse(sessionStorage.getItem(FAILED_KEY) || '[]').forEach((u) => failedLogos.add(u));
+} catch {
+  /* storage unavailable */
+}
+function rememberFailure(url) {
+  failedLogos.add(url);
+  try {
+    sessionStorage.setItem(FAILED_KEY, JSON.stringify([...failedLogos].slice(-2000)));
+  } catch {
+    /* storage unavailable */
+  }
+}
 
 const SIZES = {
   xs: 'size-6 rounded-md text-[8px]',
@@ -15,8 +33,8 @@ const SIZES = {
  */
 export function StockLogo({ symbol = '', name = '', src, logoUrl, size = 'md', className }) {
   const url = src || logoUrl || null;
-  const [failed, setFailed] = useState(false);
-  useEffect(() => setFailed(false), [url]);
+  const [failed, setFailed] = useState(() => (url ? failedLogos.has(url) : false));
+  useEffect(() => setFailed(url ? failedLogos.has(url) : false), [url]);
 
   const label = (symbol || name || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
   const sizeClass = SIZES[size] || SIZES.md;
@@ -38,7 +56,10 @@ export function StockLogo({ symbol = '', name = '', src, logoUrl, size = 'md', c
 
   return (
     <div className={cn('flex shrink-0 items-center justify-center overflow-hidden border bg-white', sizeClass, className)}>
-      <img src={url} alt={symbol || name} loading="lazy" onError={() => setFailed(true)} className="size-3/4 object-contain" />
+      <img src={url} alt={symbol || name} loading="lazy" onError={() => {
+          rememberFailure(url);
+          setFailed(true);
+        }} className="size-3/4 object-contain" />
     </div>
   );
 }

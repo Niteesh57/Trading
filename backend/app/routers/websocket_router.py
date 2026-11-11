@@ -17,7 +17,7 @@ async def _handle_websocket_client(websocket: WebSocket):
     status = get_exchange_status("US")
     await websocket.send_json({
         "type": "connected",
-        "message": "Connected to QuantPulse Live Market Stream",
+        "message": "Connected to Advanced Formula Live Market Stream",
         "market_status": status,
         "timestamp": int(time.time()),
     })
