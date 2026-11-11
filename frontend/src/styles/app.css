@@ -159,6 +159,32 @@
   --animate-flash-up: flash-up 0.9s ease-out;
   --animate-flash-down: flash-down 0.9s ease-out;
   --animate-shimmer: shimmer 1.6s linear infinite;
+  /* Sign-in hero: candles build up, a trend line draws across them, chips and glows drift. */
+  --animate-hero-candle: hero-candle 8s var(--ease-mac) infinite;
+  --animate-hero-line: hero-line 8s ease-in-out infinite;
+  --animate-hero-float: hero-float 7s ease-in-out infinite;
+  --animate-hero-drift: hero-drift 16s ease-in-out infinite alternate;
+
+  @keyframes hero-candle {
+    0% { transform: scaleY(0); opacity: 0; }
+    14% { transform: scaleY(1); opacity: 1; }
+    86% { transform: scaleY(1); opacity: 1; }
+    100% { transform: scaleY(1); opacity: 0; }
+  }
+  @keyframes hero-line {
+    0% { stroke-dashoffset: 1; opacity: 1; }
+    55% { stroke-dashoffset: 0; opacity: 1; }
+    88% { stroke-dashoffset: 0; opacity: 1; }
+    100% { stroke-dashoffset: 0; opacity: 0; }
+  }
+  @keyframes hero-float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+  @keyframes hero-drift {
+    0% { transform: translate3d(0, 0, 0) scale(1); }
+    100% { transform: translate3d(8%, 6%, 0) scale(1.12); }
+  }
 
   @keyframes flash-up {
     0% { background-color: var(--gain-soft); }
