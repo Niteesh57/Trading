@@ -8,6 +8,7 @@ import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { CommandPalette } from '@/components/shared/CommandPalette';
 import { cn } from '@/lib/utils';
 import UserProfileMenu from './auth/UserProfileMenu';
+import ReleaseNotesButton from './ReleaseNotes/ReleaseNotesButton';
 import { NAV_VIEWS as VIEWS, TOP_LEVEL_VIEWS as TOP_LEVEL } from './navItems';
 
 
@@ -143,6 +144,7 @@ function Header({
             );
           })}
         </nav>
+        <ReleaseNotesButton />
         <ThemeToggle className="max-sm:hidden" />
         <UserProfileMenu onOpenUserModal={onOpenUserModal} onNavigateAccount={onNavigateAccount} onNavigateView={onChangeView} />
       </div>
