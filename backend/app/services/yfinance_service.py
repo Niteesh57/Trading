@@ -142,14 +142,15 @@ def df_to_json_records(df: pd.DataFrame) -> List[Dict[str, Any]]:
 def get_ticker_history(
     symbol: str,
     period: str = "6mo",
-    interval: str = "1d"
+    interval: str = "1d",
+    adjusted: bool = True,
 ) -> Dict[str, Any]:
     """
     Fetch historical candlestick OHLCV and compute technical indicators.
     Default period: 6mo.
     """
     sym = symbol.strip().upper()
-    cache_key = f"hist_{sym}_{period}_{interval}"
+    cache_key = f"hist_{sym}_{period}_{interval}_{'adj' if adjusted else 'raw'}"
     cached = get_from_cache(cache_key)
     if cached and cached.get("candles") and len(cached.get("candles", [])) > 0:
         return cached
@@ -170,6 +171,9 @@ def get_ticker_history(
     fetch_interval = requested_interval
     if requested_interval in ("1s", "2s", "3s", "5s", "15s", "30s", "3m"):
         fetch_interval = "1m"
+    # The provider has no 4h bars: fetch 1h and aggregate to 4h (sessions anchored at 09:30 exchange time).
+    if requested_interval == "4h":
+        fetch_interval = "1h"
 
     # Intraday historical limits check in market provider:
     # 1. 1m granularity is only allowed up to 7-8 days
@@ -191,22 +195,22 @@ def get_ticker_history(
     try:
         yf_sym = to_yf_symbol(sym)
         t = yf.Ticker(yf_sym)
-        df = t.history(period=period_clean, interval=fetch_interval)
+        df = t.history(period=period_clean, interval=fetch_interval, auto_adjust=adjusted)
 
         # 1. Fallback to index ETF proxy if direct index (^GSPC, ^IXIC) is empty
         if df.empty and sym in INDEX_PROXY_MAP:
             proxy_sym = INDEX_PROXY_MAP[sym]
             logger.info(f"Direct ticker history for {sym} empty. Trying proxy {proxy_sym}...")
-            df = yf.Ticker(to_yf_symbol(proxy_sym)).history(period=period_clean, interval=fetch_interval)
+            df = yf.Ticker(to_yf_symbol(proxy_sym)).history(period=period_clean, interval=fetch_interval, auto_adjust=adjusted)
 
         # 2. Fallback to 1y daily if requested timeframe was empty
         if df.empty and (period_clean != "1y" or fetch_interval != "1d"):
-            df = t.history(period="1y", interval="1d")
+            df = t.history(period="1y", interval="1d", auto_adjust=adjusted)
 
         # 3. Retry once after 0.5s pause in case of momentary connection / DNS hiccup
         if df.empty:
             time.sleep(0.5)
-            df = yf.Ticker(yf_sym).history(period=period_clean, interval=fetch_interval)
+            df = yf.Ticker(yf_sym).history(period=period_clean, interval=fetch_interval, auto_adjust=adjusted)
 
         # 4. Resample 1m -> 3m if 3-minute candles were requested
         if not df.empty and requested_interval == "3m":
@@ -223,18 +227,36 @@ def get_ticker_history(
             except Exception as e:
                 logger.debug(f"3m resampling error: {e}")
 
+        # 4b. Aggregate 1h -> 4h when 4-hour candles were requested and 1h data was actually returned
+        four_hour = False
+        if not df.empty and requested_interval == "4h" and fetch_interval == "1h":
+            try:
+                agg = df.resample("4h", origin="start_day", offset="9h30min").agg({
+                    "Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"
+                }).dropna(subset=["Open", "Close"])
+                if not agg.empty:
+                    df = agg
+                    four_hour = True
+            except Exception as e:
+                logger.debug(f"4h resampling error: {e}")
+
         if not df.empty:
             if df.index.has_duplicates:
                 df = df[~df.index.duplicated(keep='last')]
             df = df.sort_index()
-            indicator_interval = requested_interval if requested_interval in ("1s", "2s", "3s", "5s", "15s", "30s") else fetch_interval
+            # The label always describes the candles actually returned. Sub-minute requests are served
+            # with 1-minute candles (seconds candles are built client-side from live ticks).
+            effective_interval = "4h" if four_hour else fetch_interval
+            indicator_interval = effective_interval
             data = compute_technical_indicators(df, interval=indicator_interval)
-            effective_interval = requested_interval if requested_interval in ("1s", "2s", "3s", "5s", "15s", "30s") else fetch_interval
             if data["candles"] and len(data["candles"]) > 0:
                 result = {
                     "symbol": sym,
                     "period": period_clean,
                     "interval": effective_interval,
+                    "requested_interval": requested_interval,
+                    "adjusted": bool(adjusted),
+                    "live_only_interval": requested_interval in ("1s", "2s", "3s", "5s", "15s", "30s"),
                     "count": len(data["candles"]),
                     "candles": data["candles"],
                     "volumes": data["volumes"],

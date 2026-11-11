@@ -23,13 +23,14 @@ router = APIRouter(
 def get_history_endpoint(
     symbol: str,
     period: str = Query("6mo", description="Time range: 1d, 5d, 1mo, 3mo, 6mo, 1y, 2y, 5y, max"),
-    interval: str = Query("1d", description="Bar interval: 1m, 5m, 15m, 1h, 1d, 1wk")
+    interval: str = Query("1d", description="Bar interval: 1m, 5m, 15m, 1h, 4h, 1d, 1wk"),
+    adjusted: bool = Query(True, description="True = split/dividend adjusted prices, False = raw prices"),
 ):
     """
     Get OHLCV candlestick historical price data with technical indicators (RSI, MAs, MACD, Bollinger Bands).
     Defaults to 6 months per requirements.
     """
-    data = get_ticker_history(symbol, period=period, interval=interval)
+    data = get_ticker_history(symbol, period=period, interval=interval, adjusted=adjusted)
     return data
 
 @router.get("/{symbol}/overview")

@@ -77,5 +77,6 @@ def apply_strategy(
         "preset_id": preset.id,
         "name": preset.name,
         "timeframe": preset.timeframe,
-        "indicators": preset.indicators
+        "indicators": preset.indicators,
+        "rules": preset.rules
     }

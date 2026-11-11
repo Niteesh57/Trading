@@ -29,9 +29,13 @@ async def _handle_websocket_client(websocket: WebSocket):
                 data = json.loads(raw_text)
             except json.JSONDecodeError:
                 continue
+            if not isinstance(data, dict):
+                continue
 
             action = data.get("action")
             symbol = data.get("symbol")
+            if symbol is not None and not isinstance(symbol, str):
+                continue
 
             if action == "subscribe" and symbol:
                 clean_sym = symbol.strip().upper()

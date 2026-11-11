@@ -480,7 +480,7 @@ def compute_technical_indicators(df: pd.DataFrame, interval: str = "1d") -> Dict
         v = clean_val(volume.iloc[i])
 
         if c is not None and o is not None and h is not None and l is not None:
-            _safe_add(candles, {"time": t, "open": o, "high": h, "low": l, "close": c})
+            _safe_add(candles, {"time": t, "open": o, "high": h, "low": l, "close": c, "volume": v if v is not None else 0})
             is_up = c >= o
             _safe_add(volumes, {
                 "time": t,

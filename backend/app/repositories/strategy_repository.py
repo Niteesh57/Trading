@@ -4,15 +4,21 @@ from typing import Any, Dict, List, Optional
 
 from ..db.database import execute, get_db, load_json, query_all, query_one
 
-_COLUMNS = "id, user_id, name, description, indicators, timeframe, is_default, is_shared, created_at, updated_at"
+_COLUMNS = "id, user_id, name, description, indicators, timeframe, rules, is_default, is_shared, created_at, updated_at"
 
 
 def _decode(row: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
     if row is not None:
         row["indicators"] = load_json(row.get("indicators"), [])
+        row["rules"] = load_json(row.get("rules"), None)
         row["is_default"] = bool(row.get("is_default"))
         row["is_shared"] = bool(row.get("is_shared"))
     return row
+
+
+def _dump_rules(rules: Optional[Dict[str, Any]]) -> Optional[str]:
+    """Rules are stored as JSON text (JSONB on Postgres); absent rules are NULL, never the string "null"."""
+    return None if rules is None else json.dumps(rules)
 
 
 def create_preset(user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
@@ -24,8 +30,8 @@ def create_preset(user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
                     {"f": False, "uid": user_id}, conn=conn)
         row = query_one(
             f"""
-            INSERT INTO user_strategy_presets (id, user_id, name, description, indicators, timeframe, is_default, is_shared)
-            VALUES (:id, :uid, :name, :description, :indicators, :timeframe, :is_default, :is_shared)
+            INSERT INTO user_strategy_presets (id, user_id, name, description, indicators, timeframe, rules, is_default, is_shared)
+            VALUES (:id, :uid, :name, :description, :indicators, :timeframe, :rules, :is_default, :is_shared)
             RETURNING {_COLUMNS}
             """,
             {
@@ -35,6 +41,7 @@ def create_preset(user_id: str, data: Dict[str, Any]) -> Dict[str, Any]:
                 "description": data.get("description"),
                 "indicators": json.dumps(data.get("indicators", [])),
                 "timeframe": data.get("timeframe", "1d"),
+                "rules": _dump_rules(data.get("rules")),
                 "is_default": is_default,
                 "is_shared": bool(data.get("is_shared", False)),
             },
@@ -74,7 +81,7 @@ def update_preset(preset_id: str, user_id: str, data: Dict[str, Any]) -> Optiona
         row = query_one(
             f"""
             UPDATE user_strategy_presets
-            SET name = :name, description = :description, indicators = :indicators, timeframe = :timeframe,
+            SET name = :name, description = :description, indicators = :indicators, timeframe = :timeframe, rules = :rules,
                 is_default = :is_default, is_shared = :is_shared, updated_at = CURRENT_TIMESTAMP
             WHERE id = :id AND user_id = :uid
             RETURNING {_COLUMNS}
@@ -84,6 +91,7 @@ def update_preset(preset_id: str, user_id: str, data: Dict[str, Any]) -> Optiona
                 "description": data.get("description", existing["description"]),
                 "indicators": json.dumps(data.get("indicators", existing["indicators"])),
                 "timeframe": data.get("timeframe", existing.get("timeframe") or "1d"),
+                "rules": _dump_rules(data.get("rules", existing.get("rules"))),
                 "is_default": is_default,
                 "is_shared": bool(data.get("is_shared", existing["is_shared"])),
                 "id": preset_id,

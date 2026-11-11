@@ -308,8 +308,12 @@ class TradingViewLiveHub:
             if not tv_symbol or not isinstance(data, dict):
                 return
 
-            # Lookup original requested symbol
-            raw_symbol = self._tv_to_symbol.get(tv_symbol, tv_symbol)
+            # Lookup original requested symbol. TradingView may echo the symbol with its exchange prefix
+            # (NASDAQ:AAPL) even though we asked for AAPL: fall back to the part after the colon.
+            raw_symbol = self._tv_to_symbol.get(tv_symbol)
+            if raw_symbol is None:
+                bare = tv_symbol.split(":", 1)[-1]
+                raw_symbol = bare if bare in self._subscribers else tv_symbol
 
             # Initialize state if needed (matching test1.py states dictionary)
             if raw_symbol not in self.states:
@@ -353,6 +357,11 @@ class TradingViewLiveHub:
             if data.get("prev_close_price") is not None:
                 state["prev_close"] = round(float(data["prev_close_price"]), 4)
 
+            # A delta that arrives before the first last-price (lp) would publish price 0.0, which clients
+            # would draw as a candle with low = 0. Only broadcast once a real price is known.
+            if not state.get("price") or state["price"] <= 0:
+                return
+
             # Broadcast copy of updated state to subscribers
             asyncio.create_task(self._broadcast_quote(raw_symbol, state.copy()))
 
@@ -372,10 +381,10 @@ class TradingViewLiveHub:
             except Exception:
                 dead_sockets.add(ws)
 
-        if dead_sockets:
-            async with self._lock:
-                for dead_ws in dead_sockets:
-                    await self.disconnect_client(dead_ws)
+        # disconnect_client() takes self._lock itself; asyncio.Lock is not re-entrant, so calling it while
+        # holding the lock deadlocked the whole hub the first time a client socket died mid-send.
+        for dead_ws in dead_sockets:
+            await self.disconnect_client(dead_ws)
 
     # ---------------- Upstream Lifecycle Loop ----------------
 
@@ -509,7 +518,7 @@ class TradingViewLiveHub:
 
             # Send immediate cached quote snapshot if available
             cached = self.states.get(clean_sym)
-            if cached:
+            if cached and cached.get("price", 0) > 0:
                 try:
                     await websocket.send_json(cached)
                 except Exception:

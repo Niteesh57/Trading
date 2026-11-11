@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense, memo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense, memo } from 'react';
 import Header from './components/Header';
 import MobileNav from './components/MobileNav';
 import StockHero from './components/StockHero';
@@ -8,6 +8,9 @@ import { useAuth } from './context/AuthContext';
 import LoginScreen from './components/auth/LoginScreen';
 import { useIndicatorSettings, getActiveCount } from './hooks/useIndicatorSettings';
 import { useLiveQuote, mergeQuote } from './services/liveQuotes';
+import { strategySupports } from './lib/strategies';
+import { combineSupports, isIntervalAllowed, nearestValidCombo } from './lib/timeframes';
+import { buildChartUrl, parseChartUrl } from './lib/chartUrl';
 import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs';
 import { ViewFallback, SkeletonPanel } from './components/shared';
 import { cn } from './lib/utils';
@@ -16,6 +19,7 @@ import { cn } from './lib/utils';
 const TradingChart       = lazy(() => import('./components/TradingChart'));
 const UniverseGrid       = lazy(() => import('./components/UniverseGrid'));
 const IndicatorModalCenter = lazy(() => import('./components/IndicatorModalCenter'));
+const ChartWorkspace      = lazy(() => import('./components/ChartWorkspace/ChartWorkspace'));
 const InvestorsHub       = lazy(() => import('./components/Investors/InvestorsHub'));
 const IndexStudio        = lazy(() => import('./components/Indices/IndexStudio'));
 const MarketCalendar     = lazy(() => import('./components/Calendar/MarketCalendar'));
@@ -125,6 +129,14 @@ function getInitialState() {
     return fallback;
   };
 
+  // /chart/NVDA?period=6mo&interval=1d is the full-screen chart page
+  let chartRoute = null;
+  try {
+    chartRoute = parseChartUrl(window.location.pathname, window.location.search);
+  } catch (e) {
+    // ignore
+  }
+
   // If a ticker is explicitly given in URL or last saved view was ticker/studio, open directly in deep-dive studio
   const hasUrlSymbol = urlParams && (urlParams.has('symbol') || urlParams.has('ticker'));
   const hasUrlInvestor = urlParams && urlParams.has('investor');
@@ -163,17 +175,18 @@ function getInitialState() {
     }
   }
 
+  const storedViewValue = read('view', 'quantpulse_current_view', defaultView);
   return {
-    symbol: (read('symbol', 'quantpulse_active_symbol', 'NVDA') || 'NVDA').toUpperCase(),
-    view: read('view', 'quantpulse_current_view', defaultView),
+    symbol: (chartRoute?.symbol || read('symbol', 'quantpulse_active_symbol', 'NVDA') || 'NVDA').toUpperCase(),
+    view: chartRoute ? 'chart' : storedViewValue === 'chart' ? 'ticker' : storedViewValue,
     tab: read('tab', 'quantpulse_active_tab', 'overview'),
     indexTab: read('indexTab', 'quantpulse_index_tab', 'overview'),
     index: read('index', 'quantpulse_selected_index', 'SP500'),
     tier: read('tier', 'quantpulse_selected_tier', 'MEGA'),
     sector: read('sector', 'quantpulse_selected_sector', 'All'),
     navSection: read('section', 'quantpulse_nav_section', 'indices'),
-    period: read('period', 'quantpulse_current_period', '6mo'),
-    interval: read('interval', 'quantpulse_current_interval', '1d'),
+    period: chartRoute?.period || read('period', 'quantpulse_current_period', '6mo'),
+    interval: chartRoute?.interval || read('interval', 'quantpulse_current_interval', '1d'),
     investor: read('investor', 'quantpulse_selected_investor', null),
   };
 }
@@ -188,6 +201,7 @@ function getLabelForState(state) {
   if (view === 'change-password') return 'Change Password';
   if (view === 'admin') return 'Admin Console';
   if (view === 'ticker') return symbol ? symbol.toUpperCase() : 'Stock Studio';
+  if (view === 'chart') return symbol ? `${symbol.toUpperCase()} chart` : 'Chart';
   if (view === 'indices') {
     const idxMap = {
       SP500: 'S&P 500',
@@ -231,6 +245,25 @@ function buildQueryString(state) {
   if (state.period && state.period !== '6mo') params.set('period', state.period);
   if (state.interval && state.interval !== '1d') params.set('interval', state.interval);
   return params.toString();
+}
+
+/**
+ * URL for a navigation snapshot. The full-screen chart has a path of its own (/chart/NVDA?...);
+ * every other view keeps the existing ?view=... query on the root path.
+ */
+function urlFor(state, chartExtras) {
+  if (state.view === 'chart') {
+    return buildChartUrl({
+      symbol: state.symbol,
+      period: state.period,
+      interval: state.interval,
+      adjusted: chartExtras?.adjusted,
+      strategyId: chartExtras?.strategyId,
+      instances: chartExtras?.instances,
+    });
+  }
+  const qs = buildQueryString(state);
+  return `/${qs ? `?${qs}` : ''}${window.location.hash}`;
 }
 
 export default function App() {
@@ -296,13 +329,20 @@ export default function App() {
 
   // Technical Indicators state & presets hook
   const {
+    chart,
     activeIndicators,
     isIndicatorModalOpen,
     setIsIndicatorModalOpen,
-    toggleIndicator: handleToggleIndicator,
-    resetIndicators: handleResetIndicators,
     applyPreset: handleApplyPreset,
   } = useIndicatorSettings();
+
+  // Latest chart settings for URL building without re-creating the navigation callbacks.
+  const chartExtrasRef = useRef(null);
+  chartExtrasRef.current = {
+    adjusted: chart.adjusted,
+    strategyId: chart.strategy?.strategyId || null,
+    instances: chart.instances,
+  };
 
   // Timeframe: 6mo by default
   const [currentPeriod, setCurrentPeriod] = useState(initial.period);
@@ -388,9 +428,7 @@ export default function App() {
       depth: 0,
       backTarget: null,
     };
-    const qs = buildQueryString(initialSnapshot);
-    const initialUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
-    window.history.replaceState(initialSnapshot, '', initialUrl);
+    window.history.replaceState(initialSnapshot, '', urlFor(initialSnapshot, chartExtrasRef.current));
     currentDepthRef.current = 0;
   }, []);
 
@@ -431,7 +469,7 @@ export default function App() {
 
     const isDifferent =
       nextView !== currentView ||
-      (nextView === 'ticker' && nextSymbol !== activeSymbol) ||
+      ((nextView === 'ticker' || nextView === 'chart') && nextSymbol !== activeSymbol) ||
       (nextView === 'indices' && nextIndex !== selectedIndex) ||
       (nextView === 'investors' && nextInvestorId !== selectedInvestorId) ||
       (nextView === 'universe' && (nextIndex !== selectedIndex || nextTier !== selectedTier || nextSector !== selectedSector || nextNavSection !== navSection));
@@ -473,8 +511,7 @@ export default function App() {
       }),
     };
 
-    const qs = buildQueryString(nextSnapshot);
-    const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+    const newUrl = urlFor(nextSnapshot, chartExtrasRef.current);
 
     if (push) {
       const nextDepth = currentDepthRef.current + 1;
@@ -512,7 +549,7 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem('quantpulse_active_symbol', activeSymbol);
-      localStorage.setItem('quantpulse_current_view', currentView);
+      localStorage.setItem('quantpulse_current_view', currentView === 'chart' ? 'ticker' : currentView);
       localStorage.setItem('quantpulse_active_tab', activeTab);
       localStorage.setItem('quantpulse_index_tab', indexStudioTab);
       localStorage.setItem('quantpulse_selected_index', selectedIndex);
@@ -529,29 +566,31 @@ export default function App() {
 
       if (isPopStateRef.current) return;
 
-      const qs = buildQueryString({
-        symbol: activeSymbol,
-        view: currentView,
-        activeTab,
-        indexStudioTab,
-        selectedInvestorId,
-        selectedIndex,
-        selectedTier,
-        selectedSector,
-        navSection,
-        period: currentPeriod,
-        interval: currentInterval,
-      });
-      const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+      const newUrl = urlFor(
+        {
+          symbol: activeSymbol,
+          view: currentView,
+          activeTab,
+          indexStudioTab,
+          selectedInvestorId,
+          selectedIndex,
+          selectedTier,
+          selectedSector,
+          navSection,
+          period: currentPeriod,
+          interval: currentInterval,
+        },
+        { adjusted: chart.adjusted, strategyId: chart.strategy?.strategyId || null, instances: chart.instances }
+      );
 
-      if (window.location.search !== (qs ? `?${qs}` : '')) {
+      if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== newUrl) {
         const curState = window.history.state || {};
         window.history.replaceState({ ...curState, activeTab, indexStudioTab, period: currentPeriod, interval: currentInterval }, '', newUrl);
       }
     } catch (err) {
       console.warn('Failed to sync state to URL/localStorage:', err);
     }
-  }, [activeSymbol, currentView, activeTab, indexStudioTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, currentInterval, selectedInvestorId]);
+  }, [activeSymbol, currentView, activeTab, indexStudioTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, currentInterval, selectedInvestorId, chart.adjusted, chart.strategy, chart.instances]);
 
   // Handle browser Back / Forward history navigation (HTML5 popstate)
   useEffect(() => {
@@ -590,16 +629,17 @@ export default function App() {
           if (state.period) setCurrentPeriod(state.period);
           if (state.interval) setCurrentInterval(state.interval);
         } else {
+          const chartRoute = parseChartUrl(window.location.pathname, window.location.search);
           const params = new URLSearchParams(window.location.search);
-          const sym = params.get('symbol') || params.get('ticker');
-          const vw = params.get('view');
+          const sym = chartRoute?.symbol || params.get('symbol') || params.get('ticker');
+          const vw = chartRoute ? 'chart' : params.get('view');
           const tab = params.get('tab');
           const iTab = params.get('indexTab');
           const idx = params.get('index');
           const tier = params.get('tier');
           const sec = params.get('sector');
           const navSec = params.get('section');
-          const per = params.get('period');
+          const per = chartRoute?.period || params.get('period');
           const inv = params.get('investor');
 
           currentDepthRef.current = 0;
@@ -613,6 +653,7 @@ export default function App() {
           if (sec) setSelectedSector(sec);
           if (navSec) setNavSection(navSec);
           if (per) setCurrentPeriod(per);
+          if (chartRoute?.interval) setCurrentInterval(chartRoute.interval);
           setSelectedInvestorId(inv || null);
         }
       } catch (err) {
@@ -635,6 +676,9 @@ export default function App() {
     if (navHistoryStack.length > 0) {
       return navHistoryStack[navHistoryStack.length - 1];
     }
+    if (currentView === 'chart') {
+      return { view: 'ticker', label: activeSymbol };
+    }
     if (currentView === 'ticker') {
       return { view: 'indices', label: 'Indices Hub' };
     }
@@ -642,14 +686,16 @@ export default function App() {
       return { view: 'investors', selectedInvestorId: null, label: 'Profiles Hub' };
     }
     return null;
-  }, [navHistoryStack, currentView, selectedInvestorId]);
+  }, [navHistoryStack, currentView, selectedInvestorId, activeSymbol]);
 
   // Back navigation handler: operates seamlessly with browser history
   const handleGoBack = useCallback(() => {
     if (navHistoryStack.length > 0) {
       window.history.back();
     } else {
-      if (currentView === 'ticker') {
+      if (currentView === 'chart') {
+        navigateTo({ view: 'ticker' }, { push: false, replace: true });
+      } else if (currentView === 'ticker') {
         navigateTo({ view: 'indices' }, { push: false, replace: true });
       } else if (currentView === 'investors' && selectedInvestorId) {
         navigateTo({ selectedInvestorId: null }, { push: false, replace: true });
@@ -712,6 +758,26 @@ export default function App() {
     return () => { controller.abort(); };
   }, [selectedIndex, selectedTier, navSection, isAuthenticated]);
 
+  // History requests: only the latest one may update the chart; the price basis (adjusted / raw) comes from chart settings.
+  const historyReqRef = useRef(0);
+  const adjustedLiveRef = useRef(chart.adjusted);
+  adjustedLiveRef.current = chart.adjusted;
+  const adjustedFetchedRef = useRef(chart.adjusted);
+
+  const loadHistory = useCallback(async (symbol, period, interval) => {
+    const id = ++historyReqRef.current;
+    adjustedFetchedRef.current = adjustedLiveRef.current;
+    setLoadingHistory(true);
+    try {
+      const hist = await getTickerHistory(symbol, period, interval, undefined, adjustedLiveRef.current);
+      if (id === historyReqRef.current) setHistoryData(hist);
+    } catch (err) {
+      console.error('Error fetching period history:', err);
+    } finally {
+      if (id === historyReqRef.current) setLoadingHistory(false);
+    }
+  }, []);
+
   // 2. Fetch Overview & History whenever activeSymbol changes
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -730,13 +796,15 @@ export default function App() {
       setNewsData(null);
       setHoldersData(null);
 
+      const requestId = ++historyReqRef.current;
+      adjustedFetchedRef.current = adjustedLiveRef.current;
       try {
         const [ov, hist] = await Promise.all([
           getTickerOverview(activeSymbol, controller.signal),
-          getTickerHistory(activeSymbol, currentPeriod, currentInterval, controller.signal),
+          getTickerHistory(activeSymbol, currentPeriod, currentInterval, controller.signal, adjustedLiveRef.current),
         ]);
         setOverview(ov);
-        setHistoryData(hist);
+        if (requestId === historyReqRef.current) setHistoryData(hist);
       } catch (err) {
         if (err.name !== 'AbortError') {
           console.error('Error loading core ticker data:', err);
@@ -758,16 +826,14 @@ export default function App() {
   const handlePeriodChange = useCallback(async (period, interval) => {
     setCurrentPeriod(period);
     setCurrentInterval(interval);
-    setLoadingHistory(true);
-    try {
-      const hist = await getTickerHistory(activeSymbol, period, interval);
-      setHistoryData(hist);
-    } catch (err) {
-      console.error('Error fetching period history:', err);
-    } finally {
-      setLoadingHistory(false);
-    }
-  }, [activeSymbol]);
+    await loadHistory(activeSymbol, period, interval);
+  }, [activeSymbol, loadHistory]);
+
+  // Switching between adjusted and raw prices needs fresh candles.
+  useEffect(() => {
+    if (!isAuthenticated || adjustedFetchedRef.current === chart.adjusted) return;
+    loadHistory(activeSymbol, currentPeriod, currentInterval);
+  }, [chart.adjusted, isAuthenticated, activeSymbol, currentPeriod, currentInterval, loadHistory]);
 
   // 4. Lazy-load Tab Data based on activeTab
   useEffect(() => {
@@ -997,7 +1063,38 @@ export default function App() {
 
 
   const toggleSidebar = useCallback(() => setIsSidebarOpen((v) => !v), []);
-  const openIndicatorModal = useCallback(() => setIsIndicatorModalOpen(true), [setIsIndicatorModalOpen]);
+  // The chart that opens the modal passes its own timeframe + handlers (the index page has its own); the sidebar passes nothing.
+  const [modalContext, setModalContext] = useState(null);
+  const openIndicatorModal = useCallback((ctx) => {
+    setModalContext(ctx && typeof ctx.period === 'string' ? ctx : null);
+    setIsIndicatorModalOpen(true);
+  }, [setIsIndicatorModalOpen]);
+  // Strategies page -> chart. Rule strategies run on the chart (signals + backtest); old indicator-only
+  // presets just switch their indicators on. The timeframe is moved to the nearest one the strategy supports.
+  const handleApplyStrategyToChart = useCallback((indicatorMap, timeframe, strategyDef) => {
+    if (strategyDef) {
+      const ref = strategyDef.author === 'QuantPulse' ? { strategyId: strategyDef.id } : { strategyDef };
+      chart.actions.applyStrategy(ref);
+      const combined = combineSupports([{ id: strategyDef.id, name: strategyDef.name, supports: strategySupports(strategyDef) }]);
+      const wanted = { period: currentPeriod, interval: timeframe && isIntervalAllowed(combined, timeframe) ? timeframe : currentInterval };
+      const combo = nearestValidCombo(combined, wanted);
+      if (combo && (combo.period !== currentPeriod || combo.interval !== currentInterval)) {
+        handlePeriodChange(combo.period, combo.interval);
+      }
+    } else {
+      handleApplyPreset(indicatorMap);
+      if (timeframe && timeframe !== currentInterval) handlePeriodChange(currentPeriod, timeframe);
+    }
+    setCurrentView('ticker');
+  }, [chart.actions, currentPeriod, currentInterval, handlePeriodChange, handleApplyPreset]);
+  const handleOpenChart = useCallback((sym) => {
+    if (!sym) return;
+    navigateTo({ view: 'chart', symbol: sym }, { push: true });
+  }, [navigateTo]);
+  const handleSelectChartSymbol = useCallback((sym) => {
+    if (!sym) return;
+    navigateTo({ view: 'chart', symbol: sym }, { push: true });
+  }, [navigateTo]);
   const openUserPlatform = useCallback((tab) => {
     setUserPlatformTab(tab || 'watchlists');
     setIsUserPlatformOpen(true);
@@ -1007,6 +1104,52 @@ export default function App() {
 
   const showIndicesBar = currentView === 'indices' || currentView === 'universe' || currentView === 'ticker';
   const viewKey = currentView === 'ticker' ? `ticker-${activeSymbol}` : currentView === 'investors' ? `investors-${selectedInvestorId || 'hub'}` : currentView;
+
+  const indicatorModal = isIndicatorModalOpen ? (
+    <Suspense fallback={null}>
+      <IndicatorModalCenter
+        isOpen={isIndicatorModalOpen}
+        onClose={() => setIsIndicatorModalOpen(false)}
+        chart={chart}
+        period={modalContext?.period ?? currentPeriod}
+        interval={modalContext?.interval ?? currentInterval}
+        onChangeTimeframe={modalContext?.onChangeTimeframe ?? handlePeriodChange}
+        initialTab={modalContext?.tab || 'Indicators'}
+        candles={modalContext?.candles ?? (historyData?.candles || [])}
+        symbol={modalContext?.symbol ?? activeSymbol}
+        onNavigateView={(view) => {
+          setIsIndicatorModalOpen(false);
+          handleChangeView(view);
+        }}
+      />
+    </Suspense>
+  ) : null;
+
+  // Full-screen chart: its own page, no header / sidebar / mobile nav.
+  if (isAuthenticated && currentView === 'chart') {
+    return (
+      <>
+        <Suspense fallback={<ViewFallback />}>
+          <ChartWorkspace
+            symbol={activeSymbol}
+            overview={overview}
+            historyData={historyData}
+            loading={loadingHistory}
+            period={currentPeriod}
+            interval={currentInterval}
+            onChangeTimeframe={handlePeriodChange}
+            chart={chart}
+            isMarketOpen={Boolean(marketStatus?.is_open || marketStatus?.is_live)}
+            onBack={handleGoBack}
+            onSelectSymbol={handleSelectChartSymbol}
+            onChangeView={handleChangeView}
+            onOpenIndicatorModal={openIndicatorModal}
+          />
+        </Suspense>
+        {indicatorModal}
+      </>
+    );
+  }
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
@@ -1095,11 +1238,9 @@ export default function App() {
                 {currentView === 'strategies' && (
                   <StrategyPresetsPage
                     onBack={goHome}
-                    onApplyToChart={(presetIndicators, timeframe) => {
-                      handleApplyPreset(presetIndicators);
-                      if (timeframe) setCurrentInterval(timeframe);
-                      setCurrentView('ticker');
-                    }}
+                    onApplyToChart={handleApplyStrategyToChart}
+                    appliedStrategyId={chart.strategy?.strategyId || chart.strategy?.strategyDef?.id || null}
+                    onRemoveStrategy={chart.actions.removeStrategy}
                   />
                 )}
 
@@ -1119,8 +1260,7 @@ export default function App() {
                     onChangeTab={setIndexStudioTab}
                     onSelectStock={handleSelectStock}
                     onOpenIndicatorModal={openIndicatorModal}
-                    activeIndicators={activeIndicators}
-                    onToggleIndicator={handleToggleIndicator}
+                    chart={chart}
                     marketStatus={marketStatus}
                     refreshTrigger={indicesRefreshTrigger}
                     onManualRefresh={handleManualRefreshIndices}
@@ -1156,9 +1296,9 @@ export default function App() {
                       currentInterval={currentInterval}
                       onIntervalChange={handleIntervalChange}
                       loading={loadingHistory}
-                      activeIndicators={activeIndicators}
-                      onToggleIndicator={handleToggleIndicator}
+                      chart={chart}
                       onOpenIndicatorModal={openIndicatorModal}
+                      onOpenFullscreen={handleOpenChart}
                       isMarketOpen={Boolean(marketStatus?.is_open || marketStatus?.is_live)}
                     />
 
@@ -1201,24 +1341,7 @@ export default function App() {
         </div>
       )}
 
-      {isIndicatorModalOpen && (
-        <Suspense fallback={null}>
-          <IndicatorModalCenter
-            isOpen={isIndicatorModalOpen}
-            onClose={() => setIsIndicatorModalOpen(false)}
-            activeIndicators={activeIndicators}
-            onToggleIndicator={handleToggleIndicator}
-            onResetIndicators={handleResetIndicators}
-            onApplyPreset={handleApplyPreset}
-            candles={historyData?.candles || []}
-            symbol={activeSymbol}
-            onNavigateView={(view) => {
-              setIsIndicatorModalOpen(false);
-              handleChangeView(view);
-            }}
-          />
-        </Suspense>
-      )}
+      {indicatorModal}
 
       <Suspense fallback={null}>
         {isAuthenticated && isAuthModalOpen && <AuthModal isOpen={isAuthModalOpen} onClose={closeAuthModal} initialTab={authModalTab} />}

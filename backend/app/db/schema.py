@@ -283,6 +283,7 @@ user_strategy_presets = Table(
     Column("description", Text),
     Column("indicators", JsonText, nullable=False, server_default=text("'[]'")),
     Column("timeframe", String(20), server_default="1d"),
+    Column("rules", JsonText),
     Column("is_default", Boolean, server_default=false()),
     Column("is_shared", Boolean, server_default=false()),
     _created_at(),

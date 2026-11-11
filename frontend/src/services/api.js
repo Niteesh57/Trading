@@ -226,8 +226,8 @@ export async function getStocksByTier(tierCode, limit = 100, offset = 0, signal 
   return _fetch(url, CACHE_TTL.constituents, signal);
 }
 
-export async function getTickerHistory(symbol, period = '6mo', interval = '1d', signal = undefined) {
-  const url = `${API_BASE}/ticker/${encodeURIComponent(symbol)}/history?period=${period}&interval=${interval}`;
+export async function getTickerHistory(symbol, period = '6mo', interval = '1d', signal = undefined, adjusted = true) {
+  const url = `${API_BASE}/ticker/${encodeURIComponent(symbol)}/history?period=${period}&interval=${interval}&adjusted=${adjusted ? 'true' : 'false'}`;
   return _fetch(url, CACHE_TTL.history, signal);
 }
 
@@ -388,6 +388,7 @@ export async function getStrategyPreset(id) {
   return _fetch(`${API_BASE}/strategies/${encodeURIComponent(id)}`, 0);
 }
 
+/** preset = { name, description, timeframe, indicators, rules?, is_default?, is_shared? }; ules ({ entry, exit, stop?, indicators, defaults? }) is optional and passed through as is. */
 export async function createStrategyPreset(preset) {
   return _authMutation(`${API_BASE}/strategies`, 'POST', preset);
 }

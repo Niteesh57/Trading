@@ -1,50 +1,64 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
-import { Check, ExternalLink, RotateCcw, Search, X } from 'lucide-react';
+import { Check, ExternalLink, Minus, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Input, ScrollArea, Switch } from '@/components/ui/misc';
-import { EmptyState, Hint, InfoHint } from '@/components/shared';
+import { Input, ScrollArea } from '@/components/ui/misc';
+import { EmptyState, Hint } from '@/components/shared';
 import { cn } from '@/lib/utils';
-import { INDICATORS_REGISTRY } from '../data/indicatorsRegistry';
-import { calculateIndicator } from '../utils/indicatorsEngine';
-import { isIndicatorActive, getActiveCount } from '../hooks/useIndicatorSettings';
-import { getBuiltinStrategyTemplates, getStrategyPresets } from '../services/api';
-import { TRADINGVIEW_BUILTIN_STRATEGIES, TRADINGVIEW_PATTERNS } from './chart/indicatorLibraryData';
+import { INDICATORS, defaultParams } from '@/lib/indicators';
+import * as strategyLib from '@/lib/strategies';
+import { planAddition, indicatorBlockReason, isLibraryId, resolveLibraryId, resolveStrategy, restrictionItems, describeCombo } from '@/lib/chartState';
+import { INDICATORS_REGISTRY } from '../indicators/registry';
+import { HIDDEN_INDICATORS } from '@/lib/indicators';
+import { getStrategyPresets } from '../services/api';
+import { useChartCommands } from '../hooks/useChartControls';
+import { TRADINGVIEW_PATTERNS } from './chart/indicatorLibraryData';
 
-// eslint-disable-next-line react/only-export-components
-export { TRADINGVIEW_BUILTIN_STRATEGIES, TRADINGVIEW_PATTERNS };
+const { STRATEGIES, describeStrategy, strategySupports, presetToStrategy } = strategyLib;
 
 const LIBRARY_TABS = [
   { id: 'Indicators', label: 'All indicators' },
   { id: 'Strategies', label: 'Strategies' },
-  { id: 'Patterns', label: 'Patterns' },
-  { id: 'Profiles', label: 'Volume profiles' },
-  { id: 'Options', label: 'Volatility' },
+  { id: 'Patterns', label: 'Candlestick patterns' },
 ];
-
 const CATEGORY_PREFIX = 'cat:';
-const CATEGORIES = [...new Set(INDICATORS_REGISTRY.map((ind) => ind.category).filter(Boolean))].sort();
-const SORTED_REGISTRY = [...INDICATORS_REGISTRY].sort((a, b) => a.name.localeCompare(b.name));
-const EMPTY = {};
+// Volume is a switch on the toolbar, not an instance; ids replaced by the library are not listed twice.
+const SKIP_LEGACY = new Set(['Volume', 'Net%1Volume', 'Volume_24h']);
 
-const SEARCH_PLACEHOLDER = {
-  Strategies: 'Search strategies',
-  Patterns: 'Search patterns',
-};
-
-function matchesTab(ind, tab) {
-  const id = ind.id?.toLowerCase() || '';
-  if (tab.startsWith(CATEGORY_PREFIX)) return ind.category === tab.slice(CATEGORY_PREFIX.length);
-  switch (tab) {
-    case 'Profiles':
-      return ind.category === 'Volume & Flow' || ind.category === 'Breadth' || id.includes('volume') || id.includes('profile') || id.includes('vwap');
-    case 'Options':
-      return ind.category === 'Volatility' || id.includes('volatility') || id.includes('greeks') || id.includes('atr') || id.includes('bollinger');
-    default:
-      return true;
+function buildRows() {
+  const rows = INDICATORS.map((def) => ({
+    key: def.id,
+    id: def.id,
+    verified: true,
+    name: def.name,
+    shortName: def.shortName,
+    category: def.category,
+    description: def.description,
+    formula: def.formula,
+    needsVolume: Boolean(def.requiresVolume),
+  }));
+  for (const ind of INDICATORS_REGISTRY) {
+    if (SKIP_LEGACY.has(ind.id) || HIDDEN_INDICATORS[ind.id] || resolveLibraryId(ind.id)) continue;
+    rows.push({
+      key: `legacy:${ind.id}`,
+      id: ind.id,
+      verified: false,
+      name: ind.name,
+      shortName: ind.shortName,
+      category: ind.category || 'Other',
+      description: ind.description,
+      formula: null,
+      needsVolume: false,
+    });
   }
+  return rows.sort((a, b) => a.name.localeCompare(b.name));
 }
+
+const ROWS = buildRows();
+const CATEGORIES = [...new Set(ROWS.map((r) => r.category).filter(Boolean))].sort();
+
+const rowClass = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-accent';
 
 function signalVariant(signal) {
   if (signal === 'bullish') return 'gain';
@@ -53,152 +67,151 @@ function signalVariant(signal) {
 }
 
 /* ── Rows ──────────────────────────────────────────────────────────────── */
-// Controls inside a clickable row must not also trigger the row's toggle.
-const stop = (e) => e.stopPropagation();
-
-const rowClass =
-  'group flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50';
-
-const IndicatorRow = memo(function IndicatorRow({ ind, isActive, onToggle, calc }) {
-  const toggle = () => onToggle?.(ind.id);
+const IndicatorRow = memo(function IndicatorRow({ row, count, blockedReason, onAdd, onRemoveOne }) {
+  const blocked = Boolean(blockedReason);
+  const addButton = (
+    <Button variant="outline" size="xs" disabled={blocked} onClick={() => onAdd(row.id)} aria-label={`Add ${row.name}`}>
+      <Plus />
+      Add
+    </Button>
+  );
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={toggle}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          toggle();
-        }
-      }}
-      className={cn(rowClass, isActive && 'bg-muted')}
-    >
+    <div className={cn(rowClass, count > 0 && 'bg-muted/60')}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={cn('truncate text-[13px]', isActive ? 'font-semibold' : 'font-medium')}>{ind.name}</span>
-          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{ind.shortName}</span>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className={cn('truncate text-[13px]', count > 0 ? 'font-semibold' : 'font-medium')}>{row.name}</span>
+          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{row.shortName}</span>
+          <Hint id={row.verified ? 'indicator_verified' : 'indicator_beta'} asChild>
+            <Badge variant={row.verified ? 'gain' : 'warn'}>{row.verified ? 'Verified' : 'Beta'}</Badge>
+          </Hint>
+          {count > 0 && <Badge variant="secondary" className="font-mono tabular-nums">×{count}</Badge>}
         </div>
-        {ind.description && (
-          <span className="truncate text-[12px] text-muted-foreground" title={ind.description}>
-            {ind.description}
+        {row.description && (
+          <span className="line-clamp-2 text-[12px] text-muted-foreground" title={row.description}>
+            {row.description}
           </span>
         )}
+        {row.formula && (
+          <span className="truncate font-mono text-[11px] text-muted-foreground/80" title={row.formula}>
+            {row.formula}
+          </span>
+        )}
+        {blocked && <span className="text-[12px] text-info">{blockedReason}</span>}
       </div>
-      <div className="flex shrink-0 items-center gap-2" onClick={stop} onKeyDown={stop}>
-        {calc?.value && calc.value !== '—' && (
-          <Hint id="indicator_preview">
-            <Badge variant={signalVariant(calc.signal)} className="max-w-28 truncate font-mono tabular-nums">
-              {calc.value}
-            </Badge>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {count > 0 && (
+          <Hint label="Remove the last one added" asChild>
+            <Button variant="ghost" size="icon-xs" onClick={() => onRemoveOne(row.id)} aria-label={`Remove ${row.name}`}>
+              <Minus />
+            </Button>
           </Hint>
         )}
-        {ind.description && <InfoHint body={ind.description} label={ind.name} />}
-        <Switch checked={isActive} onCheckedChange={toggle} aria-label={`Show ${ind.name}`} />
+        {blocked ? (
+          <Hint id="indicator_blocked" body={blockedReason} asChild>
+            <span className="inline-flex cursor-not-allowed">{addButton}</span>
+          </Hint>
+        ) : (
+          addButton
+        )}
       </div>
     </div>
   );
 });
 
-const StrategyRow = memo(function StrategyRow({ strat, isActive, onApply }) {
-  const indicatorNames = useMemo(
-    () => (strat.indicators || []).map((ind) => (typeof ind === 'string' ? ind : ind.name || ind.id)),
-    [strat.indicators]
+const StrategyRow = memo(function StrategyRow({ strat, isActive, blockedReason, switchNote, onApply, onRemove }) {
+  const text = useMemo(() => {
+    try {
+      return describeStrategy(strat);
+    } catch {
+      return null;
+    }
+  }, [strat]);
+  const note = strategySupports(strat)?.note;
+  const noRules = !strat.entry || !strat.exit;
+  const apply = (
+    <Button variant={isActive ? 'secondary' : 'outline'} size="xs" disabled={Boolean(blockedReason) || isActive} onClick={() => onApply(strat)}>
+      {isActive ? (
+        <>
+          <Check />
+          Active
+        </>
+      ) : (
+        'Apply'
+      )}
+    </Button>
   );
   return (
-    <div
-      className={cn(
-        'flex flex-col gap-2 rounded-lg border p-3 transition-colors hover:bg-accent/60',
-        isActive && 'border-foreground/40 bg-muted'
-      )}
-    >
+    <div className={cn('flex flex-col gap-2 rounded-lg border p-3 transition-colors', isActive && 'border-foreground/40 bg-muted')}>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-wrap items-center gap-1.5">
           <span className="text-[13px] font-semibold">{strat.name}</span>
+          {strat.category && <Badge variant="outline">{strat.category}</Badge>}
           <Badge variant="outline">{strat.author || 'Strategy'}</Badge>
-          {strat.timeframe && (
-            <Badge variant="outline" className="font-mono">
-              {strat.timeframe}
-            </Badge>
-          )}
+          {noRules && <Badge variant="warn">Indicators only</Badge>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {strat.winRate && (
-            <Hint id="strategy_win_rate">
-              <Badge variant="gain" className="font-mono tabular-nums">
-                {strat.winRate} win
-              </Badge>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isActive && (
+            <Hint id="strategy_badge_remove" asChild>
+              <Button variant="outline" size="xs" onClick={onRemove}>
+                <Trash2 />
+                Remove
+              </Button>
             </Hint>
           )}
-          <Button variant={isActive ? 'secondary' : 'outline'} size="xs" onClick={() => onApply(strat)}>
-            {isActive ? (
-              <>
-                <Check />
-                Active
-              </>
-            ) : (
-              'Apply'
-            )}
-          </Button>
+          {blockedReason ? (
+            <Hint label={blockedReason} asChild>
+              <span className="inline-flex cursor-not-allowed">{apply}</span>
+            </Hint>
+          ) : (
+            apply
+          )}
         </div>
       </div>
-      {strat.description && <p className="line-clamp-2 text-[12px] text-muted-foreground">{strat.description}</p>}
-      {indicatorNames.length > 0 && (
-        <div className="flex flex-wrap gap-1">
-          {indicatorNames.map((name, i) => (
-            <Badge key={`${name}-${i}`} variant="secondary" className="font-normal">
-              {String(name).replace(/_/g, ' ')}
-            </Badge>
-          ))}
+      {strat.description && <p className="text-[12px] text-muted-foreground">{strat.description}</p>}
+      {text && !noRules && (
+        <div className="flex flex-col gap-0.5 rounded-md bg-muted/50 p-2 text-[12px]">
+          <p>
+            <span className="font-semibold">Buy when </span>
+            {text.entryText}
+          </p>
+          <p>
+            <span className="font-semibold">Sell when </span>
+            {text.exitText}
+          </p>
+          {text.indicatorLines?.length > 0 && (
+            <p className="font-mono text-[11px] text-muted-foreground">{text.indicatorLines.join(' · ')}</p>
+          )}
         </div>
       )}
+      {note && <p className="text-[12px] text-info">{note}</p>}
+      {blockedReason && <p className="text-[12px] text-warn">Cannot be applied: {blockedReason}</p>}
+      {!blockedReason && switchNote && !isActive && <p className="text-[12px] text-muted-foreground">{switchNote}</p>}
     </div>
   );
 });
 
-const PatternRow = memo(function PatternRow({ pat, candles, isActive, onToggle }) {
+const PatternRow = memo(function PatternRow({ pat, candles }) {
   const detection = useMemo(() => {
     try {
       return pat.detect(candles);
     } catch {
-      return { detected: false, status: 'Active', signal: 'neutral' };
+      return { detected: false, status: 'Unavailable', signal: 'neutral' };
     }
   }, [pat, candles]);
-  const toggle = () => onToggle?.(pat.id);
-
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      onClick={toggle}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          toggle();
-        }
-      }}
-      className={cn(rowClass, isActive && 'bg-muted')}
-    >
+    <div className={rowClass}>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-2">
-          <span className={cn('truncate text-[13px]', isActive ? 'font-semibold' : 'font-medium')}>{pat.name}</span>
+          <span className="truncate text-[13px] font-medium">{pat.name}</span>
           <Badge variant="outline" className="shrink-0">
             {pat.category}
           </Badge>
         </div>
-        <span className="truncate text-[12px] text-muted-foreground" title={pat.description}>
-          {pat.description}
-        </span>
+        <span className="text-[12px] text-muted-foreground">{pat.description}</span>
       </div>
-      <div className="flex shrink-0 items-center gap-2" onClick={stop} onKeyDown={stop}>
-        <Hint id="pattern_status">
-          <Badge variant={signalVariant(detection.signal)}>{detection.status}</Badge>
-        </Hint>
-        {pat.reliability && (
-          <InfoHint body={`${pat.description} Reliability: ${pat.reliability}.`} label={pat.name} />
-        )}
-        <Switch checked={isActive} onCheckedChange={toggle} aria-label={`Show ${pat.name}`} />
-      </div>
+      <Hint id="pattern_status" asChild>
+        <Badge variant={signalVariant(detection.signal)}>{detection.detected ? detection.status : 'Not on the latest candles'}</Badge>
+      </Hint>
     </div>
   );
 });
@@ -218,32 +231,51 @@ function NavButton({ active, onClick, children, count }) {
 }
 
 /* ── Modal ─────────────────────────────────────────────────────────────── */
+/**
+ * Indicator and strategy library.
+ *  chart: settings object from useIndicatorSettings()
+ *  period / interval / onChangeTimeframe: the chart being edited (indicators that do not work on the current
+ *    timeframe are listed but disabled; applying a strategy switches the timeframe when needed)
+ */
 export default function IndicatorModalCenter({
   isOpen = false,
   onClose,
-  activeIndicators = {},
-  onToggleIndicator,
-  onResetIndicators,
-  onApplyPreset,
+  chart,
+  period = '6mo',
+  interval = '1d',
+  onChangeTimeframe,
+  initialTab = 'Indicators',
   candles = [],
   symbol = 'NVDA',
   onNavigateView,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTab, setSelectedTab] = useState('Indicators');
-  const [builtinBlueprints, setBuiltinBlueprints] = useState([]);
-  const [customPresets, setCustomPresets] = useState([]);
+  const [selectedTab, setSelectedTab] = useState(initialTab);
+  const [userStrategies, setUserStrategies] = useState([]);
   const query = useDeferredValue(searchQuery).toLowerCase().trim();
+  const { instances, strategy, actions } = chart;
+  const commands = useChartCommands({ chart, period, interval, onChangeTimeframe });
 
-  // Load backend templates & custom presets when the modal opens.
   useEffect(() => {
-    if (!isOpen) return undefined;
+    if (isOpen) setSelectedTab(initialTab || 'Indicators');
+  }, [isOpen, initialTab]);
+
+  // Saved presets from the strategy builder.
+  useEffect(() => {
+    if (!isOpen || typeof presetToStrategy !== 'function') return undefined;
     let mounted = true;
-    Promise.all([getBuiltinStrategyTemplates().catch(() => []), getStrategyPresets().catch(() => [])])
-      .then(([tpls, custom]) => {
+    getStrategyPresets()
+      .then((list) => {
         if (!mounted) return;
-        setBuiltinBlueprints((tpls || []).map((t) => ({ ...t, author: 'Advanced Formula', type: 'blueprint' })));
-        setCustomPresets((custom || []).map((c) => ({ ...c, author: 'My strategy', type: 'custom' })));
+        const converted = [];
+        for (const preset of list || []) {
+          try {
+            converted.push(presetToStrategy(preset));
+          } catch {
+            // skip presets that cannot be converted
+          }
+        }
+        setUserStrategies(converted);
       })
       .catch(() => {});
     return () => {
@@ -251,108 +283,115 @@ export default function IndicatorModalCenter({
     };
   }, [isOpen]);
 
-  const activeCount = useMemo(() => getActiveCount(activeIndicators), [activeIndicators]);
-
-  const allStrategies = useMemo(
-    () => [...customPresets, ...builtinBlueprints, ...TRADINGVIEW_BUILTIN_STRATEGIES],
-    [customPresets, builtinBlueprints]
-  );
-
-  const isStrategyActive = useCallback(
-    (strat) => {
-      if (!strat?.indicators?.length) return false;
-      return strat.indicators.every((ind) => isIndicatorActive(typeof ind === 'string' ? ind : ind.id || ind.key, activeIndicators));
-    },
-    [activeIndicators]
-  );
+  const combo = useMemo(() => ({ period, interval }), [period, interval]);
+  const counts = useMemo(() => {
+    const map = new Map();
+    for (const i of instances) map.set(i.id, (map.get(i.id) || 0) + 1);
+    return map;
+  }, [instances]);
 
   const categoryCounts = useMemo(() => {
-    const counts = {};
-    for (const ind of INDICATORS_REGISTRY) counts[ind.category] = (counts[ind.category] || 0) + 1;
-    return counts;
+    const out = {};
+    for (const r of ROWS) out[r.category] = (out[r.category] || 0) + 1;
+    return out;
   }, []);
 
-  // Search spans every indicator; without a query the selected tab/category filters.
-  const filteredIndicators = useMemo(() => {
+  const filteredRows = useMemo(() => {
     if (query) {
-      return SORTED_REGISTRY.filter(
-        (ind) =>
-          ind.name.toLowerCase().includes(query) ||
-          ind.shortName?.toLowerCase().includes(query) ||
-          ind.tvCode?.toLowerCase().includes(query) ||
-          ind.category?.toLowerCase().includes(query) ||
-          ind.description?.toLowerCase().includes(query)
+      return ROWS.filter(
+        (r) =>
+          r.name.toLowerCase().includes(query) ||
+          r.shortName?.toLowerCase().includes(query) ||
+          r.category?.toLowerCase().includes(query) ||
+          r.description?.toLowerCase().includes(query)
       );
     }
-    return SORTED_REGISTRY.filter((ind) => matchesTab(ind, selectedTab));
+    if (selectedTab.startsWith(CATEGORY_PREFIX)) return ROWS.filter((r) => r.category === selectedTab.slice(CATEGORY_PREFIX.length));
+    return ROWS;
   }, [query, selectedTab]);
 
+  const allStrategies = useMemo(() => [...STRATEGIES, ...userStrategies], [userStrategies]);
   const filteredStrategies = useMemo(() => {
     if (!query) return allStrategies;
-    return allStrategies.filter((s) => {
-      if (s.name?.toLowerCase().includes(query)) return true;
-      if (s.description?.toLowerCase().includes(query)) return true;
-      if (s.author?.toLowerCase().includes(query)) return true;
-      return (s.indicators || []).some((ind) => String(typeof ind === 'string' ? ind : ind.name || ind.id).toLowerCase().includes(query));
-    });
+    return allStrategies.filter(
+      (s) => s.name?.toLowerCase().includes(query) || s.description?.toLowerCase().includes(query) || s.category?.toLowerCase().includes(query)
+    );
   }, [allStrategies, query]);
 
   const filteredPatterns = useMemo(() => {
     if (!query) return TRADINGVIEW_PATTERNS;
-    return TRADINGVIEW_PATTERNS.filter(
-      (p) => p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query) || p.description.toLowerCase().includes(query)
-    );
+    return TRADINGVIEW_PATTERNS.filter((p) => p.name.toLowerCase().includes(query) || p.description.toLowerCase().includes(query));
   }, [query]);
 
-  // Previews are computed lazily for visible rows only and cached per candle sample.
-  const sample = useMemo(() => (candles?.length > 60 ? candles.slice(-60) : candles), [candles]);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- a fresh cache per candle sample
-  const previewCache = useMemo(() => new Map(), [sample]);
-  const isIndicatorList = selectedTab !== 'Strategies' && selectedTab !== 'Patterns';
-  const previews = useMemo(() => {
-    if (!isOpen || !isIndicatorList || !sample?.length) return EMPTY;
-    const out = {};
-    for (const ind of filteredIndicators) {
-      if (!previewCache.has(ind.id)) {
-        let res;
-        try {
-          res = calculateIndicator(ind.id, sample, { summaryOnly: true });
-        } catch {
-          res = { value: '—', status: 'Active', signal: 'neutral' };
-        }
-        previewCache.set(ind.id, res);
-      }
-      out[ind.id] = previewCache.get(ind.id);
+  // Strategy compatibility: what would applying it do to the timeframe?
+  const activeStrategyId = resolveStrategy(strategy)?.id ?? null;
+  const manualItems = useMemo(() => restrictionItems(instances.filter((i) => !i.fromStrategy), null), [instances]);
+  const strategyPlans = useMemo(() => {
+    const map = new Map();
+    for (const s of allStrategies) {
+      const plan = planAddition(manualItems, [{ id: s.id, name: s.name, supports: strategySupports(s) }], combo);
+      map.set(s.id, plan);
     }
-    return out;
-  }, [isOpen, isIndicatorList, sample, filteredIndicators, previewCache]);
+    return map;
+  }, [allStrategies, manualItems, combo]);
 
-  const handleApplyStrategy = useCallback((strat) => onApplyPreset?.(strat), [onApplyPreset]);
+  const handleAdd = useCallback(
+    (id) => {
+      commands.addIndicator(id, isLibraryId(id) ? defaultParams(id) : undefined);
+    },
+    [commands]
+  );
+
+  const handleRemoveOne = useCallback(
+    (id) => {
+      for (let i = instances.length - 1; i >= 0; i--) {
+        if (instances[i].id === id) {
+          actions.removeIndicator(instances[i].uid);
+          return;
+        }
+      }
+    },
+    [instances, actions]
+  );
+
+  const handleApplyStrategy = useCallback(
+    (strat) => {
+      const ref = STRATEGIES.some((s) => s.id === strat.id) ? { strategyId: strat.id } : { strategyDef: strat };
+      commands.applyStrategy(ref);
+    },
+    [commands]
+  );
 
   const selectTab = (id) => {
     setSelectedTab(id);
     setSearchQuery('');
   };
 
+  const isStrategiesTab = selectedTab === 'Strategies';
+  const isPatternsTab = selectedTab === 'Patterns';
   const emptyTitle = query ? `No results for “${searchQuery.trim()}”` : 'Nothing here yet';
+  const strategyName = resolveStrategy(strategy)?.name;
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
       <DialogContent className="flex h-[85dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:h-[80dvh]">
-        {/* Header */}
         <div className="flex flex-col gap-3 border-b px-5 pt-4 pb-3">
-          <div className="flex items-center gap-2 pr-8">
-            <DialogTitle>Indicators</DialogTitle>
+          <div className="flex flex-wrap items-center gap-2 pr-8">
+            <DialogTitle>Indicators &amp; strategies</DialogTitle>
             <Badge variant="outline" className="font-mono">
               {symbol}
             </Badge>
-            {activeCount > 0 && <Badge variant="secondary" className="tabular-nums">{activeCount} active</Badge>}
-            <DialogDescription className="sr-only">Add indicators, strategies and patterns to the chart.</DialogDescription>
-            {activeCount > 0 && onResetIndicators && (
-              <Button variant="ghost" size="xs" onClick={onResetIndicators} className="ml-auto">
-                <RotateCcw />
-                Reset
-              </Button>
+            <Badge variant="outline" className="font-mono">
+              {describeCombo(combo)}
+            </Badge>
+            <DialogDescription className="sr-only">Add indicators and strategies to the chart.</DialogDescription>
+            {(instances.length > 0 || strategy) && (
+              <Hint id="strategy_reset_all" asChild>
+                <Button variant="ghost" size="xs" onClick={commands.resetAll} className="ml-auto">
+                  <RotateCcw />
+                  Reset all
+                </Button>
+              </Hint>
             )}
           </div>
           <div className="relative">
@@ -361,19 +400,13 @@ export default function IndicatorModalCenter({
               autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={SEARCH_PLACEHOLDER[selectedTab] || 'Search indicators, e.g. RSI, MACD, Bollinger'}
+              placeholder={isStrategiesTab ? 'Search strategies' : isPatternsTab ? 'Search patterns' : 'Search indicators, e.g. RSI, MACD, Bollinger'}
               className="pr-9 pl-9"
               aria-label="Search"
             />
             {searchQuery && (
-              <Hint label="Clear search">
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  onClick={() => setSearchQuery('')}
-                  aria-label="Clear search"
-                  className="absolute top-1/2 right-1 -translate-y-1/2"
-                >
+              <Hint label="Clear search" asChild>
+                <Button variant="ghost" size="icon-xs" onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute top-1/2 right-1 -translate-y-1/2">
                   <X />
                 </Button>
               </Hint>
@@ -381,7 +414,6 @@ export default function IndicatorModalCenter({
           </div>
         </div>
 
-        {/* Body */}
         <div className="flex min-h-0 flex-1">
           <nav className="hidden w-52 shrink-0 border-r sm:block">
             <ScrollArea className="h-full">
@@ -391,29 +423,14 @@ export default function IndicatorModalCenter({
                     key={tab.id}
                     active={selectedTab === tab.id}
                     onClick={() => selectTab(tab.id)}
-                    count={
-                      tab.id === 'Strategies'
-                        ? allStrategies.length
-                        : tab.id === 'Patterns'
-                          ? TRADINGVIEW_PATTERNS.length
-                          : tab.id === 'Indicators'
-                            ? INDICATORS_REGISTRY.length
-                            : null
-                    }
+                    count={tab.id === 'Strategies' ? allStrategies.length : tab.id === 'Patterns' ? TRADINGVIEW_PATTERNS.length : ROWS.length}
                   >
                     {tab.label}
                   </NavButton>
                 ))}
-                <div className="mt-3 mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                  Categories
-                </div>
+                <div className="mt-3 mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Categories</div>
                 {CATEGORIES.map((cat) => (
-                  <NavButton
-                    key={cat}
-                    active={selectedTab === CATEGORY_PREFIX + cat}
-                    onClick={() => selectTab(CATEGORY_PREFIX + cat)}
-                    count={categoryCounts[cat]}
-                  >
+                  <NavButton key={cat} active={selectedTab === CATEGORY_PREFIX + cat} onClick={() => selectTab(CATEGORY_PREFIX + cat)} count={categoryCounts[cat]}>
                     {cat}
                   </NavButton>
                 ))}
@@ -422,15 +439,9 @@ export default function IndicatorModalCenter({
           </nav>
 
           <div className="flex min-w-0 flex-1 flex-col">
-            {/* Compact tab strip on small screens */}
             <div className="flex gap-1 overflow-x-auto border-b px-3 py-2 sm:hidden">
               {LIBRARY_TABS.map((tab) => (
-                <Button
-                  key={tab.id}
-                  size="xs"
-                  variant={selectedTab === tab.id ? 'secondary' : 'ghost'}
-                  onClick={() => selectTab(tab.id)}
-                >
+                <Button key={tab.id} size="xs" variant={selectedTab === tab.id ? 'secondary' : 'ghost'} onClick={() => selectTab(tab.id)}>
                   {tab.label}
                 </Button>
               ))}
@@ -438,11 +449,24 @@ export default function IndicatorModalCenter({
 
             <ScrollArea className="min-h-0 flex-1">
               <div className="flex flex-col gap-1 p-3">
-                {selectedTab === 'Strategies' && (
+                {isStrategiesTab && (
                   <>
+                    {strategyName && (
+                      <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
+                        <span className="text-[12px]">
+                          Active strategy: <span className="font-semibold">{strategyName}</span>
+                        </span>
+                        <Hint id="strategy_badge_remove" asChild>
+                          <Button variant="outline" size="xs" onClick={commands.removeStrategy}>
+                            <Trash2 />
+                            Remove
+                          </Button>
+                        </Hint>
+                      </div>
+                    )}
                     {onNavigateView && (
                       <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
-                        <span className="text-[12px] text-muted-foreground">Build and save your own presets in Strategy Studio.</span>
+                        <span className="text-[12px] text-muted-foreground">Build and save your own strategies in Strategy Studio.</span>
                         <Button
                           variant="outline"
                           size="xs"
@@ -460,40 +484,45 @@ export default function IndicatorModalCenter({
                       <EmptyState title={emptyTitle} />
                     ) : (
                       <div className="flex flex-col gap-2">
-                        {filteredStrategies.map((strat) => (
-                          <StrategyRow key={strat.id} strat={strat} isActive={isStrategyActive(strat)} onApply={handleApplyStrategy} />
-                        ))}
+                        {filteredStrategies.map((s) => {
+                          const plan = strategyPlans.get(s.id);
+                          return (
+                            <StrategyRow
+                              key={s.id}
+                              strat={s}
+                              isActive={activeStrategyId === s.id}
+                              blockedReason={plan && !plan.ok ? plan.reason : ''}
+                              switchNote={plan?.ok && plan.changed ? `Applying switches the chart to ${describeCombo(plan.combo)}.` : ''}
+                              onApply={handleApplyStrategy}
+                              onRemove={commands.removeStrategy}
+                            />
+                          );
+                        })}
                       </div>
                     )}
                   </>
                 )}
 
-                {selectedTab === 'Patterns' &&
+                {isPatternsTab &&
                   (filteredPatterns.length === 0 ? (
                     <EmptyState title={emptyTitle} />
                   ) : (
-                    filteredPatterns.map((pat) => (
-                      <PatternRow
-                        key={pat.id}
-                        pat={pat}
-                        candles={candles}
-                        isActive={isIndicatorActive(pat.id, activeIndicators)}
-                        onToggle={onToggleIndicator}
-                      />
-                    ))
+                    filteredPatterns.map((pat) => <PatternRow key={pat.id} pat={pat} candles={candles} />)
                   ))}
 
-                {isIndicatorList &&
-                  (filteredIndicators.length === 0 ? (
+                {!isStrategiesTab &&
+                  !isPatternsTab &&
+                  (filteredRows.length === 0 ? (
                     <EmptyState title={emptyTitle} />
                   ) : (
-                    filteredIndicators.map((ind) => (
+                    filteredRows.map((row) => (
                       <IndicatorRow
-                        key={ind.id}
-                        ind={ind}
-                        isActive={isIndicatorActive(ind.id, activeIndicators)}
-                        onToggle={onToggleIndicator}
-                        calc={previews[ind.id]}
+                        key={row.key}
+                        row={row}
+                        count={counts.get(row.id) || 0}
+                        blockedReason={row.verified ? indicatorBlockReason(row.id, instances, strategy, combo) || '' : ''}
+                        onAdd={handleAdd}
+                        onRemoveOne={handleRemoveOne}
                       />
                     ))
                   ))}
@@ -502,11 +531,10 @@ export default function IndicatorModalCenter({
           </div>
         </div>
 
-        {/* Footer */}
         <div className="flex items-center justify-between gap-3 border-t px-5 py-3">
           <span className="text-[12px] text-muted-foreground">
-            <span className="font-mono font-medium text-foreground tabular-nums">{activeCount}</span> active on{' '}
-            <span className="font-medium text-foreground">{symbol}</span>
+            <span className="font-mono font-medium text-foreground tabular-nums">{instances.length}</span> on <span className="font-medium text-foreground">{symbol}</span>
+            {strategyName ? ` · ${strategyName}` : ''}
           </span>
           <Button size="sm" onClick={onClose}>
             Done

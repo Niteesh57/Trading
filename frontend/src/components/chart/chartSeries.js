@@ -35,6 +35,11 @@ export function colorIndexFor(id, offset = 0) {
   return (base + offset) % SERIES_DOT_CLASSES.length;
 }
 
+/** Palette slot for output slot of the n-th instance of the same indicator (so EMA 9 and EMA 21 differ). */
+export function slotFor(slot, variant = 0) {
+  return (((slot || 0) + variant) % 5 + 5) % 5;
+}
+
 export function seriesColor(p, idx) {
   return p.series[((idx % p.series.length) + p.series.length) % p.series.length];
 }
@@ -45,11 +50,17 @@ export function lineStyleOf(plot) {
   return LineStyle.Solid;
 }
 
+/** Separators between native panes (draggable). */
+export function paneOptions(p) {
+  return { enableResize: true, separatorColor: p.border, separatorHoverColor: p.grid };
+}
+
 /** createChart / applyOptions options for the main and sub-pane charts. */
 export function baseChartOptions(p, { timeVisible = true, showTimeScale = true, scaleMargins } = {}) {
   const base = chartLayoutOptions(p);
   return {
     ...base,
+    layout: { ...base.layout, panes: paneOptions(p) },
     crosshair: {
       mode: CrosshairMode.Normal,
       vertLine: { ...base.crosshair.vertLine, width: 1, style: LineStyle.Dashed },
@@ -64,7 +75,7 @@ export function baseChartOptions(p, { timeVisible = true, showTimeScale = true, 
 export function themeChartOptions(p) {
   const base = chartLayoutOptions(p);
   return {
-    layout: base.layout,
+    layout: { ...base.layout, panes: paneOptions(p) },
     grid: base.grid,
     crosshair: base.crosshair,
     rightPriceScale: base.rightPriceScale,

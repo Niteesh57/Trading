@@ -29,8 +29,7 @@ export default function IndexStudio({
   onChangeTab,
   onSelectStock,
   onOpenIndicatorModal,
-  activeIndicators = {},
-  onToggleIndicator,
+  chart,
   marketStatus = null,
   refreshTrigger = 0,
   // `onManualRefresh` is accepted from App but not used here (refresh arrives via refreshTrigger).
@@ -359,8 +358,7 @@ export default function IndexStudio({
                 currentInterval={interval}
                 onIntervalChange={handleIntervalChange}
                 loading={loadingHistory}
-                activeIndicators={activeIndicators}
-                onToggleIndicator={onToggleIndicator}
+                chart={chart}
                 onOpenIndicatorModal={onOpenIndicatorModal}
                 latestTick={latestLiveTick}
                 isMarketOpen={isMarketLive}

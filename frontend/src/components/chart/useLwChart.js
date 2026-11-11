@@ -13,7 +13,6 @@ export function useLwChart(containerRef, { height, ...options }) {
   const { resolvedTheme } = useTheme();
   const [chart, setChart] = useState(null);
   const optionsRef = useRef({ height, ...options });
-  // Sub-panes have fixed height classes; the observer above keeps charts in sync with them.
 
   useEffect(() => {
     const container = containerRef.current;
@@ -50,28 +49,4 @@ export function useLwChart(containerRef, { height, ...options }) {
   }, [chart, resolvedTheme]);
 
   return { chart, resolvedTheme };
-}
-
-/** Mirrors the main chart's visible time range onto a sub-pane chart. */
-export function useTimeSync(mainChart, chart) {
-  useEffect(() => {
-    if (!mainChart || !chart) return undefined;
-    const handle = (range) => {
-      if (!range) return;
-      try {
-        chart.timeScale().setVisibleRange(range);
-      } catch {
-        // range can be outside the sub-pane's data while it loads
-      }
-    };
-    const ts = mainChart.timeScale();
-    ts.subscribeVisibleTimeRangeChange(handle);
-    return () => {
-      try {
-        ts.unsubscribeVisibleTimeRangeChange(handle);
-      } catch {
-        // main chart already removed
-      }
-    };
-  }, [mainChart, chart]);
 }

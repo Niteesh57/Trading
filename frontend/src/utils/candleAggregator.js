@@ -1,51 +1,145 @@
 /**
- * Real-Time Candle Bar Aggregator.
- * Accumulates sub-second quote ticks into discrete OHLCV candle bars for any resolution,
- * including high-frequency seconds (1s, 2s, 3s, 5s) and minutes (1m, 2m, 3m).
+ * Real-time candle aggregator: turns quote ticks from the live socket into OHLCV bars.
+ *
+ * Tick shape (see backend/app/services/live_market_service.py `_for_ticker`):
+ *   { type:'tick', symbol, price, change, change_percent, volume, timestamp, ... }
+ *   - price      last traded price (TradingView `lp`)
+ *   - timestamp  UNIX SECONDS of the last trade (`lp_time`); falls back to the hub's wall clock when the
+ *                feed did not send one. Milliseconds are also accepted (auto-detected).
+ *   - volume     CUMULATIVE volume of the current trading day (TradingView `volume`), NOT the size of the
+ *                last trade. Per-bar volume is therefore the DELTA between consecutive ticks.
+ *                Pass { volumeMode: 'trade' } if a feed ever sends per-trade sizes (they are summed instead).
+ *
+ * Rules (documented decisions):
+ *  - Bar boundaries: < 1h epoch aligned (1s..30m); 1h and 4h aligned to the exchange clock (America/New_York),
+ *    anchored at 09:30 like the history bars (hourly bars start at :30, 4h bars at 09:30/13:30/...).
+ *    A tick that falls inside the span of the current (seeded) bar always belongs to that bar, so a history
+ *    grid that differs from ours never creates an overlapping bar.
+ *  - A new bar opens at the FIRST TICK price (TradingView behaviour), not at the previous close.
+ *  - Ticks older than the current bar are ignored (lightweight-charts throws on `update()` with older time).
+ *    A late tick inside the current bar only widens high/low; it never moves close or volume.
+ *  - Volume: first tick only sets the baseline (0 delta), a cumulative drop of more than 50% is a session
+ *    reset (delta = new value), a small drop is a provider glitch (ignored), duplicates give delta 0.
+ *  - Daily and longer intervals are not re-bucketed: ticks fold into the last bar (for 1d a tick on a later
+ *    exchange date opens the new day's bar).
+ *  - With no bar yet, a tick older than `maxStaleFirstTickSec` (cached quote replayed on subscribe) only sets
+ *    the volume baseline and creates no bar (no phantom bars from yesterday's last trade).
  */
 
-export function parseIntervalToSeconds(interval) {
-  if (!interval) return 60;
-  const str = String(interval).toLowerCase().trim();
+export const EXCHANGE_TZ = 'America/New_York';
 
-  if (str.endsWith('s')) {
-    const s = parseInt(str.slice(0, -1), 10);
-    return isNaN(s) ? 3 : s;
+export function parseIntervalToSeconds(interval) {
+  const m = /^(\d+)\s*(mo|wk|s|m|h|d|w)$/.exec(String(interval ?? '').toLowerCase().trim());
+  if (!m) return 60;
+  const n = parseInt(m[1], 10);
+  if (!(n > 0)) return 60;
+  switch (m[2]) {
+    case 's': return n;
+    case 'm': return n * 60;
+    case 'h': return n * 3600;
+    case 'd': return n * 86400;
+    case 'w':
+    case 'wk': return n * 7 * 86400;
+    case 'mo': return n * 30 * 86400;
+    default: return 60;
   }
-  if (str.endsWith('m')) {
-    const m = parseInt(str.slice(0, -1), 10);
-    return isNaN(m) ? 60 : m * 60;
-  }
-  if (str.endsWith('h')) {
-    const h = parseInt(str.slice(0, -1), 10);
-    return isNaN(h) ? 3600 : h * 3600;
-  }
-  if (str.endsWith('d') || str === '1d') {
-    return 86400;
-  }
-  if (str.endsWith('w') || str === '1wk') {
-    return 86400 * 7;
-  }
-  return 60;
 }
 
+/** 'bucket' = live bars are bucketed by the clock; 'fold' = ticks fold into the last bar (daily and longer). */
+export function liveModeFor(interval) {
+  return parseIntervalToSeconds(interval) >= 86400 ? 'fold' : 'bucket';
+}
+
+/** Tick time in whole UNIX seconds. Accepts seconds, milliseconds, numeric strings and ISO strings. */
+export function normalizeTickTime(ts, nowSec = Date.now() / 1000) {
+  let n = typeof ts === 'string' ? (ts.trim() !== '' && Number.isFinite(Number(ts)) ? Number(ts) : Date.parse(ts) / 1000) : Number(ts);
+  if (ts === null || ts === undefined || !Number.isFinite(n) || n <= 0) return Math.floor(nowSec);
+  if (typeof ts === 'number' || (typeof ts === 'string' && Number.isFinite(Number(ts)))) {
+    if (n > 1e11) n /= 1000; // milliseconds
+  }
+  return Math.floor(n);
+}
+
+/* ── exchange time zone helpers (DST aware, no dependencies) ─────────────── */
+
+let nyFormatter = null;
+export function nyParts(sec) {
+  if (!nyFormatter) {
+    nyFormatter = new Intl.DateTimeFormat('en-US', {
+      timeZone: EXCHANGE_TZ,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+  }
+  const out = {};
+  for (const p of nyFormatter.formatToParts(new Date(sec * 1000))) if (p.type !== 'literal') out[p.type] = Number(p.value);
+  out.hour %= 24;
+  return out;
+}
+
+/** Local time minus UTC, in seconds, at the given instant (EDT = -14400, EST = -18000). */
+export function nyOffsetSeconds(sec) {
+  const p = nyParts(sec);
+  return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) / 1000 - Math.floor(sec);
+}
+
+/** UNIX seconds of a New York wall-clock time. */
+export function nyLocalToEpoch(year, month, day, hour = 0, minute = 0) {
+  const wall = Date.UTC(year, month - 1, day, hour, minute) / 1000;
+  let t = wall;
+  for (let i = 0; i < 3; i++) t = wall - nyOffsetSeconds(t);
+  return t;
+}
+
+const pad2 = (n) => String(n).padStart(2, '0');
+export function nyDateString(sec) {
+  const p = nyParts(sec);
+  return `${p.year}-${pad2(p.month)}-${pad2(p.day)}`;
+}
+
+/** Start (UNIX seconds) of the bar of length `step` seconds that contains `sec`. */
+export function bucketStart(sec, step) {
+  if (step < 3600) return Math.floor(sec / step) * step;
+  const p = nyParts(sec);
+  const anchor = nyLocalToEpoch(p.year, p.month, p.day, 9, 30);
+  return anchor + Math.floor((sec - anchor) / step) * step;
+}
+
+/* ── aggregator ──────────────────────────────────────────────────────────── */
+
 export class CandleAggregator {
-  constructor(interval = '1m') {
-    this.interval = interval;
-    this.intervalSeconds = parseIntervalToSeconds(interval);
-    this.currentBar = null;
-    this.lastTickTime = null;
+  /**
+   * @param {string} interval e.g. '5s', '1m', '4h', '1d'
+   * @param {{ volumeMode?: 'cumulative'|'trade', maxStaleFirstTickSec?: number, now?: () => number }} options
+   *   `now` returns the current time in UNIX seconds (injectable for tests).
+   */
+  constructor(interval = '1m', options = {}) {
+    this.volumeMode = options.volumeMode || 'cumulative';
+    this.maxStaleFirstTickSec = options.maxStaleFirstTickSec ?? 300;
+    this.now = options.now || (() => Date.now() / 1000);
+    this.setInterval(interval);
   }
 
   setInterval(interval) {
     this.interval = interval;
     this.intervalSeconds = parseIntervalToSeconds(interval);
-    this.currentBar = null;
+    this.fold = this.intervalSeconds >= 86400;
+    this.daily = String(interval).toLowerCase() === '1d';
+    this.reset();
   }
 
-  /**
-   * Seed the aggregator with the latest historical candle.
-   */
+  reset() {
+    this.currentBar = null;
+    this.lastTickTime = null;
+    this.lastCumVolume = null;
+  }
+
+  /** Continue the latest history candle (its OHLC and volume carry on; the first live tick must not shrink them). */
   seed(lastCandle) {
     if (!lastCandle) return;
     this.currentBar = {
@@ -56,64 +150,111 @@ export class CandleAggregator {
       close: lastCandle.close,
       volume: lastCandle.volume || 0,
     };
+    this.lastTickTime = null;
+    this.lastCumVolume = null;
+  }
+
+  /** Volume added by this tick, and the new baseline bookkeeping. */
+  _volumeDelta(tick) {
+    const raw = Number(tick.volume);
+    if (tick.volume === undefined || tick.volume === null || !Number.isFinite(raw) || raw < 0) return 0;
+    if (this.volumeMode === 'trade') return raw;
+    const prev = this.lastCumVolume;
+    if (prev === null) {
+      this.lastCumVolume = raw;
+      return 0;
+    }
+    if (raw >= prev) {
+      this.lastCumVolume = raw;
+      return raw - prev;
+    }
+    if (raw < prev * 0.5) {
+      this.lastCumVolume = raw; // new session: the counter restarted
+      return raw;
+    }
+    return 0; // small decrease: provider glitch, keep the baseline
+  }
+
+  _result(isNewBar) {
+    return { isNewBar, bar: { ...this.currentBar } };
   }
 
   /**
-   * Ingest a live price tick from the WebSocket.
-   * Returns:
-   *  { isNewBar: boolean, bar: { time, open, high, low, close, volume } }
-   *  or null if tick is invalid.
+   * Ingest a live tick. Returns { isNewBar, bar } or null when the tick is invalid, stale or older than the
+   * current bar (nothing to draw).
    */
   addTick(tick) {
     if (!tick || tick.price === undefined || tick.price === null) return null;
     const price = Number(tick.price);
-    if (isNaN(price)) return null;
+    if (!Number.isFinite(price) || price <= 0) return null;
 
-    const tickEpochSec = tick.timestamp ? Math.floor(Number(tick.timestamp)) : Math.floor(Date.now() / 1000);
-    const bucketTime = Math.floor(tickEpochSec / this.intervalSeconds) * this.intervalSeconds;
+    const nowSec = this.now();
+    const tickSec = normalizeTickTime(tick.timestamp ?? tick.time, nowSec);
+    const cur = this.currentBar;
 
-    // First bar ever
-    if (!this.currentBar) {
-      this.currentBar = {
-        time: bucketTime,
-        open: price,
-        high: price,
-        low: price,
-        close: price,
-        volume: tick.volume ? Number(tick.volume) : 0,
-      };
-      this.lastTickTime = tickEpochSec;
-      return { isNewBar: true, bar: { ...this.currentBar } };
-    }
+    if (this.fold) return this._addFolded(tick, price, tickSec);
 
-    // Check if tick belongs to the same bar time window
-    const currentBarTime = typeof this.currentBar.time === 'number'
-      ? this.currentBar.time
-      : Math.floor(new Date(this.currentBar.time).getTime() / 1000);
+    const step = this.intervalSeconds;
+    let bucket = bucketStart(tickSec, step);
 
-    if (bucketTime <= currentBarTime) {
-      // Update running bar
-      this.currentBar.close = price;
-      this.currentBar.high = Math.max(this.currentBar.high, price);
-      this.currentBar.low = Math.min(this.currentBar.low, price);
-      if (tick.volume) {
-        this.currentBar.volume = Number(tick.volume);
+    if (!cur) {
+      if (nowSec - tickSec > this.maxStaleFirstTickSec) {
+        this._volumeDelta(tick); // baseline only
+        return null;
       }
-      this.lastTickTime = tickEpochSec;
-      return { isNewBar: false, bar: { ...this.currentBar } };
-    } else {
-      // Bar time expired -> roll to new bar
-      const newBar = {
-        time: bucketTime,
-        open: this.currentBar.close, // open at previous close or current price
-        high: Math.max(this.currentBar.close, price),
-        low: Math.min(this.currentBar.close, price),
-        close: price,
-        volume: tick.volume ? Number(tick.volume) : 0,
-      };
-      this.currentBar = newBar;
-      this.lastTickTime = tickEpochSec;
-      return { isNewBar: true, bar: { ...newBar } };
+      this.currentBar = { time: bucket, open: price, high: price, low: price, close: price, volume: 0 };
+      this.currentBar.volume = this._volumeDelta(tick);
+      this.lastTickTime = tickSec;
+      return this._result(true);
     }
+
+    const curTime = typeof cur.time === 'number' ? cur.time : Math.floor(Date.parse(cur.time) / 1000);
+    if (tickSec >= curTime && tickSec < curTime + step) bucket = curTime;
+    if (bucket < curTime) return null;
+
+    if (bucket === curTime) {
+      if (this.lastTickTime !== null && tickSec < this.lastTickTime) {
+        cur.high = Math.max(cur.high, price);
+        cur.low = Math.min(cur.low, price);
+        return this._result(false);
+      }
+      cur.close = price;
+      cur.high = Math.max(cur.high, price);
+      cur.low = Math.min(cur.low, price);
+      cur.volume += this._volumeDelta(tick);
+      this.lastTickTime = tickSec;
+      return this._result(false);
+    }
+
+    this.currentBar = { time: bucket, open: price, high: price, low: price, close: price, volume: 0 };
+    this.currentBar.volume = this._volumeDelta(tick);
+    this.lastTickTime = tickSec;
+    return this._result(true);
+  }
+
+  _addFolded(tick, price, tickSec) {
+    let cur = this.currentBar;
+    if (!cur) return null;
+    let isNew = false;
+    if (this.daily && typeof cur.time === 'string') {
+      const date = nyDateString(tickSec);
+      if (date < cur.time) return null;
+      if (date > cur.time) {
+        cur = this.currentBar = { time: date, open: price, high: price, low: price, close: price, volume: 0 };
+        this.lastTickTime = null;
+        isNew = true;
+      }
+    }
+    if (!isNew && this.lastTickTime !== null && tickSec < this.lastTickTime) {
+      cur.high = Math.max(cur.high, price);
+      cur.low = Math.min(cur.low, price);
+      return this._result(false);
+    }
+    cur.close = price;
+    cur.high = Math.max(cur.high, price);
+    cur.low = Math.min(cur.low, price);
+    cur.volume += this._volumeDelta(tick);
+    this.lastTickTime = tickSec;
+    return this._result(isNew);
   }
 }

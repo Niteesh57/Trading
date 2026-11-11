@@ -3,7 +3,8 @@ from fastapi import HTTPException, status
 from ..models.strategy_model import StrategyPresetCreate, StrategyPresetUpdate, StrategyPresetResponse
 from ..repositories import strategy_repository as repo
 
-# Built-in institutional strategy presets
+# Legacy built-in indicator presets (ids like ema20/sma50). They have no entry/exit rules and are kept
+# only for API backward compatibility; the UI shows the rule-based strategies from the frontend library instead.
 BUILTIN_TEMPLATES: List[Dict[str, Any]] = [
     {
         "id": "tpl_swing_trader",

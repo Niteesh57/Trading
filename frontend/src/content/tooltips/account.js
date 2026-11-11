@@ -1,8 +1,27 @@
-﻿/** Extra tooltip entries for the account area. Same shape as TOOLTIPS in ../tooltips.js. */
+/** Extra tooltip entries for the account area. Same shape as TOOLTIPS in ../tooltips.js. */
 export default {
   admin_total_users: { title: 'Users', body: 'Number of registered accounts.' },
   admin_active_users: { title: 'Active users', body: 'Accounts that are currently allowed to sign in.' },
   admin_watchlists: { title: 'Watchlists', body: 'Total watchlists created across all users.' },
   admin_cache_entries: { title: 'Cache entries', body: 'Market data responses the server is holding in memory to answer requests faster.' },
-  admin_server_status: { title: 'Server status', body: 'Health reported by the backend when the stats were last loaded.' },
+  /* Strategy builder and cards */
+  sb_timeframe: { title: 'Timeframe', body: 'Bar size and amount of history used to backtest and draw the strategy. Options an indicator cannot work with are disabled.' },
+  sb_period: { title: 'Range', body: 'How much history is loaded. Short ranges give fewer bars, so slow indicators may not have enough data.' },
+  sb_indicators: { title: 'Indicators', body: 'Indicators the rules can use. Each gets an alias such as fast or rsi, and its own parameters.' },
+  sb_alias: { title: 'Alias', body: 'The short name the rules use for this indicator. Renaming it updates every rule that uses it.' },
+  sb_entry: { title: 'Entry rule', body: 'Conditions that must hold on a bar close to buy. The order fills at the next bar open.' },
+  sb_exit: { title: 'Exit rule', body: 'Conditions that must hold on a bar close to sell the open position.' },
+  sb_group_mode: { title: 'Combine conditions', body: 'All of: every condition must be true. Any of: one true condition is enough.' },
+  sb_stop: { title: 'Protective stop', body: 'Sells automatically if price falls a set percentage, or a multiple of ATR, below the entry price.' },
+  sb_defaults: { title: 'Backtest settings', body: 'Starting capital, position size and trading costs used when this strategy is backtested.' },
+  sb_capital: { title: 'Capital', body: 'Starting account value for the backtest.' },
+  sb_position: { title: 'Position size', body: 'Percentage of available cash used for each buy.' },
+  sb_fee: { title: 'Fee', body: 'Commission charged on each buy and each sell, as a percentage of the trade value.' },
+  sb_slippage: { title: 'Slippage', body: 'Assumed price movement against you on each fill, as a percentage of the price.' },
+  sb_test: { title: 'Test on AAPL', body: 'Runs these rules on recent AAPL candles. You can change the symbol in the preview.' },
+  sb_backtest_symbol: { title: 'Symbol', body: 'Ticker whose historical candles the strategy is run on.' },
+  sb_supports: { title: 'Supported timeframes', body: 'Intervals this strategy works on. Indicators such as VWAP only make sense on intraday bars.' },
+  sb_backtest: { title: 'Backtest preview', body: 'Runs the rules on real historical candles and lists the trades. A hypothetical result, not a forecast.' },
+  sb_applied: { title: 'Applied', body: 'This strategy is currently drawn on the chart.' },
+  sb_remove_applied: { title: 'Remove from chart', body: 'Removes this strategy and the indicators and signals it added to the chart.' },  admin_server_status: { title: 'Server status', body: 'Health reported by the backend when the stats were last loaded.' },
 };

@@ -1,209 +1,147 @@
-import { useState, useCallback } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useState } from 'react';
+import { defaultParams } from '@/lib/indicators';
+import { getStrategy } from '@/lib/strategies';
+import { parseChartUrl } from '@/lib/chartUrl';
+import {
+  CHART_STORAGE_KEY,
+  chartReducer,
+  instancesToActiveMap,
+  loadChartState,
+  makeUid,
+  presetToInstances,
+  resolveLibraryId,
+  serializeChartState,
+  strategyIndicatorSpecs,
+  resolveStrategy,
+} from '@/lib/chartState';
 
-// Master alias dictionary mapping canonical registry IDs to shorthand/legacy keys
-export const INDICATOR_ALIASES = {
-  Simple_Moving_Average: ['Simple_Moving_Average', 'sma20', 'sma50', 'sma200', 'sma'],
-  Relative_Strength_Index: ['Relative_Strength_Index', 'rsi', 'RSI'],
-  Volume: ['Volume', 'volume', 'volume_sma20'],
-  MACD: ['MACD', 'macd'],
-  Bollinger_Bands: ['Bollinger_Bands', 'bollinger'],
-  EMA: ['EMA', 'ema', 'ema9', 'ema20', 'ema21', 'ema50'],
-  Supertrend: ['Supertrend', 'supertrend'],
-  Average_True_Range: ['Average_True_Range', 'atr', 'ATR'],
-  Average_Directional_Index: ['Average_Directional_Index', 'adx', 'ADX'],
-  VWAP: ['VWAP', 'vwap'],
-  Keltner_Channels: ['Keltner_Channels', 'keltner'],
-  Donchian_Channels: ['Donchian_Channels', 'donchian'],
-  Stochastic: ['Stochastic', 'stoch'],
-  Stochastic_RSI: ['Stochastic_RSI', 'stoch_rsi'],
-  On_Balance_Volume: ['On_Balance_Volume', 'obv'],
-  Money_Flow_Index: ['Money_Flow_Index', 'mfi'],
-  Commodity_Channel_Index: ['Commodity_Channel_Index', 'cci'],
-  Williams_R: ['Williams_R', 'williams_r'],
-  Ichimoku_Cloud: ['Ichimoku_Cloud', 'ichimoku'],
-  Parabolic_SAR: ['Parabolic_SAR', 'parabolic_sar', 'sar'],
-};
-
-// Reverse map: alias -> canonical registry ID
-export const ALIAS_TO_CANONICAL = {};
-Object.entries(INDICATOR_ALIASES).forEach(([canonical, aliases]) => {
-  aliases.forEach((alias) => {
-    ALIAS_TO_CANONICAL[alias] = canonical;
-  });
-});
-
-/**
- * Check if an indicator is active by ID or any of its known aliases
- */
-export function isIndicatorActive(id, activeIndicators = {}) {
-  if (!activeIndicators || typeof activeIndicators !== 'object') return false;
-  if (activeIndicators[id]) return true;
-
-  // Direct canonical check with its aliases
-  const aliases = INDICATOR_ALIASES[id];
-  if (aliases) {
-    return aliases.some((a) => !!activeIndicators[a]);
-  }
-
-  // If passed an alias, check canonical and sibling aliases
-  const canonical = ALIAS_TO_CANONICAL[id];
-  if (canonical) {
-    if (activeIndicators[canonical]) return true;
-    const siblingAliases = INDICATOR_ALIASES[canonical];
-    if (siblingAliases) {
-      return siblingAliases.some((a) => !!activeIndicators[a]);
-    }
-  }
-
-  return false;
-}
-
-/**
- * Accurately count unique active indicators without double-counting legacy aliases
- */
+/** Number of distinct indicators in an `{ id: true }` map (sidebar badge, saved presets). */
 export function getActiveCount(activeIndicators = {}) {
   if (!activeIndicators || typeof activeIndicators !== 'object') return 0;
-  const counted = new Set();
-  Object.entries(activeIndicators).forEach(([key, val]) => {
-    if (!val) return;
-    const canonical = ALIAS_TO_CANONICAL[key] || key;
-    counted.add(canonical);
-  });
-  return counted.size;
+  return Object.values(activeIndicators).filter(Boolean).length;
 }
 
-// By default: clean state with 0 auto-applied indicators
-const DEFAULT_INDICATORS = {};
-
-// Helper: detect if stored object is the obsolete 5-indicator auto-applied legacy default
-function isLegacyDefault(obj) {
-  if (!obj || typeof obj !== 'object') return false;
-  const legacyKeys = ['sma20', 'sma50', 'sma200', 'ema20', 'bollinger', 'rsi', 'macd', 'volume_sma20'];
-  const keys = Object.keys(obj);
-  const onlyLegacy = keys.length > 0 && keys.every((k) => legacyKeys.includes(k));
-  const activeCount = Object.values(obj).filter(Boolean).length;
-  return onlyLegacy && activeCount === 5 && !!obj.sma20 && !!obj.sma50 && !!obj.sma200 && !!obj.rsi && !!obj.volume_sma20;
+function readStorage() {
+  let state;
+  try {
+    state = loadChartState(localStorage);
+  } catch {
+    state = loadChartState({ getItem: () => null, setItem: () => {}, removeItem: () => {} });
+  }
+  return applyChartUrl(state);
 }
 
-export function useIndicatorSettings() {
-  const [activeIndicators, setActiveIndicators] = useState(() => {
-    try {
-      const stored = localStorage.getItem('quantpulse_indicators');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        // If legacy default detected, clear it immediately
-        if (isLegacyDefault(parsed)) {
-          localStorage.setItem('quantpulse_indicators', JSON.stringify(DEFAULT_INDICATORS));
-          return DEFAULT_INDICATORS;
-        }
-        return parsed;
-      }
-      return DEFAULT_INDICATORS;
-    } catch {
-      return DEFAULT_INDICATORS;
+/** A shared /chart/SYMBOL?adj=0&strat=...&ind=ema:9,rsi:14 link overrides the saved settings it mentions. */
+function applyChartUrl(state) {
+  let route = null;
+  try {
+    route = parseChartUrl(window.location.pathname, window.location.search);
+  } catch {
+    return state;
+  }
+  if (!route) return state;
+  let next = state;
+  if (route.adjusted !== null) next = { ...next, adjusted: route.adjusted };
+  if (route.indicators) {
+    next = chartReducer(next, { type: 'replaceInstances', instances: route.indicators.map((i) => createInstance(i.id, i.params)) });
+  }
+  if (route.strategyId) {
+    const def = getStrategy(route.strategyId);
+    if (def) {
+      const indicators = strategyIndicatorSpecs(def).map((spec) => ({ ...spec, uid: makeUid() }));
+      next = chartReducer(next, { type: 'setStrategy', strategy: { strategyId: def.id }, indicators });
     }
-  });
+  }
+  return next;
+}
 
+/**
+ * Chart settings shared by the inline chart, the full-screen chart and the indicator modal:
+ * indicator instances ({uid,id,params,visible,fromStrategy?}), the applied strategy, adjusted/raw prices,
+ * volume and candle style. Persisted in localStorage `quantpulse_chart_v2`.
+ *
+ * The old API (activeIndicators map, toggleIndicator, resetIndicators, applyPreset) is kept for the
+ * account modal, the Strategies page and the sidebar.
+ */
+export function useIndicatorSettings() {
+  const [state, dispatch] = useReducer(chartReducer, null, readStorage);
   const [isIndicatorModalOpen, setIsIndicatorModalOpen] = useState(false);
 
-  const toggleIndicator = useCallback((key) => {
-    setActiveIndicators((prev) => {
-      const currentlyActive = isIndicatorActive(key, prev);
-      const updated = { ...prev };
-      const canonical = ALIAS_TO_CANONICAL[key] || key;
-      const allAliases = INDICATOR_ALIASES[canonical] || [key];
-
-      if (currentlyActive) {
-        // Turn off indicator and all related aliases
-        allAliases.forEach((a) => {
-          delete updated[a];
-        });
-        delete updated[key];
-        delete updated[canonical];
-      } else {
-        // Turn on indicator using canonical ID (or original key if not in alias map)
-        updated[canonical || key] = true;
-      }
-
-      try {
-        localStorage.setItem('quantpulse_indicators', JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-      return updated;
-    });
-  }, []);
-
-  const resetIndicators = useCallback(() => {
-    setActiveIndicators(DEFAULT_INDICATORS);
+  useEffect(() => {
     try {
-      localStorage.setItem('quantpulse_indicators', JSON.stringify(DEFAULT_INDICATORS));
+      localStorage.setItem(CHART_STORAGE_KEY, JSON.stringify(serializeChartState(state)));
     } catch {
-      // ignore
+      // storage unavailable or full
     }
-  }, []);
+  }, [state]);
+
+  const actions = useMemo(
+    () => ({
+      addIndicator(id, params, opts = {}) {
+        const uid = makeUid();
+        dispatch({ type: 'add', id, params: params || (resolveLibraryId(id) === id ? defaultParams(id) : {}), uid, fromStrategy: opts.fromStrategy });
+        return uid;
+      },
+      removeIndicator: (uid) => dispatch({ type: 'remove', uid }),
+      updateIndicatorParams: (uid, params) => dispatch({ type: 'updateParams', uid, params }),
+      toggleIndicatorVisible: (uid) => dispatch({ type: 'toggleVisible', uid }),
+      /** `strategy` = { strategyId } | { strategyDef }. Replaces the previous strategy and its indicators. */
+      applyStrategy(strategy) {
+        const def = resolveStrategy(strategy);
+        const indicators = strategyIndicatorSpecs(def).map((spec) => ({ ...spec, uid: makeUid() }));
+        dispatch({ type: 'setStrategy', strategy, indicators });
+      },
+      removeStrategy: () => dispatch({ type: 'removeStrategy' }),
+      resetAll: () => dispatch({ type: 'resetAll' }),
+      setAdjusted: (adjusted) => dispatch({ type: 'set', adjusted: Boolean(adjusted) }),
+      setShowVolume: (showVolume) => dispatch({ type: 'set', showVolume: Boolean(showVolume) }),
+      setCandleStyle: (candleStyle) => dispatch({ type: 'set', candleStyle }),
+      replaceInstances: (instances) => dispatch({ type: 'replaceInstances', instances }),
+    }),
+    []
+  );
+
+  const chart = useMemo(
+    () => ({
+      instances: state.instances,
+      strategy: state.strategy,
+      adjusted: state.adjusted,
+      showVolume: state.showVolume,
+      candleStyle: state.candleStyle,
+      actions,
+    }),
+    [state, actions]
+  );
+
+  /* ── compatibility with the old { Indicator_Id: true } API ───────── */
+  const activeIndicators = useMemo(() => instancesToActiveMap(state.instances), [state.instances]);
+
+  const toggleIndicator = useCallback(
+    (key) => {
+      const libId = resolveLibraryId(key) || key;
+      if (key === 'Volume' || key === 'volume') {
+        dispatch({ type: 'set', showVolume: !state.showVolume });
+        return;
+      }
+      if (state.instances.some((i) => i.id === libId)) dispatch({ type: 'removeById', id: libId });
+      else actions.addIndicator(libId);
+    },
+    [state.instances, state.showVolume, actions]
+  );
 
   const applyPreset = useCallback((preset) => {
-    let presetConfig = {};
-    if (!preset) return;
-
-    if (typeof preset === 'string') {
-      if (preset === 'classic') {
-        presetConfig = { Simple_Moving_Average: true, Relative_Strength_Index: true, Volume: true };
-      } else if (preset === 'volatility') {
-        presetConfig = { Bollinger_Bands: true, Average_True_Range: true, Volume: true };
-      } else if (preset === 'momentum') {
-        presetConfig = { Relative_Strength_Index: true, MACD: true, Stochastic: true, Volume: true };
-      } else if (preset === 'trend') {
-        presetConfig = { Supertrend: true, EMA: true, Simple_Moving_Average: true, Volume: true };
-      }
-    } else if (Array.isArray(preset)) {
-      preset.forEach((item) => {
-        const id = typeof item === 'string' ? item : (item?.id || item?.key);
-        if (id) {
-          const canonical = ALIAS_TO_CANONICAL[id] || id;
-          presetConfig[canonical] = true;
-          presetConfig[id] = true;
-        }
-      });
-    } else if (typeof preset === 'object') {
-      if (preset.config) {
-        presetConfig = typeof preset.config === 'string' ? JSON.parse(preset.config) : preset.config;
-      } else if (Array.isArray(preset.indicators)) {
-        preset.indicators.forEach((item) => {
-          const id = typeof item === 'string' ? item : (item?.id || item?.key);
-          if (id) {
-            const canonical = ALIAS_TO_CANONICAL[id] || id;
-            presetConfig[canonical] = true;
-            presetConfig[id] = true;
-          }
-        });
-      } else {
-        // Map any aliases to canonical in the provided object
-        Object.entries(preset).forEach(([key, val]) => {
-          if (val) {
-            const canonical = ALIAS_TO_CANONICAL[key] || key;
-            presetConfig[canonical] = true;
-            presetConfig[key] = true;
-          }
-        });
-      }
-    }
-
-    setActiveIndicators(presetConfig);
-    try {
-      localStorage.setItem('quantpulse_indicators', JSON.stringify(presetConfig));
-    } catch {
-      // ignore
-    }
+    const { instances, showVolume } = presetToInstances(preset);
+    dispatch({ type: 'replaceInstances', instances });
+    if (showVolume) dispatch({ type: 'set', showVolume: true });
   }, []);
 
   return {
+    chart,
     activeIndicators,
     isIndicatorModalOpen,
     setIsIndicatorModalOpen,
     toggleIndicator,
-    resetIndicators,
+    resetIndicators: actions.resetAll,
     applyPreset,
   };
 }
