@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, field_validator
+﻿from pydantic import BaseModel, Field, field_validator
 from typing import Optional
 import re
 
@@ -52,6 +52,7 @@ class UserResponse(BaseModel):
     is_active: bool = True
     provider: Optional[str] = "local"
     role: Optional[str] = "user"
+    plan: Optional[str] = "free"
 
 
 class TokenResponse(BaseModel):

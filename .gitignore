@@ -70,3 +70,4 @@ migration
 !frontend/src/lib/
 !frontend/src/**/parts/
 !frontend/scripts/
+video

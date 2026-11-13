@@ -1,4 +1,4 @@
-import uvicorn
+﻿import uvicorn
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -18,6 +18,7 @@ from .routers.indicator_router import router as indicator_router
 from .routers.watchlist_router import router as watchlist_router
 from .routers.strategy_router import router as strategy_router
 from .routers.admin_router import router as admin_router
+from .routers.premium_router import router as premium_router
 
 from contextlib import asynccontextmanager
 import threading
@@ -60,6 +61,7 @@ app.include_router(auth_router)
 app.include_router(indicator_router)
 app.include_router(strategy_router)
 app.include_router(admin_router)
+app.include_router(premium_router)
 app.include_router(watchlist_router)
 app.include_router(stocks_router)
 app.include_router(ticker_router)

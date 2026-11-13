@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Every tooltip definition in the app lives here, so wording can be edited in one place.
  * Keys are stable IDs used by <Hint id="..."> and <Metric hint="...">.
  * Keep each entry to one or two plain-language sentences.
@@ -152,9 +152,10 @@ import universe from './tooltips/universe';
 import calendar from './tooltips/calendar';
 import scanner from './tooltips/scanner';
 import account from './tooltips/account';
+import premium from './tooltips/premium';
 
 // Area files may add new IDs; the core entries above win on conflict.
-const ALL = { ...chart, ...options, ...ticker, ...indices, ...universe, ...calendar, ...scanner, ...account, ...TOOLTIPS };
+const ALL = { ...chart, ...options, ...ticker, ...indices, ...universe, ...calendar, ...scanner, ...account, ...premium, ...TOOLTIPS };
 
 export function getTooltip(id) {
   return ALL[id] || null;

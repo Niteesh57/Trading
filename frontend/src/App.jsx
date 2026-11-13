@@ -27,6 +27,8 @@ const MorningScanner       = lazy(() => import('./components/Scanner/MorningScan
 const StrategyPresetsPage  = lazy(() => import('./components/Strategies/StrategyPresetsPage'));
 const ChangePasswordPage   = lazy(() => import('./components/auth/ChangePasswordPage'));
 const AdminPanelPage       = lazy(() => import('./components/Admin/AdminPanelPage'));
+const UsersPage            = lazy(() => import('./components/Admin/UsersPage'));
+const PremiumPage          = lazy(() => import('./components/Premium/PremiumPage'));
 const UserAccountWorkspace = lazy(() => import('./components/user/UserAccountWorkspace'));
 const UserPlatformModal    = lazy(() => import('./components/user/UserPlatformModal'));
 const AuthModal            = lazy(() => import('./components/auth/AuthModal'));
@@ -200,6 +202,8 @@ function getLabelForState(state) {
   if (view === 'strategies') return 'Strategy Presets';
   if (view === 'change-password') return 'Change Password';
   if (view === 'admin') return 'Admin Console';
+  if (view === 'users') return 'Users';
+  if (view === 'premium') return 'Premium Strategies';
   if (view === 'ticker') return symbol ? symbol.toUpperCase() : 'Stock Studio';
   if (view === 'chart') return symbol ? `${symbol.toUpperCase()} chart` : 'Chart';
   if (view === 'indices') {
@@ -1247,6 +1251,10 @@ export default function App() {
                 {currentView === 'change-password' && <ChangePasswordPage onBack={goHome} onSuccess={goHome} />}
 
                 {currentView === 'admin' && <AdminPanelPage user={user} onBack={goHome} />}
+
+                {currentView === 'users' && <UsersPage user={user} onBack={goHome} />}
+
+                {currentView === 'premium' && <PremiumPage onBack={goHome} />}
 
                 {currentView === 'calendar' && <MarketCalendar onSelectStock={handleSelectStock} />}
 

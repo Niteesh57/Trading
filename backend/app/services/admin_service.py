@@ -1,7 +1,8 @@
-import json
+﻿import json
 import logging
 from datetime import datetime, timezone
 from typing import List, Dict, Any, Optional
+from fastapi import HTTPException
 from ..db.database import execute, load_json, query_all, query_value, read_db
 from ..services.yfinance_service import market_cache
 
@@ -43,7 +44,7 @@ def get_users_list(page: int = 1, limit: int = 50) -> Dict[str, Any]:
         total_count = query_value("SELECT COUNT(*) FROM users", conn=conn) or 0
         users = query_all(
             """
-            SELECT u.id, u.username, u.email, u.full_name, u.role, u.is_active, u.created_at,
+            SELECT u.id, u.username, u.email, u.full_name, u.role, u.plan, u.is_active, u.created_at,
                    (SELECT COUNT(*) FROM user_watchlists w WHERE w.user_id = u.id) AS watchlists_count
             FROM users u
             ORDER BY u.created_at DESC
@@ -55,6 +56,7 @@ def get_users_list(page: int = 1, limit: int = 50) -> Dict[str, Any]:
     for u in users:
         if u.get("email") == "admin517@gmail.com":
             u["role"] = "admin"
+        u["plan"] = "premium" if u.get("role") == "admin" else (u.get("plan") or "free")
         u["is_active"] = bool(u.get("is_active", 1))
         u["watchlists_count"] = int(u.get("watchlists_count") or 0)
 
@@ -85,6 +87,17 @@ def toggle_user_status(admin_id: str, target_user_id: str, is_active: bool) -> D
         "user_id": target_user_id,
         "is_active": is_active
     }
+
+
+def set_user_plan(admin_id: str, target_user_id: str, plan: str) -> Dict[str, Any]:
+    """Switch a user between the free and premium plan."""
+    if plan not in ("free", "premium"):
+        raise HTTPException(status_code=400, detail="Plan must be 'free' or 'premium'.")
+    if query_value("SELECT COUNT(*) FROM users WHERE id = :id", {"id": target_user_id}) == 0:
+        raise HTTPException(status_code=404, detail="User not found.")
+    execute("UPDATE users SET plan = :plan, updated_at = CURRENT_TIMESTAMP WHERE id = :id", {"plan": plan, "id": target_user_id})
+    log_admin_action(admin_id=admin_id, action="UPDATE_USER_PLAN", target_user_id=target_user_id, details={"new_plan": plan})
+    return {"status": "success", "user_id": target_user_id, "plan": plan}
 
 
 def get_system_stats() -> Dict[str, Any]:

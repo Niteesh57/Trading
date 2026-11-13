@@ -5,7 +5,7 @@ from ..db.database import execute, query_one
 
 ADMIN_EMAIL = "admin517@gmail.com"
 
-_USER_COLUMNS = "id, username, email, password_hash, full_name, role, is_active, created_at"
+_USER_COLUMNS = "id, username, email, password_hash, full_name, role, plan, is_active, created_at"
 
 
 def _with_role(user: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:

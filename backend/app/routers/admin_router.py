@@ -44,6 +44,21 @@ def update_user_status(
     return admin_service.toggle_user_status(admin_id, user_id, payload.is_active)
 
 
+class UserPlanUpdatePayload(BaseModel):
+    plan: str = Field(..., pattern="^(free|premium)$", description="free or premium")
+
+
+@router.put("/users/{user_id}/plan")
+def update_user_plan(
+    user_id: str,
+    payload: UserPlanUpdatePayload,
+    admin_user: Dict[str, Any] = Depends(require_admin)
+):
+    """Switch a user between the free and premium plan (takes effect on their next request)."""
+    admin_id = admin_user.get("id") or admin_user.get("sub")
+    return admin_service.set_user_plan(admin_id, user_id, payload.plan)
+
+
 @router.get("/stats")
 def get_system_stats(admin_user: Dict[str, Any] = Depends(require_admin)):
     """Retrieve high-level system metrics and platform health."""
