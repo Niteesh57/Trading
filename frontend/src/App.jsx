@@ -1268,6 +1268,7 @@ export default function App() {
                     onChangeTab={setIndexStudioTab}
                     onSelectStock={handleSelectStock}
                     onOpenIndicatorModal={openIndicatorModal}
+                    onOpenFullscreen={handleOpenChart}
                     chart={chart}
                     marketStatus={marketStatus}
                     refreshTrigger={indicesRefreshTrigger}

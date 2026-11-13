@@ -268,6 +268,18 @@ export async function getTickerEstimates(symbol, signal = undefined) {
   return _fetch(url, CACHE_TTL.default, signal);
 }
 
+/** Normalised % returns for symbol + benchmark + peers, and the relative-strength spread vs the benchmark. */
+export async function getRelativeStrength(
+  symbol,
+  { benchmark = 'SPY', peers = [], period = '6mo', interval = '1d', adjusted = true } = {},
+  signal = undefined
+) {
+  const qs = new URLSearchParams({ benchmark, period, interval, adjusted: adjusted ? 'true' : 'false' });
+  if (peers.length) qs.set('peers', peers.join(','));
+  const url = `${API_BASE}/ticker/${encodeURIComponent(symbol)}/relative-strength?${qs.toString()}`;
+  return _fetch(url, CACHE_TTL.history, signal);
+}
+
 export async function getMorningScanner({ limit = 35, refresh = false } = {}, signal = undefined) {
   const url = `${API_BASE}/scanner/morning?limit=${limit}${refresh ? '&refresh=true' : ''}`;
   return _fetch(url, refresh ? 0 : CACHE_TTL.default, signal);

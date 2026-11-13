@@ -14,6 +14,8 @@ import { tradeFocusRange } from '@/lib/chartData';
 import { nearestValidCombo } from '@/lib/timeframes';
 import { useChartSession } from '@/hooks/useChartSession';
 import { useChartCommands, useLiveStreamStatus, useTimeframeGuard } from '@/hooks/useChartControls';
+import { useChartCompare } from '@/hooks/useCompare';
+import CompareControl from '@/components/chart/CompareControl';
 import { mergeQuote, useLiveQuote } from '@/services/liveQuotes';
 import { formatCurrency, formatPercent } from '@/utils/formatters';
 import ChartSidePanel, { createCrosshairStore } from './ChartSidePanel';
@@ -79,6 +81,7 @@ export default function ChartWorkspace({
   });
   const { candles, restrictions, strategyDef, strategyResult } = session;
   const { actions } = chart;
+  const cmpState = useChartCompare({ symbol, period, interval, adjusted: chart.adjusted !== false, enabled: !session.liveOnly });
 
   const commands = useChartCommands({ chart, period, interval, onChangeTimeframe });
   useTimeframeGuard({ restrictions, period, interval, onChange: onChangeTimeframe });
@@ -192,6 +195,7 @@ export default function ChartWorkspace({
             Strategies
           </Button>
         </Hint>
+        {cmpState.enabled && <CompareControl {...cmpState.controlProps} />}
         {strategyDef && <StrategyBadge name={strategyDef.name} onRemove={commands.removeStrategy} onOpen={openStrategyTab} className="hidden sm:inline-flex" />}
 
         <div className="ml-auto flex items-center gap-1">
@@ -242,6 +246,7 @@ export default function ChartWorkspace({
             strategyResult={strategyResult}
             highlightTrade={highlightTrade}
             focusRequest={focusRequest}
+            compare={cmpState.compare}
             loading={loading}
             onToggleIndicator={actions.toggleIndicatorVisible}
             onRemoveIndicator={actions.removeIndicator}
