@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, ArrowLeft, Circle, Gauge, Info, Settings2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Input, Spinner, Switch } from '@/components/ui/misc';
+import { Spinner, Switch } from '@/components/ui/misc';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -13,6 +13,7 @@ import { cn, toneClass } from '@/lib/utils';
 import { analyzePremium } from '@/services/api';
 import PremiumChart from './PremiumChart';
 import SettingsSheet from './SettingsSheet';
+import SymbolSearch from './SymbolSearch';
 import WinRatioDialog from './WinRatioDialog';
 import { fmtMoney, fmtNum, fmtPct, fmtR, fmtTime } from './premiumFormat';
 
@@ -27,7 +28,6 @@ const PERIODS = [
 ];
 // A readable amount of history for each interval, applied when the interval changes (you can still pick any range).
 const DEFAULT_PERIOD = { '1h': '3mo', '4h': '6mo', '1d': '1y', '1wk': '5y' };
-const SYMBOL_RE = /^[A-Z0-9.^=-]{1,15}$/;
 const INTRADAY = new Set(['1h', '4h']);
 
 function Notes({ items }) {
@@ -115,7 +115,6 @@ const TH = ({ id, children, ...props }) => (
 
 export default function PremiumWorkspace({ strategies, initialId, onBack }) {
   const [strategyId, setStrategyId] = useState(initialId);
-  const [symbolInput, setSymbolInput] = useState('AAPL');
   const [symbol, setSymbol] = useState('AAPL');
   const [interval, setIntervalValue] = useState('1d');
   const [period, setPeriod] = useState('1y');
@@ -127,7 +126,6 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [winOpen, setWinOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [inputError, setInputError] = useState('');
   const [showAllZones, setShowAllZones] = useState(false);
 
   const strategy = useMemo(() => strategies.find((s) => s.id === strategyId), [strategies, strategyId]);
@@ -152,17 +150,6 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
       });
     return () => ctl.abort();
   }, [strategyId, symbol, interval, period, settingsKey, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const submitSymbol = (e) => {
-    e.preventDefault();
-    const s = symbolInput.trim().toUpperCase();
-    if (SYMBOL_RE.test(s)) {
-      setInputError('');
-      setSymbol(s);
-    } else {
-      setInputError('Use a ticker such as AAPL or ^GSPC.');
-    }
-  };
 
   const changeInterval = (id) => {
     setIntervalValue(id);
@@ -209,25 +196,11 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
 
       <Card>
         <CardContent className="flex flex-wrap items-center gap-3 py-3">
-          <form onSubmit={submitSymbol} className="flex items-center gap-1.5">
-            <Hint id="premium_symbol" asChild>
-              <Input
-                value={symbolInput}
-                onChange={(e) => setSymbolInput(e.target.value.toUpperCase())}
-                aria-label="Symbol"
-                aria-invalid={Boolean(inputError)}
-                placeholder="Symbol"
-                maxLength={15}
-                className="h-8 w-28 font-mono text-[13px]"
-              />
-            </Hint>
-            <Hint id="premium_load" asChild>
-              <Button type="submit" size="sm" variant="secondary">
-                Load
-              </Button>
-            </Hint>
-            {inputError && <span className="text-[11px] text-loss">{inputError}</span>}
-          </form>
+          <Hint id="premium_symbol" asChild>
+            <span>
+              <SymbolSearch value={symbol} onSelect={setSymbol} />
+            </span>
+          </Hint>
 
           <Hint id="premium_interval" asChild>
             <span>

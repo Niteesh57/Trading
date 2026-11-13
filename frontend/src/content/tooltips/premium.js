@@ -2,8 +2,7 @@
 export default {
   /* Controls */
   premium_strategy: { title: 'Strategy', body: 'Switch between the premium strategies. The symbol, timeframe and range stay as they are.' },
-  premium_symbol: { title: 'Symbol', body: 'The ticker to analyse, for example AAPL or ^GSPC. US stocks and indices.' },
-  premium_load: { title: 'Load symbol', body: 'Analyse the ticker you typed. You can also press Enter.' },
+  premium_symbol: { title: 'Search symbol', body: 'Type a ticker or company name and pick a result. The chart loads as soon as you choose. Press Enter to load exactly what you typed (for example ^GSPC).' },
   premium_interval: { title: 'Candle interval', body: 'Length of each candle. Greyed-out intervals are not supported by this strategy; hover one to see why.' },
   premium_period: { title: 'Visible range', body: 'How much history is drawn. The strategy always studies the full history, so zones at the left edge are real.' },
   premium_settings: { title: 'Settings', body: 'Adjust the rules. The defaults are the values taught in the course.' },

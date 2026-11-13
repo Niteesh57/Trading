@@ -135,10 +135,10 @@ if (typeof window !== 'undefined') {
 
 export async function searchStocks(query, limit = 25, signal = undefined) {
   if (!query || !query.trim()) return [];
+  // The /stocks routes require a signed-in user, so this goes through _fetch (adds the Bearer token, handles a 401).
+  // Not cached: results change with every keystroke.
   const url = `${API_BASE}/stocks/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`;
-  const res = await fetch(url, signal ? { signal } : undefined);
-  if (!res.ok) throw new Error('Failed to search stocks');
-  const data = await res.json();
+  const data = await _fetch(url, 0, signal);
   return data.results || [];
 }
 
