@@ -1,4 +1,4 @@
-"""
+﻿"""
 Database schema: the single source of truth for every table the app uses.
 
 To change the schema, edit this file and restart the app. On startup,
@@ -255,6 +255,7 @@ users = Table(
     Column("full_name", String(100)),
     Column("avatar_url", Text),
     Column("role", String(20), server_default="user"),
+    Column("plan", String(20), server_default="free"),
     Column("is_active", SmallInteger, server_default="1"),
     _created_at(),
     _updated_at(),

@@ -1,4 +1,4 @@
-import logging
+﻿import logging
 from typing import Optional, Dict, Any
 from fastapi import HTTPException, status
 
@@ -57,7 +57,8 @@ def register_user(req: UserRegisterRequest) -> TokenResponse:
         created_at=user_data["created_at"],
         is_active=True,
         provider="local",
-        role=role
+        role=role,
+        plan="premium" if role == "admin" else "free"
     )
 
     access_token = create_access_token({
@@ -76,6 +77,11 @@ def register_user(req: UserRegisterRequest) -> TokenResponse:
         expires_in=86400,
         user=user_resp
     )
+
+
+def _plan_for(user: dict, role: str) -> str:
+    """Admins always have premium; everyone else has the plan stored on their account (default free)."""
+    return "premium" if role == "admin" else (user.get("plan") or "free")
 
 
 def authenticate_user(req: UserLoginRequest) -> TokenResponse:
@@ -97,7 +103,8 @@ def authenticate_user(req: UserLoginRequest) -> TokenResponse:
             created_at=user_record.get("created_at"),
             is_active=bool(user_record.get("is_active", 1)),
             provider="local",
-            role=role
+            role=role,
+            plan=_plan_for(user_record, role)
         )
         access_token = create_access_token({
             "sub": user_record["id"],
@@ -159,5 +166,6 @@ def get_user_profile(user_id: str) -> UserResponse:
         created_at=user.get("created_at"),
         is_active=bool(user.get("is_active", 1)),
         provider="local",
-        role=role
+        role=role,
+        plan=_plan_for(user, role)
     )

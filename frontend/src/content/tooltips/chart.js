@@ -49,4 +49,11 @@ export default {
   strategy_trade_row: { title: 'Trade', body: 'Click a trade to zoom the chart to it and highlight its entry and exit.' },
 
   chart_data_panel: { title: 'Chart data', body: 'Open, high, low, close, volume and every indicator value at the crosshair.' },
+
+  /* Compare mode */
+  compare_button: { title: 'Compare', body: 'Overlay up to 4 other symbols as % return, add a benchmark, and show relative strength.' },
+  compare_symbols: { title: 'Compare with', body: 'Search a ticker or company to overlay. Lines show % return from the first bar of the range, so stocks at different prices are comparable.' },
+  compare_benchmark: { title: 'Benchmark', body: 'The index or fund to measure this stock against: the market (SPY, QQQ), a sector fund, or any ticker you search for.' },
+  compare_show_benchmark: { title: 'Show benchmark', body: 'Draw the benchmark\u2019s % return line on the chart next to your stock.' },
+  relative_strength: { title: 'Relative strength', body: 'Stock % return minus benchmark % return, in points. Green above 0 means it is beating the benchmark; red means lagging. A rising line means it is gaining on the benchmark.' },
 };

@@ -1,4 +1,4 @@
-import { KeyRound, LogIn, LogOut, Palette, ShieldCheck, SlidersHorizontal, Star, ChevronDown } from 'lucide-react';
+import { Crown, KeyRound, LogIn, LogOut, Palette, ShieldCheck, SlidersHorizontal, Star, ChevronDown, Users } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Button } from '@/components/ui/button';
@@ -91,6 +91,10 @@ export default function UserProfileMenu({ onOpenUserModal, onNavigateAccount, on
             <SlidersHorizontal />
             Strategy presets
           </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => onNavigateView?.('premium')}>
+            <Crown />
+            Premium strategies
+          </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Settings</DropdownMenuLabel>
@@ -100,10 +104,16 @@ export default function UserProfileMenu({ onOpenUserModal, onNavigateAccount, on
           Change password
         </DropdownMenuItem>
         {isAdmin && (
-          <DropdownMenuItem onSelect={() => onNavigateView?.('admin')}>
-            <ShieldCheck />
-            Admin console
-          </DropdownMenuItem>
+          <>
+            <DropdownMenuItem onSelect={() => onNavigateView?.('users')}>
+              <Users />
+              Users
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => onNavigateView?.('admin')}>
+              <ShieldCheck />
+              Admin console
+            </DropdownMenuItem>
+          </>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onSelect={logout}>

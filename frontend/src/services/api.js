@@ -135,10 +135,10 @@ if (typeof window !== 'undefined') {
 
 export async function searchStocks(query, limit = 25, signal = undefined) {
   if (!query || !query.trim()) return [];
+  // The /stocks routes require a signed-in user, so this goes through _fetch (adds the Bearer token, handles a 401).
+  // Not cached: results change with every keystroke.
   const url = `${API_BASE}/stocks/search?q=${encodeURIComponent(query.trim())}&limit=${limit}`;
-  const res = await fetch(url, signal ? { signal } : undefined);
-  if (!res.ok) throw new Error('Failed to search stocks');
-  const data = await res.json();
+  const data = await _fetch(url, 0, signal);
   return data.results || [];
 }
 
@@ -268,6 +268,23 @@ export async function getTickerEstimates(symbol, signal = undefined) {
   return _fetch(url, CACHE_TTL.default, signal);
 }
 
+export async function getTickerInsights(symbol, signal = undefined) {
+  const url = `${API_BASE}/ticker/${encodeURIComponent(symbol)}/insights`;
+  return _fetch(url, CACHE_TTL.default, signal);
+}
+
+/** Normalised % returns for symbol + benchmark + peers, and the relative-strength spread vs the benchmark. */
+export async function getRelativeStrength(
+  symbol,
+  { benchmark = 'SPY', peers = [], period = '6mo', interval = '1d', adjusted = true } = {},
+  signal = undefined
+) {
+  const qs = new URLSearchParams({ benchmark, period, interval, adjusted: adjusted ? 'true' : 'false' });
+  if (peers.length) qs.set('peers', peers.join(','));
+  const url = `${API_BASE}/ticker/${encodeURIComponent(symbol)}/relative-strength?${qs.toString()}`;
+  return _fetch(url, CACHE_TTL.history, signal);
+}
+
 export async function getMorningScanner({ limit = 35, refresh = false } = {}, signal = undefined) {
   const url = `${API_BASE}/scanner/morning?limit=${limit}${refresh ? '&refresh=true' : ''}`;
   return _fetch(url, refresh ? 0 : CACHE_TTL.default, signal);
@@ -350,7 +367,7 @@ export async function getMarketNews({ category = 'general', page = 1, limit = 15
 }
 
 // ─── Authenticated Mutation Helper ───────────────────────────────────────────
-async function _authMutation(url, method = 'POST', body = null) {
+async function _authMutation(url, method = 'POST', body = null, signal = undefined) {
   const headers = { 'Content-Type': 'application/json' };
   try {
     const token = localStorage.getItem('quantpulse_auth_token');
@@ -361,6 +378,7 @@ async function _authMutation(url, method = 'POST', body = null) {
     method,
     headers,
     body: body ? JSON.stringify(body) : undefined,
+    ...(signal ? { signal } : {}),
   });
 
   if (res.status === 401) {
@@ -388,7 +406,8 @@ export async function getStrategyPreset(id) {
   return _fetch(`${API_BASE}/strategies/${encodeURIComponent(id)}`, 0);
 }
 
-/** preset = { name, description, timeframe, indicators, rules?, is_default?, is_shared? }; ules ({ entry, exit, stop?, indicators, defaults? }) is optional and passed through as is. */
+/** preset = { name, description, timeframe, indicators, rules?, is_default?, is_shared? }; 
+ules ({ entry, exit, stop?, indicators, defaults? }) is optional and passed through as is. */
 export async function createStrategyPreset(preset) {
   return _authMutation(`${API_BASE}/strategies`, 'POST', preset);
 }
@@ -435,3 +454,49 @@ export async function changeUserPassword(currentPassword, newPassword) {
   });
 }
 
+
+// ─── Admin: user plan (free / premium) ───────────────────────────────────────
+export async function updateAdminUserPlan(userId, plan) {
+  return _authMutation(`${API_BASE}/admin/users/${encodeURIComponent(userId)}/plan`, 'PUT', { plan });
+}
+
+// ─── Premium strategies ──────────────────────────────────────────────────────
+// These read the server's `detail` message (e.g. "Premium plan required") instead of a bare HTTP status.
+async function _authGet(url) {
+  const headers = {};
+  try {
+    const token = localStorage.getItem('quantpulse_auth_token');
+    if (token) headers['Authorization'] = `Bearer ${token}`;
+  } catch {}
+  const res = await fetch(url, { headers });
+  if (res.status === 401) {
+    if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+    throw new Error('Authentication required (401)');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.detail || data?.message || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function getPremiumAccess() {
+  return _authGet(`${API_BASE}/premium/access`);
+}
+
+export async function getPremiumStrategies() {
+  return _authGet(`${API_BASE}/premium/strategies`);
+}
+
+/** payload = { strategy, symbol, interval, period, settings? } */
+export async function analyzePremium(payload, signal = undefined) {
+  return _authMutation(`${API_BASE}/premium/analyze`, 'POST', payload, signal);
+}
+
+/** payload = { strategy, symbol, interval, settings? } */
+export async function getPremiumWinRatio(payload, signal = undefined) {
+  return _authMutation(`${API_BASE}/premium/win-ratio`, 'POST', payload, signal);
+}
+
+/** payload = { symbol, interval, strategies? } */
+export async function comparePremium(payload, signal = undefined) {
+  return _authMutation(`${API_BASE}/premium/compare`, 'POST', payload, signal);
+}

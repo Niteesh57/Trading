@@ -269,9 +269,6 @@ function UniverseGrid({
                 <Hint id="market_cap">Mkt cap</Hint>
               </span>
               <span className="w-20 shrink-0 text-right">
-                <Hint id="price">Price</Hint>
-              </span>
-              <span className="w-20 shrink-0 text-right">
                 <Hint id="change_pct">Change</Hint>
               </span>
             </div>

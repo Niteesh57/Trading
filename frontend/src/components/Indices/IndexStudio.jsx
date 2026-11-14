@@ -29,6 +29,7 @@ export default function IndexStudio({
   onChangeTab,
   onSelectStock,
   onOpenIndicatorModal,
+  onOpenFullscreen,
   chart,
   marketStatus = null,
   refreshTrigger = 0,
@@ -360,6 +361,7 @@ export default function IndexStudio({
                 loading={loadingHistory}
                 chart={chart}
                 onOpenIndicatorModal={onOpenIndicatorModal}
+                onOpenFullscreen={onOpenFullscreen}
                 latestTick={latestLiveTick}
                 isMarketOpen={isMarketLive}
               />

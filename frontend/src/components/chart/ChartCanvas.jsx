@@ -11,6 +11,7 @@ import { buildStrategyMarkers, hasVolumeData, timeKey, timeToSec } from '@/lib/c
 import { formatCurrency, formatVolume, formatLegendDate } from '@/utils/formatters';
 import { buildMainData, hollowBar, mainSeriesColors, mainSeriesOptions, mainSeriesType } from './chartSeries';
 import { measurePanes, readCrosshairValues, syncIndicatorSeries } from './indicatorSeries';
+import { createCompareStore, syncCompareSeries } from './compareSeries';
 import { IndicatorLegendRow } from './IndicatorLegend';
 import { useLwChart } from './useLwChart';
 
@@ -50,6 +51,7 @@ const ChartCanvas = forwardRef(function ChartCanvas(
     strategyResult = null,
     highlightTrade = null,
     focusRequest = null,
+    compare = null,
     loading = false,
     overlay = null,
     className,
@@ -67,6 +69,7 @@ const ChartCanvas = forwardRef(function ChartCanvas(
   const volumeRef = useRef(null);
   const markersRef = useRef(null);
   const storeRef = useRef(new Map());
+  const compareStoreRef = useRef(createCompareStore());
   const baseRef = useRef([]);
   const styleRef = useRef(candleStyle);
   const onCrosshairRef = useRef(onCrosshair);
@@ -103,8 +106,11 @@ const ChartCanvas = forwardRef(function ChartCanvas(
   // A new chart instance starts with empty bookkeeping.
   useEffect(() => {
     const store = storeRef.current;
+    const compareStore = compareStoreRef.current;
     return () => {
       store.clear();
+      compareStore.lines = [];
+      compareStore.rs = null;
       mainRef.current = null;
       volumeRef.current = null;
       markersRef.current = null;
@@ -259,6 +265,14 @@ const ChartCanvas = forwardRef(function ChartCanvas(
       late.forEach(clearTimeout);
     };
   }, [chart, results, candles, palette, resolvedTheme, measure]);
+
+  /* ── compare mode: % return lines on the left scale + relative-strength pane ── */
+  useEffect(() => {
+    if (!chart) return undefined;
+    syncCompareSeries({ chart, store: compareStoreRef.current, compare, palette });
+    const frame = requestAnimationFrame(() => requestAnimationFrame(measure));
+    return () => cancelAnimationFrame(frame);
+  }, [chart, compare, palette, measure]);
 
   /* ── strategy signals ────────────────────────────────────────────── */
   useEffect(() => {

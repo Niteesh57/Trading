@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, FlaskConical, Maximize2, RotateCw, SlidersHorizontal } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,7 +10,9 @@ import { tradeFocusRange } from '@/lib/chartData';
 import { nearestValidCombo } from '@/lib/timeframes';
 import { useChartSession } from '@/hooks/useChartSession';
 import { useChartCommands, useLiveStreamStatus, useTimeframeGuard } from '@/hooks/useChartControls';
+import { useChartCompare } from '@/hooks/useCompare';
 import ChartCanvas from './chart/ChartCanvas';
+import CompareControl from './chart/CompareControl';
 import StrategyReport from './chart/StrategyReport';
 import { DataSourceLabel, RestrictionNotice, StrategyBadge } from './chart/ChartStatus';
 
@@ -49,6 +51,10 @@ export default function TradingChart({
     onLiveBar,
   });
   const { candles, restrictions, strategyDef, strategyResult } = session;
+
+  // Compare mode (peer % return overlay, benchmark, relative strength). State is per symbol.
+  const cmpState = useChartCompare({ symbol, period: currentPeriod, interval: currentInterval, adjusted: chart.adjusted !== false, enabled: !session.liveOnly });
+  const compare = cmpState.compare;
 
   const commands = useChartCommands({ chart, period: currentPeriod, interval: currentInterval, onChangeTimeframe: onPeriodChange });
   useTimeframeGuard({ restrictions, period: currentPeriod, interval: currentInterval, onChange: onPeriodChange });
@@ -179,6 +185,8 @@ export default function TradingChart({
           </span>
         </Hint>
 
+        {cmpState.enabled && <CompareControl {...cmpState.controlProps} />}
+
         {strategyDef && <StrategyBadge name={strategyDef.name} onRemove={commands.removeStrategy} onOpen={() => setReportOpen(true)} />}
 
         {onOpenFullscreen && (
@@ -203,6 +211,7 @@ export default function TradingChart({
         strategyResult={strategyResult}
         highlightTrade={highlightTrade}
         focusRequest={focusRequest}
+        compare={compare}
         loading={loading}
         overlay={overlay}
         onToggleIndicator={actions.toggleIndicatorVisible}
