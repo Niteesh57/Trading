@@ -2,6 +2,7 @@
 import { GitCompare, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Hint } from '@/components/shared';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
@@ -53,6 +54,7 @@ export default function CompareControl({
 
   return (
     <Popover>
+      <Hint id="compare_button" asChild>
       <PopoverTrigger asChild>
         <Button variant={active ? 'secondary' : 'outline'} size="sm" aria-label="Compare symbols">
           <GitCompare />
@@ -64,9 +66,12 @@ export default function CompareControl({
           )}
         </Button>
       </PopoverTrigger>
+      </Hint>
       <PopoverContent align="start" className="w-[22rem] space-y-4">
         <section className="space-y-2">
-          <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Compare with</h3>
+          <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+            <Hint id="compare_symbols">Compare with</Hint>
+          </h3>
           <TickerPicker
             onPick={addPeer}
             exclude={[symbol, ...peers]}
@@ -92,7 +97,9 @@ export default function CompareControl({
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Benchmark</h3>
+          <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+            <Hint id="compare_benchmark">Benchmark</Hint>
+          </h3>
           <Select
             value={customOpen ? CUSTOM : known ? benchmark : CUSTOM}
             onValueChange={(v) => {
@@ -125,14 +132,16 @@ export default function CompareControl({
           )}
 
           <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
-            <span>
-              Show <span className="font-mono font-medium">{benchmark}</span>
-              {benchmarkName(benchmark) && <span className="text-muted-foreground"> · {benchmarkName(benchmark)}</span>}
-            </span>
+            <Hint id="compare_show_benchmark" asChild>
+              <span>
+                Show <span className="font-mono font-medium">{benchmark}</span>
+                {benchmarkName(benchmark) && <span className="text-muted-foreground"> · {benchmarkName(benchmark)}</span>}
+              </span>
+            </Hint>
             <input type="checkbox" checked={showBenchmark} onChange={(e) => onToggleBenchmark(e.target.checked)} className="size-4 accent-[var(--primary)]" />
           </label>
           <label className="flex cursor-pointer items-center justify-between gap-2 text-sm">
-            <span>Relative strength pane</span>
+            <Hint id="relative_strength">Relative strength pane</Hint>
             <input
               type="checkbox"
               checked={showRelativeStrength}

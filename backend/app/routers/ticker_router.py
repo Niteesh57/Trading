@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Optional
 from ..core.security import get_current_user
+from ..services.insights_service import get_ticker_insights
 from ..services.yfinance_service import (
     get_ticker_history,
     get_ticker_overview,
@@ -83,6 +84,11 @@ def get_estimates_endpoint(symbol: str):
     """Get consensus EPS and revenue estimates, revision trends, and growth forecasts."""
     estimates_data = get_ticker_estimates(symbol)
     return sanitize_for_json(estimates_data)
+
+@router.get("/{symbol}/insights")
+def get_insights_endpoint(symbol: str):
+    """Technical outlook, key levels, valuation, rating, bull/bear case and research reports (Yahoo Finance insights)."""
+    return get_ticker_insights(symbol)
 
 @router.get("/{symbol}/news")
 def get_news_endpoint(symbol: str):

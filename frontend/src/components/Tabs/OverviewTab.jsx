@@ -8,6 +8,7 @@ import { Progress, Skeleton } from '@/components/ui/misc';
 import { Hint, Metric, MetricGrid } from '@/components/shared';
 import { fmtNum, fmtRatioPct } from './parts/format';
 import { verdictVariant } from './parts/ratings';
+import InsightsSection from './parts/InsightsSection';
 
 function StatRow({ label, hint, value }) {
   return (
@@ -201,6 +202,8 @@ export default function OverviewTab({ overview, historyData }) {
         </CardContent>
       </Card>
 
+      <InsightsSection symbol={overview.symbol} currentPrice={overview.currentPrice} />
+
       <Card>
         <CardHeader>
           <CardTitle>About {overview.name}</CardTitle>
@@ -231,7 +234,7 @@ export default function OverviewTab({ overview, historyData }) {
               </Badge>
             )}
           </div>
-          <p className="max-w-prose text-[13px] leading-relaxed text-muted-foreground">
+          <p className="w-full text-sm leading-relaxed text-muted-foreground xl:columns-2 xl:gap-10">
             {description || 'No company description available.'}
           </p>
         </CardContent>

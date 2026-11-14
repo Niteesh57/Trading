@@ -11,7 +11,6 @@ import {
   CommandSeparator,
 } from '@/components/ui/command';
 import { searchStocks } from '@/services/api';
-import { formatCurrency } from '@/utils/formatters';
 import { useTheme } from '@/theme/ThemeProvider';
 
 const VIEWS = [
@@ -87,7 +86,6 @@ export function CommandPalette({ open, onOpenChange, onSelectSymbol, onChangeVie
                 <span className="w-14 shrink-0 font-mono text-xs font-semibold">{r.symbol}</span>
                 <span className="min-w-0 flex-1 truncate">{r.name}</span>
                 <span className="hidden truncate text-xs text-muted-foreground sm:inline">{r.sector}</span>
-                {r.current_price != null && <span className="font-mono text-xs text-muted-foreground">{formatCurrency(r.current_price)}</span>}
               </CommandItem>
             ))}
           </CommandGroup>

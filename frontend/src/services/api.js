@@ -268,6 +268,11 @@ export async function getTickerEstimates(symbol, signal = undefined) {
   return _fetch(url, CACHE_TTL.default, signal);
 }
 
+export async function getTickerInsights(symbol, signal = undefined) {
+  const url = `${API_BASE}/ticker/${encodeURIComponent(symbol)}/insights`;
+  return _fetch(url, CACHE_TTL.default, signal);
+}
+
 /** Normalised % returns for symbol + benchmark + peers, and the relative-strength spread vs the benchmark. */
 export async function getRelativeStrength(
   symbol,

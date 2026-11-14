@@ -44,4 +44,21 @@ export default {
   estimate_low_high: { title: 'Low / High', body: 'Lowest and highest individual analyst estimates.' },
   yoy_growth: { title: 'Year-over-year growth', body: 'Change versus the same period a year earlier.' },
   eps_trend: { title: 'EPS trend', body: 'How the consensus EPS estimate has moved over the last 90 days.' },
+
+  /* Insights (Yahoo Finance third-party research) */
+  insights_card: { title: 'Insights', body: 'Third-party research summarised by Yahoo Finance: technical outlook from Trading Central, ratings and reports from Argus Research, bull and bear case from Morningstar. Not investment advice.' },
+  insights_outlook: { title: 'Technical outlook', body: "Trading Central's read of recent chart events for the short, intermediate and long term." },
+  insights_evidence: { title: 'Evidence strength', body: 'How strongly recent chart events point in that direction, from no evidence to very strong evidence.' },
+  insights_sector_index: { title: 'Sector and index', body: 'The same outlook for the stock\u2019s sector and for the broad market index, for comparison.' },
+  insights_levels: { title: 'Levels, valuation and rating', body: 'Key price levels and the valuation and analyst view from the providers named on the right.' },
+  insights_support: { title: 'Support', body: 'A price where buyers have stepped in before. A falling price may pause or bounce there.' },
+  insights_resistance: { title: 'Resistance', body: 'A price where sellers have stepped in before. A rising price may stall there.' },
+  insights_stop_loss: { title: 'Stop loss', body: 'Suggested exit price to limit losses if a trade goes against you. A reference level, not advice.' },
+  insights_valuation: { title: 'Valuation', body: 'Whether the price looks above or below the provider\u2019s estimate of fair value. The percentage is the gap to that estimate.' },
+  insights_rating: { title: 'Rating', body: 'Recommendation from the research provider named in the heading (for example Argus Research).' },
+  insights_target: { title: 'Target price', body: 'The research provider\u2019s price forecast, usually for the next 12 months.' },
+  insights_scores: { title: 'Company scores', body: 'Yahoo scores on a 0\u2013100% scale. The bar is this company; the vertical line marks its sector.' },
+  insights_thesis: { title: 'Bull and bear case', body: 'Main reasons the stock could do well (bull) or badly (bear), written by a Morningstar analyst.' },
+  insights_reports: { title: 'Research reports', body: 'Recent analyst reports from research providers, with title, type and date.' },
+  insights_developments: { title: 'Significant developments', body: 'Recent company news that Yahoo flags as potentially important.' },
 };

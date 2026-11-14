@@ -1,6 +1,6 @@
 import { memo, useCallback } from 'react';
 import { cn } from '@/lib/utils';
-import { formatCurrency, formatLargeNumber } from '@/utils/formatters';
+import { formatLargeNumber } from '@/utils/formatters';
 import { StockLogo } from '@/components/shared/StockLogo';
 import { Hint, PriceChange } from '@/components/shared';
 import { Badge } from '@/components/ui/badge';
@@ -19,10 +19,8 @@ function StockSquareCard({ stock, isSelected = false, onClick, variant = 'card',
   const companyName = stock.company_name || stock.name || symbol;
   const sector = sectorLabel(stock.sector);
   const tier = stock.market_cap_tier;
-  const price = stock.current_price;
   const changePct = stock.price_change_pct;
   const marketCap = stock.market_capitalization;
-  const hasPrice = price !== undefined && price !== null && price !== 0;
   const hasChange = changePct !== undefined && changePct !== null;
 
   const activate = useCallback(() => onClick && onClick(symbol), [onClick, symbol]);
@@ -63,9 +61,6 @@ function StockSquareCard({ stock, isSelected = false, onClick, variant = 'card',
         <span className="hidden w-20 shrink-0 text-right font-mono text-[12.5px] tabular-nums sm:block">
           {marketCap ? formatLargeNumber(marketCap) : '—'}
         </span>
-        <span className="w-20 shrink-0 text-right font-mono text-[12.5px] tabular-nums">
-          {hasPrice ? formatCurrency(price) : '—'}
-        </span>
         <span className="w-20 shrink-0 text-right">
           {hasChange ? <PriceChange value={changePct} size="sm" showArrow={false} /> : <span className="text-xs text-muted-foreground">—</span>}
         </span>
@@ -98,10 +93,7 @@ function StockSquareCard({ stock, isSelected = false, onClick, variant = 'card',
       </div>
 
       <div className="mt-auto flex items-end justify-between gap-2">
-        <div className="flex min-w-0 flex-col">
-          <span className="font-mono text-[13px] font-medium tabular-nums">{hasPrice ? formatCurrency(price) : '—'}</span>
-          {hasChange && <PriceChange value={changePct} size="sm" className="-ml-0.5" />}
-        </div>
+        <div className="flex min-w-0 flex-col">{hasChange && <PriceChange value={changePct} size="sm" className="-ml-0.5" />}</div>
         {marketCap ? (
           <div className="flex min-w-0 flex-col items-end">
             <span className="text-[10.5px] tracking-wide text-muted-foreground uppercase">

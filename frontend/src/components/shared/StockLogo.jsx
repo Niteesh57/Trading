@@ -1,19 +1,33 @@
-﻿import { useEffect, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 
-// Logo URLs that returned an error. Remembered for the session so each missing logo is requested once,
-// not once per card / re-render.
-const FAILED_KEY = 'quantpulse_failed_logos';
-const failedLogos = new Set();
+// Logo URLs that failed to load, remembered briefly so a genuinely missing logo is not requested once per card /
+// re-render. Entries expire: a network hiccup must not turn a logo into a text monogram for the whole session.
+const FAILED_KEY = 'quantpulse_failed_logos_v2';
+const FAILED_TTL_MS = 5 * 60 * 1000;
+const RETRY_DELAY_MS = 800;
+const failedLogos = new Map(); // url -> time of failure
+
 try {
-  JSON.parse(sessionStorage.getItem(FAILED_KEY) || '[]').forEach((u) => failedLogos.add(u));
+  sessionStorage.removeItem('quantpulse_failed_logos'); // old format: never expired
+  const saved = JSON.parse(sessionStorage.getItem(FAILED_KEY) || '{}');
+  for (const [u, t] of Object.entries(saved)) if (Date.now() - t < FAILED_TTL_MS) failedLogos.set(u, t);
 } catch {
   /* storage unavailable */
 }
+
+function hasFailed(url) {
+  const t = failedLogos.get(url);
+  if (t === undefined) return false;
+  if (Date.now() - t < FAILED_TTL_MS) return true;
+  failedLogos.delete(url);
+  return false;
+}
+
 function rememberFailure(url) {
-  failedLogos.add(url);
+  failedLogos.set(url, Date.now());
   try {
-    sessionStorage.setItem(FAILED_KEY, JSON.stringify([...failedLogos].slice(-2000)));
+    sessionStorage.setItem(FAILED_KEY, JSON.stringify(Object.fromEntries([...failedLogos].slice(-2000))));
   } catch {
     /* storage unavailable */
   }
@@ -30,11 +44,19 @@ const SIZES = {
 /**
  * Company logo with a neutral monogram fallback that works in both themes.
  * Accepts `src` or `logoUrl` for compatibility with existing callers.
+ * A failed load is retried once (cache-busted) before the monogram is shown.
  */
 export function StockLogo({ symbol = '', name = '', src, logoUrl, size = 'md', className }) {
   const url = src || logoUrl || null;
-  const [failed, setFailed] = useState(() => (url ? failedLogos.has(url) : false));
-  useEffect(() => setFailed(url ? failedLogos.has(url) : false), [url]);
+  const [failed, setFailed] = useState(() => (url ? hasFailed(url) : false));
+  const [retry, setRetry] = useState(0);
+  const timer = useRef(null);
+
+  useEffect(() => {
+    setFailed(url ? hasFailed(url) : false);
+    setRetry(0);
+    return () => clearTimeout(timer.current);
+  }, [url]);
 
   const label = (symbol || name || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase();
   const sizeClass = SIZES[size] || SIZES.md;
@@ -54,12 +76,27 @@ export function StockLogo({ symbol = '', name = '', src, logoUrl, size = 'md', c
     );
   }
 
+  const handleError = () => {
+    if (retry === 0) {
+      timer.current = setTimeout(() => setRetry(1), RETRY_DELAY_MS);
+      return;
+    }
+    rememberFailure(url);
+    setFailed(true);
+  };
+
   return (
     <div className={cn('flex shrink-0 items-center justify-center overflow-hidden border bg-white', sizeClass, className)}>
-      <img src={url} alt={symbol || name} loading="lazy" onError={() => {
-          rememberFailure(url);
-          setFailed(true);
-        }} className="size-3/4 object-contain" />
+      <img
+        key={retry}
+        src={retry ? `${url}${url.includes('?') ? '&' : '?'}retry=${retry}` : url}
+        alt={symbol || name}
+        loading="lazy"
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onError={handleError}
+        className="size-3/4 object-contain"
+      />
     </div>
   );
 }
