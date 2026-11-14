@@ -1,38 +1,108 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
-  Layers,
-  BarChart2,
-  Search,
-  ChevronRight,
-  TrendingUp,
   Activity,
-  PieChart,
-  Crown,
+  BarChart2,
   Building2,
+  CalendarDays,
+  ChevronRight,
   Compass,
-  UserCheck,
-  Users,
-  Calendar,
-  Flame
+  Crown,
+  Flame,
+  Search,
+  SlidersHorizontal,
+  TrendingUp,
 } from 'lucide-react';
-import { GICS_SECTORS, computeSectorCounts } from '../utils/sectorUtils';
-import { getInvestors } from '../services/api';
-import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
+import { GICS_SECTORS, computeSectorCounts } from '@/utils/sectorUtils';
+import { getInvestors } from '@/services/api';
+import { formatCurrency, formatLargeNumber } from '@/utils/formatters';
+import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Input, Skeleton } from '@/components/ui/misc';
+import { Hint } from '@/components/shared/Hint';
+import IndexVectorLogo from './Indices/IndexVectorLogo';
 import InvestorAvatar from './Investors/InvestorAvatar';
-import { SidebarRowSkeleton } from './ui_layouts/GlassSkeleton';
+
+const INDICES = [
+  { id: 'SP500', name: 'S&P 500', symbol: 'SPX', desc: '500 US large caps' },
+  { id: 'NASDAQ100', name: 'Nasdaq', symbol: 'NDX', desc: 'Top non-financial Nasdaq names' },
+  { id: 'DJIA', name: 'Dow Jones', symbol: 'DJI', desc: '30 US blue chips' },
+  { id: 'SP400', name: 'MidCap 400', symbol: 'MID', desc: 'US mid caps' },
+  { id: 'SP600', name: 'SmallCap 600', symbol: 'SML', desc: 'US small caps' },
+];
+
+const TIERS = [
+  { code: 'MEGA', label: 'Mega cap', range: '> $200B', icon: Crown },
+  { code: 'LARGE', label: 'Large cap', range: '$10B â€“ $200B', icon: Building2 },
+  { code: 'MID', label: 'Mid cap', range: '$2B â€“ $10B', icon: BarChart2 },
+  { code: 'SMALL', label: 'Small cap', range: '$300M â€“ $2B', icon: TrendingUp },
+  { code: 'MICRO', label: 'Micro cap', range: '< $300M', icon: Activity },
+];
+
+const INVESTOR_CATEGORIES = [
+  { id: 'All', label: 'All' },
+  { id: 'Superinvestor', label: 'Superinvestors' },
+  { id: 'Institutional Investor', label: 'Institutions' },
+  { id: 'Tech Titan', label: 'Tech titans' },
+  { id: 'S&P 500 Executive', label: 'Executives' },
+  { id: 'Corporate Insider', label: 'Insiders' },
+  { id: 'Politician', label: 'Politicians' },
+  { id: 'Federal Reserve', label: 'Fed' },
+  { id: 'White House', label: 'White House' },
+  { id: 'Trump Administration', label: 'Trump admin' },
+  { id: 'Trump Family', label: 'Trump family' },
+  { id: 'Trump-Linked Company', label: 'Trump-linked cos' },
+];
+
+
+
+function SectionLabel({ children, action }) {
+  return (
+    <div className="flex h-8 items-center justify-between px-2 pt-2">
+      <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{children}</span>
+      {action}
+    </div>
+  );
+}
+
+function NavRow({ active, onClick, icon, title, subtitle, trailing, className }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-current={active ? 'true' : undefined}
+      className={cn(
+        'group flex w-full cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50',
+        active && 'bg-accent',
+        className
+      )}
+    >
+      {icon}
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className={cn('truncate text-[13px] font-medium', !active && 'text-foreground/90')}>{title}</span>
+        {subtitle && <span className="truncate text-[11px] text-muted-foreground">{subtitle}</span>}
+      </span>
+      {trailing ?? <ChevronRight className="size-3.5 text-muted-foreground/50 opacity-0 transition-opacity group-hover:opacity-100" />}
+    </button>
+  );
+}
+
+function IconTile({ icon: Icon, active }) {
+  return (
+    <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-md border bg-card text-muted-foreground', active && 'border-foreground/20 text-foreground')}>
+      <Icon className="size-3.5" />
+    </span>
+  );
+}
 
 function WatchlistSidebar({
   isOpen = true,
-  activeSymbol,
-  onSelectSymbol,
   selectedIndex = 'SP500',
   onSelectIndex,
   selectedTier = 'MEGA',
   onSelectTier,
   selectedSector = 'All',
   onSelectSector,
-  navSection = 'indices', // 'indices', 'tiers', 'investors'
-  onSetNavSection,
+  navSection = 'indices',
   onOpenUniverseView,
   selectedInvestorId = null,
   onSelectInvestor,
@@ -43,632 +113,254 @@ function WatchlistSidebar({
   universeStocks = [],
   currentView = 'indices',
   onOpenCalendarView,
-  onOpenScannerView,
-}) {
-  // Sidebar Investor Profiles State
-  const [sidebarInvestors, setSidebarInvestors] = useState([]);
-  const [sidebarInvestorsTotal, setSidebarInvestorsTotal] = useState(0);
-  const [loadingSidebarInvestors, setLoadingSidebarInvestors] = useState(false);
-  const [loadingMoreInvestors, setLoadingMoreInvestors] = useState(false);
-  const [investorSearchText, setInvestorSearchText] = useState('');
+  onOpenScannerView,}) {
+  const [investors, setInvestors] = useState([]);
+  const [investorsTotal, setInvestorsTotal] = useState(0);
+  const [loadingInvestors, setLoadingInvestors] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [investorQuery, setInvestorQuery] = useState('');
   const [investorCategory, setInvestorCategory] = useState('All');
 
-  // 1. Benchmark Indices (Option 1)
-  const indices = [
-    {
-      id: 'SP500',
-      name: 'S&P 500',
-      symbol: '^GSPC',
-      count: 500,
-      desc: 'Top 500 US Large-Caps',
-      badgeColor: '#2563eb',
-    },
-    {
-      id: 'NASDAQ100',
-      name: 'Nasdaq-100',
-      symbol: '^NDX',
-      count: 100,
-      desc: 'Top Tech & Innovation',
-      badgeColor: '#8b5cf6',
-    },
-    {
-      id: 'DJIA',
-      name: 'Dow Jones 30',
-      symbol: '^DJI',
-      count: 30,
-      desc: 'US Industrial Blue-Chips',
-      badgeColor: '#059669',
-    },
-    {
-      id: 'SP400',
-      name: 'MidCap 400',
-      symbol: '^SP400',
-      count: 400,
-      desc: 'Mid-Tier Growth Leaders',
-      badgeColor: '#d97706',
-    },
-    {
-      id: 'SP600',
-      name: 'SmallCap 600',
-      symbol: '^SP600',
-      count: 600,
-      desc: 'Emerging Small-Caps',
-      badgeColor: '#dc2626',
-    },
-  ];
+  const sectorCounts = useMemo(() => computeSectorCounts(universeStocks || []), [universeStocks]);
 
-  // 2. Market Cap Tiers (Option 2) - Professional SVG Icons with distinctive colors
-  const tiers = [
-    { code: 'MEGA', label: 'Mega-Cap', range: '>$200B', count: 67, icon: Crown, color: '#2563eb' },
-    { code: 'LARGE', label: 'Large-Cap', range: '$10B - $200B', count: 612, icon: Building2, color: '#6366f1' },
-    { code: 'MID', label: 'Mid-Cap', range: '$2B - $10B', count: 686, icon: BarChart2, color: '#059669' },
-    { code: 'SMALL', label: 'Small-Cap', range: '$300M - $2B', count: 295, icon: TrendingUp, color: '#d97706' },
-    { code: 'MICRO', label: 'Micro-Cap', range: '$50M - $300M', count: 60, icon: Activity, color: '#dc2626' },
-  ];
-
-  // Compute live counts per sector from currently active universe
-  const sectorCounts = useMemo(() => {
-    return computeSectorCounts(universeStocks || []);
-  }, [universeStocks]);
-
-
-  // Fetch investors for the "Profiles" sidebar tab
   useEffect(() => {
-    if (navSection !== 'investors') return;
+    if (navSection !== 'investors') return undefined;
     const controller = new AbortController();
-
-    async function loadSidebarInvestors() {
-      setLoadingSidebarInvestors(true);
+    const timer = setTimeout(async () => {
+      setLoadingInvestors(true);
       try {
         const res = await getInvestors(
-          {
-            category: investorCategory === 'All' ? null : investorCategory,
-            query: investorSearchText,
-            limit: 30,
-            offset: 0,
-          },
+          { category: investorCategory === 'All' ? null : investorCategory, query: investorQuery, limit: 30, offset: 0 },
           controller.signal
         );
-        setSidebarInvestors(res.investors || []);
-        setSidebarInvestorsTotal(res.total ?? (res.investors?.length || 0));
+        setInvestors(res.investors || []);
+        setInvestorsTotal(res.total ?? (res.investors?.length || 0));
       } catch (err) {
-        if (err.name !== 'AbortError') {
-          console.error('Error fetching sidebar investors:', err);
-        }
+        if (err.name !== 'AbortError') console.error('Error fetching sidebar investors:', err);
       } finally {
-        setLoadingSidebarInvestors(false);
+        setLoadingInvestors(false);
       }
-    }
-
-    const timer = setTimeout(loadSidebarInvestors, 180);
+    }, 180);
     return () => {
       controller.abort();
       clearTimeout(timer);
     };
-  }, [navSection, investorSearchText, investorCategory]);
+  }, [navSection, investorQuery, investorCategory]);
 
-  // Load more profiles on scroll
-  const loadMoreSidebarInvestors = async () => {
-    if (loadingMoreInvestors || loadingSidebarInvestors) return;
-    if (sidebarInvestors.length >= sidebarInvestorsTotal) return;
-    setLoadingMoreInvestors(true);
+  const loadMore = async () => {
+    if (loadingMore || loadingInvestors || investors.length >= investorsTotal) return;
+    setLoadingMore(true);
     try {
       const res = await getInvestors({
         category: investorCategory === 'All' ? null : investorCategory,
-        query: investorSearchText,
+        query: investorQuery,
         limit: 30,
-        offset: sidebarInvestors.length,
+        offset: investors.length,
       });
-      if (res.investors && res.investors.length > 0) {
-        setSidebarInvestors((prev) => {
-          const existing = new Set(prev.map((p) => p.investor_id));
-          const additions = res.investors.filter((p) => !existing.has(p.investor_id));
-          return [...prev, ...additions];
+      if (res.investors?.length) {
+        setInvestors((prev) => {
+          const seen = new Set(prev.map((p) => p.investor_id));
+          return [...prev, ...res.investors.filter((p) => !seen.has(p.investor_id))];
         });
-        if (res.total !== undefined) {
-          setSidebarInvestorsTotal(res.total);
-        }
+        if (res.total !== undefined) setInvestorsTotal(res.total);
       }
     } catch (err) {
       console.error('Error loading more sidebar investors:', err);
     } finally {
-      setLoadingMoreInvestors(false);
+      setLoadingMore(false);
     }
   };
 
-  const handleSidebarInvestorScroll = (e) => {
+  const onScroll = (e) => {
     const { scrollTop, scrollHeight, clientHeight } = e.currentTarget;
-    if (scrollHeight - scrollTop - clientHeight < 60) {
-      loadMoreSidebarInvestors();
-    }
+    if (scrollHeight - scrollTop - clientHeight < 80) loadMore();
+  };
+
+  const selectSector = (name) => {
+    onSelectSector?.(name);
+    onOpenUniverseView?.(name);
   };
 
   return (
-    <aside className={`modern-sidebar ${isOpen ? '' : 'collapsed'}`}>
-      {/* Pane Content based on active section */}
-      <div className="sidebar-scrollable-pane">
-        {/* ================= OPTION 1: INDICES ================= */}
+    <aside
+      aria-label="Sidebar"
+      data-open={isOpen}
+      className={cn(
+        'fixed top-14 bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 z-30 flex w-72 max-w-[85vw] shrink-0 flex-col border-r bg-sidebar/85 text-sidebar-foreground shadow-float backdrop-blur-xl backdrop-saturate-150 transition-[translate,margin] duration-300 ease-(--ease-mac)',
+        'lg:static lg:bottom-auto lg:z-auto lg:w-64 lg:max-w-none lg:shadow-none',
+        isOpen ? 'translate-x-0' : '-translate-x-full lg:-ml-64 lg:translate-x-0'
+      )}
+    >
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3" onScroll={navSection === 'investors' ? onScroll : undefined}>
         {navSection === 'indices' && (
-          <div className="sidebar-section-content">
-            <div className="sidebar-section-header">
-              <span className="section-title">Benchmark Indices</span>
-              <span className="section-hint">Click to explore universe</span>
-            </div>
-
-            <div className="indices-nav-list">
-              {indices.map((idx) => {
-                const isSelected = selectedIndex === idx.id;
-                return (
-                  <div
-                    key={idx.id}
-                    className={`index-nav-card ${isSelected ? 'active' : ''}`}
-                    onClick={() => {
-                      onSelectIndex(idx.id);
-                    }}
-                  >
-                    <div className="index-card-left">
-                      <div
-                        className="index-color-bar"
-                        style={{ backgroundColor: idx.badgeColor }}
-                      />
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                          <span className="index-name">{idx.name}</span>
-                          <span className="index-ticker-tag">{idx.symbol}</span>
-                        </div>
-                        <div className="index-desc">{idx.desc}</div>
-                      </div>
-                    </div>
-
-                    <div className="index-card-right">
-                      <ChevronRight size={14} className="index-chevron" />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* Market Events Calendar Option (Visible under Indices) */}
-            <div className="sidebar-section-header" style={{ marginTop: '1.25rem' }}>
-              <span className="section-title">Market Events</span>
-            </div>
-
-            <div
-              className={`index-nav-card calendar-nav-card ${currentView === 'calendar' ? 'active' : ''}`}
-              onClick={() => {
-                if (onOpenCalendarView) onOpenCalendarView();
-              }}
-              style={{
-                cursor: 'pointer',
-                borderColor: currentView === 'calendar' ? '#ffffff' : '#222227',
-                background: currentView === 'calendar' ? '#18181d' : '#0e0e12',
-              }}
-            >
-              <div className="index-card-left">
-                <div
-                  className="index-color-bar"
-                  style={{ backgroundColor: currentView === 'calendar' ? '#ffffff' : '#3f3f46' }}
+          <>
+            <SectionLabel>Benchmark indices</SectionLabel>
+            <div className="flex flex-col gap-0.5">
+              {INDICES.map((idx) => (
+                <NavRow
+                  key={idx.id}
+                  active={selectedIndex === idx.id && currentView === 'universe'}
+                  onClick={() => onSelectIndex?.(idx.id)}
+                  icon={<IndexVectorLogo indexId={idx.id} size="sm" />}
+                  title={idx.name}
+                  subtitle={idx.desc}
                 />
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                  <div
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 8,
-                      background: currentView === 'calendar' ? '#ffffff' : '#1a1a20',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: currentView === 'calendar' ? '#000000' : '#ffffff',
-                    }}
-                  >
-                    <Calendar size={17} />
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span className="index-name">Events & Market News</span>
-                    </div>
-                    <div className="index-desc">Calendar, Macro & Live News</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="index-card-right">
-                <ChevronRight size={14} className="index-chevron" />
-              </div>
-            </div>
-
-            {/* Morning Momentum Scanner Navigation Card */}
-            <div
-              className={`index-nav-card scanner-nav-card ${currentView === 'scanner' ? 'active' : ''}`}
-              onClick={() => {
-                if (onOpenScannerView) onOpenScannerView();
-              }}
-              style={{
-                cursor: 'pointer',
-                marginTop: '0.5rem',
-                borderColor: currentView === 'scanner' ? '#f59e0b' : undefined,
-                background: currentView === 'scanner' ? 'rgba(245, 158, 11, 0.08)' : undefined,
-              }}
-            >
-              <div className="index-card-left">
-                <div
-                  className="index-color-bar"
-                  style={{ backgroundColor: '#f59e0b' }}
-                />
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                  <div
-                    style={{
-                      width: 32,
-                      height: 32,
-                      borderRadius: 8,
-                      background: 'rgba(245, 158, 11, 0.12)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      color: '#f59e0b',
-                    }}
-                  >
-                    <Flame size={17} />
-                  </div>
-                  <div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span className="index-name">Morning Scanner</span>
-                      <span
-                        style={{
-                          fontSize: '0.6rem',
-                          fontWeight: 800,
-                          padding: '1px 5px',
-                          borderRadius: '4px',
-                          background: 'rgba(245, 158, 11, 0.15)',
-                          color: '#d97706',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.04em',
-                        }}
-                      >
-                        LIVE
-                      </span>
-                    </div>
-                    <div className="index-desc">RVOL, VWAP & Breakouts</div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="index-card-right">
-                <ChevronRight size={14} className="index-chevron" />
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ================= OPTION 2: MARKET TIERS & SECTORS ================= */}
-        {navSection === 'tiers' && (
-          <div className="sidebar-section-content">
-            <div className="sidebar-section-header">
-              <span className="section-title">Market Capitalization</span>
-              <span className="section-hint">Filtered by Cap Tier</span>
-            </div>
-
-            <div className="tiers-nav-list">
-              {tiers.map((t) => {
-                const isSelected = selectedTier === t.code;
-                const IconComponent = t.icon;
-                return (
-                  <div
-                    key={t.code}
-                    className={`tier-nav-card ${isSelected ? 'active' : ''}`}
-                    onClick={() => {
-                      if (onSelectTier) onSelectTier(t.code);
-                      if (onOpenUniverseView) onOpenUniverseView();
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-                      <div
-                        style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 8,
-                          backgroundColor: `${t.color}15`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        <IconComponent size={17} color={t.color} />
-                      </div>
-                      <div>
-                        <div className="tier-name">{t.label}</div>
-                        <div className="tier-range">{t.range}</div>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <span className="index-count-pill">{t.count}</span>
-                      <ChevronRight size={14} className="index-chevron" />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            {/* GICS Industry Sectors List with Live Counts & Instant Filtering */}
-            <div className="sidebar-section-header" style={{ marginTop: '1.25rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                <Compass size={14} color="var(--primary)" />
-                <span className="section-title">GICS Industry Sectors</span>
-              </div>
-              {selectedSector !== 'All' && (
-                <button
-                  className="sidebar-reset-btn"
-                  onClick={() => {
-                    if (onSelectSector) onSelectSector('All');
-                    if (onOpenUniverseView) onOpenUniverseView('All');
-                  }}
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-
-            <div className="sectors-nav-list">
-              {/* All Sectors Option */}
-              <button
-                className={`sidebar-sector-nav-card ${selectedSector === 'All' ? 'active' : ''}`}
-                onClick={() => {
-                  if (onSelectSector) onSelectSector('All');
-                  if (onOpenUniverseView) onOpenUniverseView('All');
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                  <div className="sector-icon-box" style={{ backgroundColor: 'rgba(37, 99, 235, 0.1)' }}>
-                    <Compass size={14} color="#2563eb" />
-                  </div>
-                  <span className="sector-card-label">All Sectors</span>
-                </div>
-                <span className="sector-count-pill">{universeStocks?.length || 0}</span>
-              </button>
-
-              {/* 11 Official GICS Sectors with dedicated Lucide SVG icons */}
-              {GICS_SECTORS.map((sec) => {
-                const count = sectorCounts[sec.name] || 0;
-                const isActive = selectedSector === sec.name;
-                const IconComponent = sec.icon;
-
-                return (
-                  <button
-                    key={sec.id}
-                    className={`sidebar-sector-nav-card ${isActive ? 'active' : ''}`}
-                    onClick={() => {
-                      if (onSelectSector) onSelectSector(sec.name);
-                      if (onOpenUniverseView) onOpenUniverseView(sec.name);
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
-                      <div
-                        className="sector-icon-box"
-                        style={{ backgroundColor: sec.bgColor }}
-                      >
-                        <IconComponent size={14} color={sec.color} />
-                      </div>
-                      <span className="sector-card-label">{sec.name}</span>
-                    </div>
-                    {count > 0 && (
-                      <span className="sector-count-pill">{count}</span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-
-        {/* ================= OPTION 4: INDIVIDUAL PROFILES ================= */}
-        {navSection === 'investors' && (
-          <div className="sidebar-section-content">
-            <div className="sidebar-section-header">
-              <span className="section-title">Individual Profiles</span>
-              <span className="section-hint">CEOs, Insiders & Portfolios</span>
-            </div>
-
-            {/* Quick Explore All button */}
-            <button
-              onClick={() => {
-                if (onOpenInvestorsView) onOpenInvestorsView();
-              }}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '6px',
-                padding: '7px 10px',
-                borderRadius: '8px',
-                background: '#141418',
-                border: '1px solid #27272a',
-                color: '#ffffff',
-                fontSize: '0.74rem',
-                fontWeight: 700,
-                cursor: 'pointer',
-                marginBottom: '0.65rem',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Users size={13} />
-              <span>Explore All Profiles ({sidebarInvestorsTotal || '1,500+'})</span>
-            </button>
-
-            {/* Search */}
-            <div className="sidebar-search-box" style={{ marginBottom: '6px' }}>
-              <Search size={13} className="sidebar-search-icon" />
-              <input
-                type="text"
-                placeholder="Search investor, org, ticker..."
-                value={investorSearchText}
-                onChange={(e) => setInvestorSearchText(e.target.value)}
-                className="sidebar-search-input"
-              />
-            </div>
-
-            {/* Category filter pills in sidebar */}
-            <div style={{ display: 'flex', gap: '4px', overflowX: 'auto', paddingBottom: '6px', marginBottom: '6px' }}>
-              {[
-                { id: 'All', label: 'All' },
-                { id: 'Trump Administration', label: 'Trump Admin' },
-                { id: 'Trump Family', label: 'Trump Family' },
-                { id: 'Federal Reserve', label: 'Fed' },
-                { id: 'Institutional Investor', label: 'Institutions' },
-                { id: 'Trump-Linked Company', label: 'Trump Cos' },
-                { id: 'Politician', label: 'Politicians' },
-                { id: 'S&P 500 Executive', label: 'Execs' },
-                { id: 'Corporate Insider', label: 'Insiders' },
-                { id: 'White House', label: 'White House' },
-                { id: 'Tech Titan', label: 'Tech Titans' },
-                { id: 'Superinvestor', label: 'Superinvestors' },
-              ].map((cat) => (
-                <button
-                  key={cat.id}
-                  onClick={() => setInvestorCategory(cat.id)}
-                  style={{
-                    fontSize: '0.66rem',
-                    padding: '2px 7px',
-                    borderRadius: '6px',
-                    border: '1px solid',
-                    borderColor: investorCategory === cat.id ? '#ffffff' : '#27272a',
-                    background: investorCategory === cat.id ? '#ffffff' : '#141418',
-                    color: investorCategory === cat.id ? '#000000' : '#a1a1aa',
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {cat.label}
-                </button>
               ))}
             </div>
 
-            {/* Investor list with infinite scroll */}
-            <div
-              className="sidebar-stock-rows"
-              onScroll={handleSidebarInvestorScroll}
-              style={{ maxHeight: (currentView === 'calendar' || currentView === 'investors' || navSection === 'investors') ? 'calc(100vh - 195px)' : 'calc(100vh - 290px)', overflowY: 'auto' }}
-            >
-              {loadingSidebarInvestors ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  {Array.from({ length: 8 }).map((_, i) => (
-                    <SidebarRowSkeleton key={i} />
-                  ))}
-                </div>
-              ) : sidebarInvestors.length === 0 ? (
-                <div className="sidebar-loading-text">No profiles found</div>
-              ) : (
-                <>
-                  {sidebarInvestors.map((inv) => {
-                    const isSelected = selectedInvestorId === inv.investor_id;
-                    return (
-                      <div
-                        key={inv.investor_id}
-                        className={`sidebar-stock-row ${isSelected ? 'active' : ''}`}
-                        onClick={() => {
-                          if (onSelectInvestor) onSelectInvestor(inv.investor_id);
-                        }}
-                        style={{ padding: '8px 10px' }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
-                          <InvestorAvatar
-                            photoUrl={inv.photo_url}
-                            name={inv.name}
-                            companySymbol={inv.company_symbol}
-                            size={28}
-                            borderRadius={7}
-                            fontSize="0.66rem"
-                          />
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {inv.name}
-                            </div>
-                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {inv.role || inv.organization || inv.category}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{ textAlign: 'right', flexShrink: 0 }}>
-                          <div style={{ fontSize: '0.74rem', fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
-                            {inv.total_portfolio_value ? formatLargeNumber(inv.total_portfolio_value) : '—'}
-                          </div>
-                          {inv.company_symbol && (
-                            <span style={{ fontSize: '0.64rem', color: 'var(--primary)', fontWeight: 700 }}>
-                              {inv.company_symbol}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-
-                  {loadingMoreInvestors && (
-                    <div style={{ padding: '8px', textAlign: 'center', fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                      Loading more profiles...
-                    </div>
-                  )}
-
-                  {!loadingMoreInvestors && sidebarInvestors.length > 0 && sidebarInvestors.length >= sidebarInvestorsTotal && (
-                    <div style={{ padding: '8px', textAlign: 'center', fontSize: '0.66rem', color: 'var(--text-subtle)' }}>
-                      All {sidebarInvestorsTotal} profiles loaded
-                    </div>
-                  )}
-                </>
-              )}
+            <SectionLabel>Tools</SectionLabel>
+            <div className="flex flex-col gap-0.5">
+              <NavRow
+                active={currentView === 'calendar'}
+                onClick={onOpenCalendarView}
+                icon={<IconTile icon={CalendarDays} active={currentView === 'calendar'} />}
+                title="Events & news"
+                subtitle="Earnings, macro and headlines"
+              />
+              <NavRow
+                active={currentView === 'scanner'}
+                onClick={onOpenScannerView}
+                icon={<IconTile icon={Flame} active={currentView === 'scanner'} />}
+                title="Morning scanner"
+                subtitle="Relative volume, VWAP, breakouts"
+              />
             </div>
-          </div>
+          </>
+        )}
+
+        {navSection === 'tiers' && (
+          <>
+            <SectionLabel>
+              <Hint id="cap_tier">Market cap</Hint>
+            </SectionLabel>
+            <div className="flex flex-col gap-0.5">
+              {TIERS.map((t) => (
+                <NavRow
+                  key={t.code}
+                  active={selectedTier === t.code}
+                  onClick={() => {
+                    onSelectTier?.(t.code);
+                    onOpenUniverseView?.();
+                  }}
+                  icon={<IconTile icon={t.icon} active={selectedTier === t.code} />}
+                  title={t.label}
+                  subtitle={t.range}
+                />
+              ))}
+            </div>
+
+            <SectionLabel
+              action={
+                selectedSector !== 'All' && (
+                  <button type="button" onClick={() => selectSector('All')} className="cursor-pointer text-[11px] font-medium text-muted-foreground hover:text-foreground">
+                    Reset
+                  </button>
+                )
+              }
+            >
+              <Hint id="sector">Sectors</Hint>
+            </SectionLabel>
+            <div className="flex flex-col gap-0.5">
+              <NavRow
+                active={selectedSector === 'All'}
+                onClick={() => selectSector('All')}
+                icon={<IconTile icon={Compass} active={selectedSector === 'All'} />}
+                title="All sectors"
+                trailing={<span className="font-mono text-[11px] text-muted-foreground">{universeStocks?.length || 0}</span>}
+              />
+              {GICS_SECTORS.map((sec) => (
+                <NavRow
+                  key={sec.id}
+                  active={selectedSector === sec.name}
+                  onClick={() => selectSector(sec.name)}
+                  icon={<IconTile icon={sec.icon} active={selectedSector === sec.name} />}
+                  title={sec.name}
+                  trailing={sectorCounts[sec.name] ? <span className="font-mono text-[11px] text-muted-foreground">{sectorCounts[sec.name]}</span> : <span />}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        {navSection === 'investors' && (
+          <>
+            <SectionLabel
+              action={
+                <button type="button" onClick={onOpenInvestorsView} className="cursor-pointer text-[11px] font-medium text-muted-foreground hover:text-foreground">
+                  View all
+                </button>
+              }
+            >
+              Profiles {investorsTotal ? `Â· ${investorsTotal.toLocaleString()}` : ''}
+            </SectionLabel>
+            <div className="relative mb-2 px-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
+              <Input value={investorQuery} onChange={(e) => setInvestorQuery(e.target.value)} placeholder="Name, organization or ticker" className="h-8 pl-8 text-[13px]" />
+            </div>
+            <div className="mb-2 flex flex-wrap gap-1 px-1">
+              {INVESTOR_CATEGORIES.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setInvestorCategory(c.id)}
+                  className={cn(
+                    'h-6 cursor-pointer rounded-md border px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground',
+                    investorCategory === c.id && 'border-foreground bg-foreground text-background hover:text-background'
+                  )}
+                >
+                  {c.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-col gap-0.5">
+              {loadingInvestors ? (
+                Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-11 w-full" />)
+              ) : investors.length === 0 ? (
+                <p className="px-2 py-6 text-center text-[13px] text-muted-foreground">No profiles found</p>
+              ) : (
+                investors.map((inv) => (
+                  <NavRow
+                    key={inv.investor_id}
+                    active={selectedInvestorId === inv.investor_id}
+                    onClick={() => onSelectInvestor?.(inv.investor_id)}
+                    icon={<InvestorAvatar photoUrl={inv.photo_url} name={inv.name} companySymbol={inv.company_symbol} size="sm" />}
+                    title={inv.name}
+                    subtitle={inv.role || inv.organization || inv.category}
+                    trailing={
+                      <span className="shrink-0 text-right font-mono text-[11px] text-muted-foreground">
+                        {inv.total_portfolio_value ? formatLargeNumber(inv.total_portfolio_value) : inv.company_symbol || ''}
+                      </span>
+                    }
+                  />
+                ))
+              )}
+              {loadingMore && <p className="py-2 text-center text-[11px] text-muted-foreground">Loading moreâ€¦</p>}
+            </div>
+          </>
         )}
       </div>
 
-      {/* Bottom Indicator Quick Access Card — ONLY rendered on Stock Graph / Ticker Page */}
       {currentView === 'ticker' && (
-        <div className="sidebar-bottom-indicator-card">
-          <div className="bottom-ind-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
-              <Activity size={14} color="var(--primary)" />
-              <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                Technical Signals
-              </span>
-            </div>
-            <button
-              className="bottom-ind-modal-trigger"
-              onClick={onOpenIndicatorModal}
-              title="Open Technical Indicators"
-            >
-              <span>Indicators</span>
-            </button>
+        <div className="border-t p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Signals</span>
+            <Hint id="indicators" asChild>
+              <Button variant="outline" size="xs" onClick={onOpenIndicatorModal}>
+                <SlidersHorizontal />
+                Indicators{activeIndicatorsCount ? ` Â· ${activeIndicatorsCount}` : ''}
+              </Button>
+            </Hint>
           </div>
-
-          {/* Live signals preview */}
-          <div className="bottom-ind-signals-grid">
-            <div className="bottom-ind-cell">
-              <span className="ind-cell-label">RSI (14)</span>
-              <span className="ind-cell-val" style={{ color: '#8b5cf6' }}>
-                {stockSignals.rsi_value ? stockSignals.rsi_value.toFixed(1) : '—'}
-              </span>
-            </div>
-            <div className="bottom-ind-cell">
-              <span className="ind-cell-label">MACD</span>
-              <span className="ind-cell-val" style={{ color: (stockSignals.macd || 0) >= 0 ? '#22c55e' : '#ef4444' }}>
-                {stockSignals.macd !== undefined && stockSignals.macd !== null ? stockSignals.macd.toFixed(2) : '—'}
-              </span>
-            </div>
-            <div className="bottom-ind-cell">
-              <span className="ind-cell-label">ATR (14)</span>
-              <span className="ind-cell-val" style={{ color: '#ec4899' }}>
-                {stockSignals.atr ? formatCurrency(stockSignals.atr) : '—'}
-              </span>
-            </div>
-            <div className="bottom-ind-cell">
-              <span className="ind-cell-label">ADR (14)</span>
-              <span className="ind-cell-val" style={{ color: '#06b6d4' }}>
-                {stockSignals.adr ? formatCurrency(stockSignals.adr) : '—'}
-              </span>
-            </div>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2">
+            <Signal label="RSI 14" hint="rsi" value={stockSignals.rsi_value != null ? stockSignals.rsi_value.toFixed(1) : null} />
+            <Signal
+              label="MACD"
+              hint="macd"
+              value={stockSignals.macd != null ? stockSignals.macd.toFixed(2) : null}
+              tone={stockSignals.macd != null ? (stockSignals.macd >= 0 ? 'text-gain' : 'text-loss') : undefined}
+            />
+            <Signal label="ATR 14" hint="atr" value={stockSignals.atr ? formatCurrency(stockSignals.atr) : null} />
+            <Signal label="ADR 14" body="Average daily range: typical high-to-low move per day over 14 days." value={stockSignals.adr ? formatCurrency(stockSignals.adr) : null} />
           </div>
         </div>
       )}
@@ -676,5 +368,17 @@ function WatchlistSidebar({
   );
 }
 
-export default React.memo(WatchlistSidebar);
+function Signal({ label, hint, body, value, tone }) {
+  return (
+    <div className="flex items-center justify-between rounded-md bg-muted/60 px-2 py-1.5">
+      <span className="text-[11px] text-muted-foreground">
+        <Hint id={hint} body={body} label={body ? label : undefined}>
+          {label}
+        </Hint>
+      </span>
+      <span className={cn('font-mono text-xs font-medium', tone)}>{value ?? 'â€”'}</span>
+    </div>
+  );
+}
 
+export default memo(WatchlistSidebar);

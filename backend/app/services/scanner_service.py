@@ -1,25 +1,26 @@
 import time
 import math
 import logging
+import threading
 from datetime import datetime, timezone
 from typing import Dict, List, Any, Optional
 import pandas as pd
 import numpy as np
 import yfinance as yf
 
-from .yfinance_service import get_from_cache, set_in_cache, clean_val, sanitize_for_json
-from ..db.database import get_stocks_by_tier, get_stock_profile
+from .yfinance_service import clean_val, sanitize_for_json
+from ..db.database import get_stocks_by_tier, get_stock_profiles
 
 logger = logging.getLogger(__name__)
 
-CACHE_TTL_SCANNER = 60  # 1 minute cache for real-time responsiveness
+CACHE_TTL_SCANNER = 60  # seconds
 
 # Core momentum universe of highly liquid US growth, mega-cap & day-trading favorites
 DEFAULT_MOMENTUM_UNIVERSE = [
     # Mega-Cap Tech & Semis
     "NVDA", "AAPL", "MSFT", "AMZN", "META", "GOOGL", "TSLA", "AVGO", "AMD", "QCOM", "ARM", "MU", "INTC", "SMCI",
     # High-Beta & Growth Momentum
-    "PLTR", "COIN", "MSTR", "HOOD", "SOFI", "UBER", "ABNB", "NFLX", "SNOW", "SHOP", "DKNG", "ROKU", "CRWD", "PANW",
+    "PLTR", "COIN", "MSTR", "HOOD", "SOFI", "UBER", "ABNB", "NFLX", "SNOW", "SHOP", "DKNG", "CRWD", "PANW",
     # Liquid Market Leaders & Cyclicals
     "LLY", "JPM", "V", "MA", "BA", "CAT", "DIS", "XOM", "CVX", "BABA", "NIO",
     # Index Benchmark
@@ -220,17 +221,32 @@ def calculate_stock_momentum(
     }
 
 
+# One cached result serves /morning, /rvol and /breakouts (each just takes its own slice).
+# The lock makes simultaneous requests share a single Yahoo download instead of starting one each.
+_FULL_LIMIT = 100
+_SCAN_LOCK = threading.Lock()
+_scan_cache: Dict[str, Any] = {"payload": None, "at": 0.0}
+
+
 def get_morning_scanner_data(limit: int = 35, force_refresh: bool = False) -> Dict[str, Any]:
+    """Morning scanner results. Runs only when someone asks for it; cached for CACHE_TTL_SCANNER seconds."""
+    with _SCAN_LOCK:
+        fresh = time.time() - _scan_cache["at"] < CACHE_TTL_SCANNER
+        if _scan_cache["payload"] is None or force_refresh or not fresh:
+            payload = _compute_morning_scanner(_FULL_LIMIT)
+            if payload.get("stocks"):  # never cache a failed/empty result
+                _scan_cache["payload"] = payload
+                _scan_cache["at"] = time.time()
+            else:
+                return payload
+        payload = _scan_cache["payload"]
+    return {**payload, "stocks": payload["stocks"][:limit]}
+
+def _compute_morning_scanner(limit: int = 35) -> Dict[str, Any]:
     """
     Fetch 1-minute intraday data across the momentum universe and calculate complete
     gap %, RVOL, VWAP position, ORB breakout status, and composite rank scores.
     """
-    cache_key = f"morning_scanner_v1_{limit}"
-    if not force_refresh:
-        cached = get_from_cache(cache_key)
-        if cached:
-            return cached
-
     # Build active universe: DEFAULT_MOMENTUM_UNIVERSE + Top mega caps from local DB
     universe = list(DEFAULT_MOMENTUM_UNIVERSE)
     try:
@@ -298,6 +314,13 @@ def get_morning_scanner_data(limit: int = 35, force_refresh: bool = False) -> Di
 
     results: List[Dict[str, Any]] = []
 
+    # One query for all profiles instead of one per symbol.
+    try:
+        profiles = get_stock_profiles(universe)
+    except Exception as e:
+        logger.warning(f"Scanner profile lookup failed: {e}")
+        profiles = {}
+
     for sym in universe:
         if sym in ("SPY", "QQQ", "IWM"):
             continue  # Keep indices out of individual stock rankings
@@ -310,7 +333,7 @@ def get_morning_scanner_data(limit: int = 35, force_refresh: bool = False) -> Di
             else:
                 continue
 
-            profile = get_stock_profile(sym)
+            profile = profiles.get(sym)
             calc = calculate_stock_momentum(sym, df_sym, prev_date, today_date, spy_change, profile)
             if calc:
                 results.append(calc)
@@ -342,6 +365,4 @@ def get_morning_scanner_data(limit: int = 35, force_refresh: bool = False) -> Di
         "stocks": results[:limit],
     }
 
-    sanitized_payload = sanitize_for_json(final_payload)
-    set_in_cache(cache_key, sanitized_payload, CACHE_TTL_SCANNER)
-    return sanitized_payload
+    return sanitize_for_json(final_payload)

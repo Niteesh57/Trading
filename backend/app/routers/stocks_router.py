@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Optional
+from ..core.security import get_current_user
 from ..db.database import (
     search_stocks,
     get_indices,
@@ -9,7 +10,11 @@ from ..db.database import (
     get_stock_profile
 )
 
-router = APIRouter(prefix="/api/stocks", tags=["Stocks Database"])
+router = APIRouter(
+    prefix="/api/stocks",
+    tags=["Stocks Database"],
+    dependencies=[Depends(get_current_user)]
+)
 
 @router.get("/search")
 def search_stocks_endpoint(
@@ -26,7 +31,7 @@ def search_stocks_endpoint(
 
 @router.get("/indices")
 def get_indices_endpoint():
-    """List benchmark indices (S&P 500, Nasdaq 100, Dow 30, S&P 400, S&P 600) with counts."""
+    """List benchmark indices (S&P 500, Nasdaq, Dow 30, S&P 400, S&P 600) with counts."""
     indices = get_indices()
     return {"indices": indices}
 

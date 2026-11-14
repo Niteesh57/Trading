@@ -61,3 +61,13 @@ test_*
 verify_*
 test*
 .gemini*
+supabase/*
+scripts
+migration
+.kiro
+
+# Frontend source folders that the Python patterns above (lib/, parts/, scripts) would otherwise hide
+!frontend/src/lib/
+!frontend/src/**/parts/
+!frontend/scripts/
+video

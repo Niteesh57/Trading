@@ -1,5 +1,5 @@
 /**
- * Real-time WebSocket Client for QuantPulse Live Market Stream.
+ * Real-time WebSocket Client for Advanced Formula Live Market Stream.
  * Handles auto-reconnect with exponential backoff, subscription multiplexing,
  * heartbeat keep-alives, and multi-subscriber dispatching.
  */
@@ -15,6 +15,7 @@ class LiveSocketService {
     this.reconnectTimer = null;
     this.pingTimer = null;
     this.marketStatus = null;
+    this.retryTimers = new Map(); // symbol -> timeout for "market closed" re-subscribes
 
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
@@ -49,15 +50,19 @@ class LiveSocketService {
     this._setConnectionState('connecting');
     const url = this.getWsUrl();
 
+    let ws;
     try {
-      this.ws = new WebSocket(url);
+      ws = new WebSocket(url);
+      this.ws = ws;
     } catch (err) {
       console.warn('[LiveSocket] WebSocket creation failed:', err);
       this._scheduleReconnect();
       return;
     }
 
+    // Handlers of a replaced socket (e.g. one that was still CLOSING) must not touch the current state.
     this.ws.onopen = () => {
+      if (this.ws !== ws) return;
       this._setConnectionState('connected');
       this.reconnectAttempts = 0;
       this._startHeartbeat();
@@ -71,6 +76,7 @@ class LiveSocketService {
     };
 
     this.ws.onmessage = (event) => {
+      if (this.ws !== ws) return;
       try {
         const data = JSON.parse(event.data);
         this._handleMessage(data);
@@ -84,6 +90,7 @@ class LiveSocketService {
     };
 
     this.ws.onclose = () => {
+      if (this.ws !== ws) return;
       this._setConnectionState('disconnected');
       this._stopHeartbeat();
       this._scheduleReconnect();
@@ -159,6 +166,10 @@ class LiveSocketService {
       return;
     }
 
+    // The hub refuses subscriptions while the market is closed and never retries on its own:
+    // ask again later so the stream starts when the market opens without a page reload.
+    if (msg.type === 'market_status' && msg.symbol && msg.is_live === false) this._retrySubscribeLater(msg.symbol);
+
     // Ticks or Market Status updates for a specific symbol
     const symbol = msg.symbol;
     if (symbol && this.listeners.has(symbol)) {
@@ -171,6 +182,16 @@ class LiveSocketService {
         }
       }
     }
+  }
+
+  _retrySubscribeLater(symbol, delayMs = 60000) {
+    const sym = String(symbol).trim().toUpperCase();
+    if (this.retryTimers.has(sym)) return;
+    const timer = setTimeout(() => {
+      this.retryTimers.delete(sym);
+      if (this.listeners.get(sym)?.size > 0) this._send({ action: 'subscribe', symbol: sym });
+    }, delayMs);
+    this.retryTimers.set(sym, timer);
   }
 
   /**
@@ -215,6 +236,8 @@ class LiveSocketService {
 
       if (callbacks.size === 0) {
         this.listeners.delete(cleanSym);
+        clearTimeout(this.retryTimers.get(cleanSym));
+        this.retryTimers.delete(cleanSym);
         this._send({ action: 'unsubscribe', symbol: cleanSym });
       }
     }

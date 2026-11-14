@@ -1,23 +1,100 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
-import {
-  Newspaper,
-  Radio,
-  ExternalLink,
-  Clock,
-  RotateCw,
-  Search,
-  Filter,
-  ArrowUpRight,
-  ChevronDown
-} from 'lucide-react';
-import { getMarketNews } from '../../services/api';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, Newspaper, RotateCw, Search, X } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { getMarketNews } from '@/services/api';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input, Spinner } from '@/components/ui/misc';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { EmptyState, ErrorState, Hint, SkeletonRows } from '@/components/shared';
 
 const NEWS_CATEGORIES = [
-  { id: 'general', label: 'Top Market News', badge: 'Macro' },
-  { id: 'merger', label: 'M&A & Deals', badge: 'Mergers' },
-  { id: 'crypto', label: 'Crypto & Web3', badge: 'Digital Assets' },
-  { id: 'forex', label: 'Forex & FX', badge: 'Currencies' },
+  { id: 'general', label: 'General' },
+  { id: 'merger', label: 'M&A' },
+  { id: 'crypto', label: 'Crypto' },
+  { id: 'forex', label: 'Forex' },
 ];
+
+function NewsThumb({ src, alt }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return (
+    <img
+      src={src}
+      alt={alt}
+      loading="lazy"
+      onError={() => setFailed(true)}
+      className="hidden size-16 shrink-0 rounded-lg border bg-muted object-cover sm:block"
+    />
+  );
+}
+
+const NewsItem = memo(function NewsItem({ article, onSelectStock }) {
+  const hasImage = Boolean(article.image && article.image.startsWith('http'));
+  const symbols = article.related_symbols || [];
+  return (
+    <li className="flex gap-4 py-3.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+          <span className="font-medium text-foreground">{article.source}</span>
+          {article.time_ago && (
+            <>
+              <span aria-hidden="true">·</span>
+              <span>{article.time_ago}</span>
+            </>
+          )}
+          {article.category && (
+            <Badge variant="outline" className="capitalize">
+              {article.category}
+            </Badge>
+          )}
+        </div>
+
+        <a
+          href={article.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="line-clamp-2 rounded-sm text-[14px] leading-snug font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+        >
+          {article.headline}
+        </a>
+
+        {article.summary && <p className="line-clamp-2 text-[13px] text-muted-foreground">{article.summary}</p>}
+
+        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          {symbols.map((sym, i) =>
+            onSelectStock ? (
+              <Badge key={`${sym}-${i}`} variant="outline" asChild>
+                <button
+                  type="button"
+                  onClick={() => onSelectStock(sym)}
+                  className="cursor-pointer font-mono text-foreground hover:bg-accent"
+                >
+                  {sym}
+                </button>
+              </Badge>
+            ) : (
+              <Badge key={`${sym}-${i}`} variant="outline" className="font-mono">
+                {sym}
+              </Badge>
+            )
+          )}
+          <a
+            href={article.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="ml-auto inline-flex items-center gap-0.5 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            Read
+            <ArrowUpRight className="size-3.5" />
+          </a>
+        </div>
+      </div>
+      {hasImage && <NewsThumb src={article.image} alt="" />}
+    </li>
+  );
+});
 
 export default function MarketNewsFeed({ onSelectStock }) {
   const [activeCategory, setActiveCategory] = useState('general');
@@ -31,10 +108,8 @@ export default function MarketNewsFeed({ onSelectStock }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState(null);
 
-  const observerRef = useRef(null);
   const loadMoreSentinelRef = useRef(null);
 
-  // Fetch news from backend Finnhub proxy
   const fetchNews = useCallback(async (cat, pageNum, append = false, forceRefresh = false) => {
     if (pageNum === 1) {
       if (forceRefresh) setIsRefreshing(true);
@@ -45,30 +120,22 @@ export default function MarketNewsFeed({ onSelectStock }) {
     setError(null);
 
     try {
-      const data = await getMarketNews({
-        category: cat,
-        page: pageNum,
-        limit: 12,
-        refresh: forceRefresh,
-      });
-
+      const data = await getMarketNews({ category: cat, page: pageNum, limit: 12, refresh: forceRefresh });
       const newItems = data.items || [];
       if (append) {
         setArticles((prev) => {
           const existingIds = new Set(prev.map((a) => a.id));
-          const uniqueNew = newItems.filter((a) => !existingIds.has(a.id));
-          return [...prev, ...uniqueNew];
+          return [...prev, ...newItems.filter((a) => !existingIds.has(a.id))];
         });
       } else {
         setArticles(newItems);
       }
-
       setPage(data.page || pageNum);
       setTotal(data.total || newItems.length);
       setHasMore(data.has_more ?? false);
     } catch (err) {
       console.error('Failed to load market news:', err);
-      setError('Unable to load market news. Please check connection and try again.');
+      setError('Check your connection and try again.');
     } finally {
       setLoading(false);
       setLoadingMore(false);
@@ -76,274 +143,139 @@ export default function MarketNewsFeed({ onSelectStock }) {
     }
   }, []);
 
-  // When category changes, reset to page 1
   useEffect(() => {
     fetchNews(activeCategory, 1, false, false);
   }, [activeCategory, fetchNews]);
 
-  // Load next page
   const handleLoadMore = useCallback(() => {
     if (loading || loadingMore || !hasMore) return;
     fetchNews(activeCategory, page + 1, true, false);
   }, [activeCategory, page, loading, loadingMore, hasMore, fetchNews]);
 
-  // Manual refresh
-  const handleRefresh = () => {
-    fetchNews(activeCategory, 1, false, true);
-  };
+  const handleRefresh = useCallback(() => fetchNews(activeCategory, 1, false, true), [activeCategory, fetchNews]);
 
-  // Infinite scroll intersection observer
+  // Infinite scroll
   useEffect(() => {
     if (!hasMore || loading || loadingMore) return;
-
     const sentinel = loadMoreSentinelRef.current;
     if (!sentinel) return;
-
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting) {
-          handleLoadMore();
-        }
+        if (entries[0].isIntersecting) handleLoadMore();
       },
       { rootMargin: '300px' }
     );
-
     observer.observe(sentinel);
-    observerRef.current = observer;
-
     return () => observer.disconnect();
   }, [hasMore, loading, loadingMore, handleLoadMore]);
 
-  // Filter articles by search query
-  const filteredArticles = articles.filter((a) => {
-    if (!searchQuery.trim()) return true;
+  const filteredArticles = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return (
-      (a.headline || '').toLowerCase().includes(q) ||
-      (a.summary || '').toLowerCase().includes(q) ||
-      (a.source || '').toLowerCase().includes(q) ||
-      (a.related_symbols || []).some((sym) => sym.toLowerCase().includes(q))
+    if (!q) return articles;
+    return articles.filter(
+      (a) =>
+        (a.headline || '').toLowerCase().includes(q) ||
+        (a.summary || '').toLowerCase().includes(q) ||
+        (a.source || '').toLowerCase().includes(q) ||
+        (a.related_symbols || []).some((sym) => sym.toLowerCase().includes(q))
     );
-  });
+  }, [articles, searchQuery]);
 
   return (
-    <section className="market-news-section" id="market-news-feed">
-      {/* 1. Header Card with Title, Search, Refresh, and Category Pills */}
-      <div className="market-news-header-card">
-        <div className="market-news-header-top">
-          <div>
-            <div className="market-news-badge-group">
-              <span className="market-news-badge">
-                <span className="pulse-dot"></span>
-                Finnhub Live Wire
-              </span>
-              <span className="market-news-source-tag">
-                {total > 0 ? `${total} Headlines Available` : 'Streaming Live Feed'}
-              </span>
-            </div>
-            <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: '0.4rem 0 0.2rem', color: 'var(--text-primary, #0f172a)' }}>
-              Market News & Catalyst Feed
-            </h2>
-            <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary, #64748b)' }}>
-              Real-time breaking financial intelligence, macro developments, M&A filings, and crypto market catalysts
-            </p>
-          </div>
-
-          <div className="market-news-actions">
-            {/* Live Search */}
-            <div className="market-news-search-bar">
-              <Search size={14} color="#64748b" />
-              <input
-                type="text"
-                placeholder="Search headlines, tickers..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="market-news-search-input"
-              />
-              {searchQuery && (
-                <button
-                  className="market-news-search-clear"
+    <Card id="market-news-feed" className="scroll-mt-4">
+      <CardHeader className="flex-wrap">
+        <div>
+          <CardTitle>Market news</CardTitle>
+          <CardDescription>{total > 0 ? `${total} headlines` : 'Latest headlines'}</CardDescription>
+        </div>
+        <CardAction className="flex-wrap">
+          <div className="relative w-full sm:w-56">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search headlines, tickers"
+              aria-label="Search news"
+              className="h-8 pr-8 pl-8 text-[13px]"
+            />
+            {searchQuery && (
+              <Hint label="Clear search">
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="absolute top-1/2 right-0.5 size-7 -translate-y-1/2"
                   onClick={() => setSearchQuery('')}
+                  aria-label="Clear search"
                 >
-                  ✕
-                </button>
-              )}
-            </div>
-
-            {/* Refresh Button */}
-            <button
-              className={`market-news-refresh-btn ${isRefreshing ? 'spinning' : ''}`}
-              onClick={handleRefresh}
-              title="Refresh latest news from Finnhub"
-              disabled={isRefreshing}
-            >
-              <RotateCw size={14} />
-            </button>
+                  <X />
+                </Button>
+              </Hint>
+            )}
           </div>
-        </div>
+          <Hint label="Refresh news">
+            <Button variant="ghost" size="icon-sm" onClick={handleRefresh} disabled={isRefreshing} aria-label="Refresh news">
+              <RotateCw className={cn(isRefreshing && 'animate-spin')} />
+            </Button>
+          </Hint>
+        </CardAction>
+      </CardHeader>
 
-        {/* Category Pills Strip */}
-        <div className="market-news-controls">
-          <div className="market-news-category-pills">
-            {NEWS_CATEGORIES.map((cat) => {
-              const isActive = activeCategory === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  className={`market-news-pill ${isActive ? 'active' : ''}`}
-                  onClick={() => setActiveCategory(cat.id)}
-                >
-                  <span>{cat.label}</span>
-                  <span className="market-news-pill-count">{cat.badge}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-
-      {/* 2. News Articles Grid / Content */}
-      {loading ? (
-        <div className="market-news-loading-wrap">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="market-news-skeleton-card" />
+      <CardContent>
+        <ToggleGroup
+          type="single"
+          value={activeCategory}
+          onValueChange={setActiveCategory}
+          aria-label="News category"
+          className="mb-2"
+        >
+          {NEWS_CATEGORIES.map((cat) => (
+            <ToggleGroupItem key={cat.id} value={cat.id}>
+              {cat.label}
+            </ToggleGroupItem>
           ))}
-        </div>
-      ) : error ? (
-        <div className="market-news-empty">
-          <p>{error}</p>
-          <button onClick={handleRefresh} className="market-news-loadmore-btn">
-            Retry Connection
-          </button>
-        </div>
-      ) : filteredArticles.length === 0 ? (
-        <div className="market-news-empty">
-          <Newspaper size={36} color="#94a3b8" />
-          <h4 style={{ margin: '0.5rem 0 0.25rem', color: '#ffffff' }}>No news articles match your filter</h4>
-          <p style={{ margin: 0, fontSize: '0.85rem' }}>Try searching with another keyword or select a different category.</p>
-        </div>
-      ) : (
-        <div className="market-news-grid">
-          {filteredArticles.map((article, idx) => {
-            const hasImage = Boolean(article.image && article.image.startsWith('http'));
-            return (
-              <article key={`${article.id || 'art'}-${idx}`} className="untitledui-news-card">
-                <div className="news-card-inner">
-                  {/* Thumbnail */}
-                  <div className="news-card-thumb-wrap">
-                    {hasImage ? (
-                      <img
-                        src={article.image}
-                        alt={article.headline}
-                        className="news-card-thumb"
-                        loading="lazy"
-                        onError={(e) => {
-                          e.currentTarget.style.display = 'none';
-                        }}
-                      />
-                    ) : (
-                      <div className="news-card-placeholder-thumb">
-                        <Newspaper size={36} />
-                      </div>
-                    )}
-                  </div>
+        </ToggleGroup>
 
-                  {/* Body Content */}
-                  <div className="news-card-body">
-                    {/* Meta Strip */}
-                    <div className="news-card-meta">
-                      <span className="news-source-badge">{article.source}</span>
-                      <span className="news-meta-divider">•</span>
-                      <span className="news-time-badge">
-                        <Clock size={11} style={{ display: 'inline', marginRight: '3px' }} />
-                        {article.time_ago}
-                      </span>
-                      <span className="news-cat-chip">{article.category}</span>
-                    </div>
+        {loading ? (
+          <SkeletonRows rows={6} className="py-3 [&>*]:h-16" />
+        ) : error ? (
+          <ErrorState title="Could not load news" description={error} onRetry={handleRefresh} />
+        ) : filteredArticles.length === 0 ? (
+          <EmptyState
+            icon={Newspaper}
+            title="No matching news"
+            description="Try another keyword or category."
+          />
+        ) : (
+          <ul className="divide-y">
+            {filteredArticles.map((article, idx) => (
+              <NewsItem key={`${article.id || 'art'}-${idx}`} article={article} onSelectStock={onSelectStock} />
+            ))}
+          </ul>
+        )}
 
-                    {/* Headline */}
-                    <h3 className="news-card-title">
-                      <a
-                        href={article.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="news-title-link"
-                        title={article.headline}
-                      >
-                        {article.headline}
-                      </a>
-                    </h3>
+        <div ref={loadMoreSentinelRef} aria-hidden="true" className="h-5" />
 
-                    {/* Summary */}
-                    {article.summary && (
-                      <p className="news-card-summary">{article.summary}</p>
-                    )}
+        {loadingMore && (
+          <div className="flex justify-center py-3">
+            <Spinner />
+          </div>
+        )}
 
-                    {/* Footer Row */}
-                    <div className="news-card-footer">
-                      <div className="news-tickers-list">
-                        {article.related_symbols && article.related_symbols.length > 0 ? (
-                          article.related_symbols.map((sym, sIdx) => (
-                            <button
-                              key={`${sym}-${sIdx}`}
-                              className="news-ticker-chip"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (onSelectStock) onSelectStock(sym);
-                              }}
-                              title={`Inspect ${sym} in Stock Studio`}
-                            >
-                              ${sym}
-                            </button>
-                          ))
-                        ) : (
-                          <span className="news-cat-chip">Market-Wide</span>
-                        )}
-                      </div>
+        {!loading && !loadingMore && hasMore && articles.length > 0 && (
+          <div className="flex justify-center pt-2">
+            <Button variant="outline" size="sm" onClick={handleLoadMore}>
+              Load more
+              <span className="font-mono text-muted-foreground tabular-nums">
+                {articles.length}/{total}
+              </span>
+            </Button>
+          </div>
+        )}
 
-                      <a
-                        href={article.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="news-external-link"
-                        title="Read complete original article"
-                      >
-                        <span>Read Story</span>
-                        <ArrowUpRight size={13} />
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </div>
-      )}
-
-      {/* 3. Infinite Scroll Sentinel */}
-      <div ref={loadMoreSentinelRef} style={{ height: '20px', margin: '10px 0' }} />
-
-      {loadingMore && (
-        <div style={{ textAlign: 'center', padding: '1rem', color: '#64748b', fontSize: '0.85rem' }}>
-          Loading more catalysts...
-        </div>
-      )}
-
-      {/* 4. Manual Load More Button */}
-      {!loading && !loadingMore && hasMore && articles.length > 0 && (
-        <div className="market-news-loadmore-wrap">
-          <button className="market-news-loadmore-btn" onClick={handleLoadMore}>
-            <span>Load More Headlines ({articles.length} of {total} shown)</span>
-            <ChevronDown size={14} />
-          </button>
-        </div>
-      )}
-
-      {!hasMore && articles.length > 0 && (
-        <div className="market-news-end-notice">
-          You have reached the end of latest {activeCategory} market news.
-        </div>
-      )}
-    </section>
+        {!hasMore && articles.length > 0 && (
+          <p className="pt-2 text-center text-xs text-muted-foreground">End of {activeCategory} news</p>
+        )}
+      </CardContent>
+    </Card>
   );
 }

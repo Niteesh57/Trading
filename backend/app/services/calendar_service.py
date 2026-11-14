@@ -62,14 +62,8 @@ def get_all_db_logos() -> Dict[str, str]:
 
     logos = {}
     try:
-        from ..db.database import get_db
-        with get_db() as conn:
-            cur = conn.execute("SELECT symbol, logo_url FROM company_profiles WHERE logo_url IS NOT NULL AND logo_url != ''")
-            for r in cur.fetchall():
-                sym = r["symbol"]
-                url = r["logo_url"]
-                if sym and url:
-                    logos[sym.strip().upper()] = url.strip()
+        from ..db.database import get_company_logos
+        logos = get_company_logos()
         _DB_LOGOS_CACHE = logos
         _DB_LOGOS_TIMESTAMP = now
         logger.info(f"Loaded {len(logos)} company logos from DB into calendar cache")

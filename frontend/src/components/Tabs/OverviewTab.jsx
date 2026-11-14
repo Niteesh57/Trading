@@ -1,21 +1,37 @@
-import React, { useState, useEffect } from 'react';
-import {
-  TrendingUp,
-  Activity,
-  CheckCircle2,
-  AlertCircle,
-  Building2,
-  Globe,
-  Users,
-  MapPin,
-  Tag,
-  DollarSign,
-  Calendar,
-  Clock,
-  Sparkles
-} from 'lucide-react';
-import { formatCurrency, formatPercent, formatLargeNumber, formatVolume } from '../../utils/formatters';
-import { getTickerCalendarEvents } from '../../services/api';
+import { useEffect, useState } from 'react';
+import { ExternalLink, Globe, MapPin, Users } from 'lucide-react';
+import { formatCurrency, formatLargeNumber, formatVolume } from '@/utils/formatters';
+import { getTickerCalendarEvents } from '@/services/api';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Progress, Skeleton } from '@/components/ui/misc';
+import { Hint, Metric, MetricGrid } from '@/components/shared';
+import { fmtNum, fmtRatioPct } from './parts/format';
+import { verdictVariant } from './parts/ratings';
+import InsightsSection from './parts/InsightsSection';
+
+function StatRow({ label, hint, value }) {
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 border-b border-dashed py-2.5 last:border-0">
+      <span className="truncate text-[13px] text-muted-foreground">{hint ? <Hint id={hint}>{label}</Hint> : label}</span>
+      <span className="text-right font-mono text-[13px] font-semibold tabular-nums">{value ?? '—'}</span>
+    </div>
+  );
+}
+
+function StatGroup({ title, rows }) {
+  return (
+    <div className="flex min-w-0 flex-col rounded-lg border bg-muted/30 px-4 pt-3 pb-1">
+      <span className="mb-1 text-xs font-semibold tracking-wide text-foreground/70 uppercase">{title}</span>
+      {rows.map((r) => (
+        <StatRow key={r.label} {...r} />
+      ))}
+    </div>
+  );
+}
+
+const usd = (v) => (v ? `$${Number(v).toFixed(2)}` : '—');
+const range = (lo, hi) => (lo ? `${formatCurrency(lo)} – ${formatCurrency(hi)}` : '—');
 
 export default function OverviewTab({ overview, historyData }) {
   const [tickerCalendar, setTickerCalendar] = useState(null);
@@ -25,359 +41,204 @@ export default function OverviewTab({ overview, historyData }) {
     if (!overview?.symbol) return;
     let isMounted = true;
     setLoadingCalendar(true);
-
     getTickerCalendarEvents(overview.symbol)
       .then((data) => {
         if (isMounted) setTickerCalendar(data);
       })
-      .catch((err) => {
-        console.error('Error fetching ticker calendar:', err);
-      })
+      .catch((err) => console.error('Error fetching ticker calendar:', err))
       .finally(() => {
         if (isMounted) setLoadingCalendar(false);
       });
-
-    return () => { isMounted = false; };
+    return () => {
+      isMounted = false;
+    };
   }, [overview?.symbol]);
+
   if (!overview) return null;
 
   const signals = historyData?.signals || {};
   const verdict = signals.summary || 'NEUTRAL';
   const score = signals.score ?? 50;
 
-  const getVerdictClass = (v) => {
-    switch (v) {
-      case 'STRONG BUY': return 'strong-buy';
-      case 'BUY': return 'buy';
-      case 'SELL': return 'sell';
-      case 'STRONG SELL': return 'strong-sell';
-      default: return 'hold';
-    }
-  };
+  const groups = [
+    {
+      title: 'Valuation',
+      rows: [
+        { label: 'Market cap', hint: 'market_cap', value: formatLargeNumber(overview.marketCap) },
+        { label: 'Enterprise value', hint: 'enterprise_value', value: formatLargeNumber(overview.enterpriseValue) },
+        { label: 'Trailing P/E', hint: 'pe_ratio', value: overview.trailingPE ? fmtNum(overview.trailingPE) : '—' },
+        { label: 'Forward P/E', hint: 'forward_pe', value: overview.forwardPE ? fmtNum(overview.forwardPE) : '—' },
+        { label: 'PEG ratio', hint: 'peg_ratio', value: overview.pegRatio ? fmtNum(overview.pegRatio) : '—' },
+        {
+          label: 'Price / Sales',
+          hint: 'ps_ratio',
+          value: overview.priceToSalesTrailing12Months ? fmtNum(overview.priceToSalesTrailing12Months) : '—',
+        },
+        { label: 'Price / Book', hint: 'pb_ratio', value: overview.priceToBook ? fmtNum(overview.priceToBook) : '—' },
+      ],
+    },
+    {
+      title: 'Trading',
+      rows: [
+        { label: 'Previous close', hint: 'prev_close', value: formatCurrency(overview.previousClose) },
+        { label: 'Open', hint: 'open', value: formatCurrency(overview.open) },
+        { label: 'Day range', hint: 'day_range', value: range(overview.dayLow, overview.dayHigh) },
+        { label: '52W range', hint: 'week52_range', value: range(overview.fiftyTwoWeekLow, overview.fiftyTwoWeekHigh) },
+        { label: '50-day avg', hint: 'sma50', value: formatCurrency(overview.fiftyDayAverage) },
+        { label: '200-day avg', hint: 'sma200', value: formatCurrency(overview.twoHundredDayAverage) },
+        { label: 'Avg volume (3M)', hint: 'avg_volume', value: formatVolume(overview.averageVolume) },
+      ],
+    },
+    {
+      title: 'Shares',
+      rows: [
+        { label: 'Shares outstanding', hint: 'shares_outstanding', value: formatVolume(overview.sharesOutstanding) },
+        { label: 'Float', hint: 'float', value: formatVolume(overview.floatShares) },
+        { label: 'Short ratio', hint: 'short_ratio', value: overview.shortRatio ? fmtNum(overview.shortRatio) : '—' },
+        { label: 'Beta (5Y)', hint: 'beta', value: overview.beta ? fmtNum(overview.beta) : '—' },
+        { label: 'EPS (TTM)', hint: 'eps', value: usd(overview.trailingEps) },
+        { label: 'Forward EPS', hint: 'eps_estimate', value: usd(overview.forwardEps) },
+        { label: 'Revenue (TTM)', hint: 'revenue', value: formatLargeNumber(overview.revenue) },
+      ],
+    },
+    {
+      title: 'Dividends & profitability',
+      rows: [
+        { label: 'Annual dividend', hint: 'dividend_rate', value: overview.dividendRate ? formatCurrency(overview.dividendRate) : '—' },
+        { label: 'Dividend yield', hint: 'dividend_yield', value: overview.dividendYield ? fmtRatioPct(overview.dividendYield) : '—' },
+        { label: 'Payout ratio', hint: 'payout_ratio', value: overview.payoutRatio ? fmtRatioPct(overview.payoutRatio) : '—' },
+        { label: 'Profit margin', hint: 'net_margin', value: overview.profitMargins ? fmtRatioPct(overview.profitMargins) : '—' },
+        {
+          label: 'Operating margin',
+          hint: 'operating_margin',
+          value: overview.operatingMargins ? fmtRatioPct(overview.operatingMargins) : '—',
+        },
+        { label: 'ROE', hint: 'roe', value: overview.returnOnEquity ? fmtRatioPct(overview.returnOnEquity) : '—' },
+        { label: 'ROA', hint: 'roa', value: overview.returnOnAssets ? fmtRatioPct(overview.returnOnAssets) : '—' },
+      ],
+    },
+  ];
+
+  const events = tickerCalendar?.upcoming_events || [];
+  const description = overview.description || overview.summary || overview.longBusinessSummary;
 
   return (
-    <div className="tab-content-panel">
-      {/* 1. Technical Analysis Signal Verdict Banner */}
-      <div className="signal-verdict-card">
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
-          <div className={`verdict-badge ${getVerdictClass(verdict)}`}>
-            <Activity size={20} />
-            <span>{verdict}</span>
-          </div>
+    <div className="flex flex-col gap-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>
+            <Hint id="technical_summary">Technical summary</Hint>
+          </CardTitle>
+          <Badge variant={verdictVariant(verdict)} className="text-xs">
+            {verdict}
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          <MetricGrid cols={4}>
+            <Metric
+              label="Score"
+              hint="technical_summary"
+              value={`${score} / 100`}
+              sub={<Progress value={score} className="mt-1" />}
+            />
+            <Metric
+              label="RSI (14)"
+              hint="rsi"
+              value={signals.rsi_value ? signals.rsi_value.toFixed(1) : '—'}
+              sub={signals.rsi_status || 'Neutral'}
+            />
+            <Metric label="MA trend" hint="trend" value={signals.ma_status || 'Neutral'} valueClassName="font-sans" />
+            <Metric label="MACD" hint="macd" value={signals.macd_status || 'Neutral'} valueClassName="font-sans" />
+          </MetricGrid>
+        </CardContent>
+      </Card>
 
-          <div>
-            <div style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)' }}>
-              Algorithmic Technical Summary
-            </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-              Confidence Score: <strong>{score} / 100</strong> • Multi-factor evaluation of RSI, 20/50/200 MAs & MACD
-            </div>
-          </div>
-        </div>
-
-        {/* Technical Signals Breakdown */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.5rem' }}>
-          <div>
-            <span className="quick-stat-label">RSI (14) Indicator</span>
-            <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
-              {signals.rsi_value ? `${signals.rsi_value.toFixed(1)}` : '—'}
-              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginLeft: '6px', fontWeight: 400 }}>
-                ({signals.rsi_status || 'Neutral'})
-              </span>
-            </div>
-          </div>
-
-          <div>
-            <span className="quick-stat-label">Moving Average Trend</span>
-            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
-              {signals.ma_status || 'Neutral'}
-            </div>
-          </div>
-
-          <div>
-            <span className="quick-stat-label">MACD Signal</span>
-            <div style={{ fontSize: '0.82rem', fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>
-              {signals.macd_status || 'Neutral'}
-            </div>
-          </div>
-        </div>
-      </div>
-
-
-      {/* 3. Comprehensive Key Statistics Grid */}
-      <div className="stats-card">
-        <div className="card-title">
-          <DollarSign size={18} color="var(--primary)" />
-          Key Statistics & Valuation Multiples
-        </div>
-
-        <div className="metrics-table-grid">
-          {/* Column 1: Valuation */}
-          <div>
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.04em' }}>
-              Valuation Multiples
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Market Capitalization</span>
-              <span className="metric-val">{formatLargeNumber(overview.marketCap)}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Enterprise Value</span>
-              <span className="metric-val">{formatLargeNumber(overview.enterpriseValue)}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Trailing P/E</span>
-              <span className="metric-val">{overview.trailingPE ? overview.trailingPE.toFixed(2) : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Forward P/E</span>
-              <span className="metric-val">{overview.forwardPE ? overview.forwardPE.toFixed(2) : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">PEG Ratio (5 yr exp)</span>
-              <span className="metric-val">{overview.pegRatio ? overview.pegRatio.toFixed(2) : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Price / Sales (ttm)</span>
-              <span className="metric-val">{overview.priceToSalesTrailing12Months ? overview.priceToSalesTrailing12Months.toFixed(2) : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Price / Book</span>
-              <span className="metric-val">{overview.priceToBook ? overview.priceToBook.toFixed(2) : '—'}</span>
-            </div>
-          </div>
-
-          {/* Column 2: Trading Information */}
-          <div>
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.04em' }}>
-              Trading & Price History
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Previous Close</span>
-              <span className="metric-val">{formatCurrency(overview.previousClose)}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Open Price</span>
-              <span className="metric-val">{formatCurrency(overview.open)}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Day's Range</span>
-              <span className="metric-val">
-                {overview.dayLow ? `${formatCurrency(overview.dayLow)} - ${formatCurrency(overview.dayHigh)}` : '—'}
-              </span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">52-Week Range</span>
-              <span className="metric-val">
-                {overview.fiftyTwoWeekLow ? `${formatCurrency(overview.fiftyTwoWeekLow)} - ${formatCurrency(overview.fiftyTwoWeekHigh)}` : '—'}
-              </span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">50-Day Moving Average</span>
-              <span className="metric-val">{formatCurrency(overview.fiftyDayAverage)}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">200-Day Moving Average</span>
-              <span className="metric-val">{formatCurrency(overview.twoHundredDayAverage)}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">3-Month Avg Volume</span>
-              <span className="metric-val">{formatVolume(overview.averageVolume)}</span>
-            </div>
-          </div>
-
-          {/* Column 3: Share Statistics & Financials */}
-          <div>
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.04em' }}>
-              Shares & Financial Health
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Shares Outstanding</span>
-              <span className="metric-val">{formatVolume(overview.sharesOutstanding)}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Floating Shares</span>
-              <span className="metric-val">{formatVolume(overview.floatShares)}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Short Ratio</span>
-              <span className="metric-val">{overview.shortRatio ? overview.shortRatio.toFixed(2) : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Beta (5Y Monthly)</span>
-              <span className="metric-val">{overview.beta ? overview.beta.toFixed(2) : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Trailing EPS</span>
-              <span className="metric-val">{overview.trailingEps ? `$${overview.trailingEps.toFixed(2)}` : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Forward EPS</span>
-              <span className="metric-val">{overview.forwardEps ? `$${overview.forwardEps.toFixed(2)}` : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Total Revenue (ttm)</span>
-              <span className="metric-val">{formatLargeNumber(overview.revenue)}</span>
-            </div>
-          </div>
-
-          {/* Column 4: Dividends & Margins */}
-          <div>
-            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--primary)', textTransform: 'uppercase', marginBottom: '0.5rem', letterSpacing: '0.04em' }}>
-              Dividends & Profitability
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Forward Annual Dividend</span>
-              <span className="metric-val">{overview.dividendRate ? formatCurrency(overview.dividendRate) : '—'}</span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Dividend Yield</span>
-              <span className="metric-val">
-                {overview.dividendYield ? `${(overview.dividendYield * 100).toFixed(2)}%` : '—'}
-              </span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Payout Ratio</span>
-              <span className="metric-val">
-                {overview.payoutRatio ? `${(overview.payoutRatio * 100).toFixed(2)}%` : '—'}
-              </span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Profit Margin</span>
-              <span className="metric-val">
-                {overview.profitMargins ? `${(overview.profitMargins * 100).toFixed(2)}%` : '—'}
-              </span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Operating Margin</span>
-              <span className="metric-val">
-                {overview.operatingMargins ? `${(overview.operatingMargins * 100).toFixed(2)}%` : '—'}
-              </span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Return on Equity (ROE)</span>
-              <span className="metric-val">
-                {overview.returnOnEquity ? `${(overview.returnOnEquity * 100).toFixed(2)}%` : '—'}
-              </span>
-            </div>
-            <div className="metric-row">
-              <span className="metric-name">Return on Assets (ROA)</span>
-              <span className="metric-val">
-                {overview.returnOnAssets ? `${(overview.returnOnAssets * 100).toFixed(2)}%` : '—'}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 2.5. Upcoming Corporate Events & Financial Calendar */}
-      <div className="stats-card">
-        <div className="card-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Calendar size={18} color="var(--primary)" />
-            <span>{overview.symbol} — Upcoming Events & Financial Calendar</span>
-          </div>
-          <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-            Market Calendars
-          </span>
-        </div>
-
-        {tickerCalendar?.upcoming_events && tickerCalendar.upcoming_events.length > 0 ? (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '0.85rem', marginTop: '0.75rem' }}>
-            {tickerCalendar.upcoming_events.map((ev, idx) => (
-              <div
-                key={idx}
-                style={{
-                  background: '#141418',
-                  border: '1px solid #27272a',
-                  borderLeft: `4px solid ${ev.event_type === 'dividend' ? '#22c55e' : '#ffffff'}`,
-                  borderRadius: '10px',
-                  padding: '0.85rem',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '0.35rem',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '0.74rem', fontWeight: 700, color: ev.event_type === 'dividend' ? '#22c55e' : '#ffffff', textTransform: 'uppercase' }}>
-                    {ev.badge || ev.event_type}
-                  </span>
-                  <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-                    {ev.status}
-                  </span>
-                </div>
-                <div style={{ fontSize: '0.88rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                  {ev.title}
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem', color: 'var(--text-secondary)' }}>
-                  <Clock size={13} color="var(--primary)" />
-                  <span>{ev.date} · {ev.time}</span>
-                </div>
-                <p style={{ fontSize: '0.74rem', color: 'var(--text-muted)', margin: 0, marginTop: '0.2rem' }}>
-                  {ev.description}
-                </p>
-              </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Key statistics</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+            {groups.map((g) => (
+              <StatGroup key={g.title} title={g.title} rows={g.rows} />
             ))}
           </div>
-        ) : (
-          <div style={{ padding: '0.75rem 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            {loadingCalendar ? 'Checking upcoming calendar dates...' : 'No upcoming dividend or earnings events scheduled in the immediate cycle.'}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Upcoming events</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {events.length > 0 ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {events.map((ev, idx) => (
+                <div key={idx} className="flex flex-col gap-1.5 rounded-lg border p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <Badge variant={ev.event_type === 'dividend' ? 'gain' : 'outline'} className="capitalize">
+                      {ev.badge || ev.event_type}
+                    </Badge>
+                    {ev.status && <span className="text-[11px] text-muted-foreground">{ev.status}</span>}
+                  </div>
+                  <span className="text-[13px] font-medium">{ev.title}</span>
+                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    {ev.date}
+                    {ev.time ? ` · ${ev.time}` : ''}
+                  </span>
+                  {ev.description && <p className="text-xs text-muted-foreground">{ev.description}</p>}
+                </div>
+              ))}
+            </div>
+          ) : loadingCalendar ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Skeleton className="h-24 rounded-lg" />
+              <Skeleton className="h-24 rounded-lg" />
+              <Skeleton className="h-24 rounded-lg" />
+            </div>
+          ) : (
+            <p className="text-[13px] text-muted-foreground">No upcoming earnings or dividend dates.</p>
+          )}
+        </CardContent>
+      </Card>
+
+      <InsightsSection symbol={overview.symbol} currentPrice={overview.currentPrice} />
+
+      <Card>
+        <CardHeader>
+          <CardTitle>About {overview.name}</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-1.5">
+            {overview.sector && (
+              <Badge variant="outline">
+                <Hint id="sector">Sector</Hint>: {overview.sector}
+              </Badge>
+            )}
+            {overview.industry && <Badge variant="outline">Industry: {overview.industry}</Badge>}
+            {overview.fullTimeEmployees && (
+              <Badge variant="outline">
+                <Users /> {formatVolume(overview.fullTimeEmployees)} employees
+              </Badge>
+            )}
+            {overview.city && (
+              <Badge variant="outline">
+                <MapPin /> {overview.city}, {overview.state || overview.country}
+              </Badge>
+            )}
+            {overview.website && (
+              <Badge variant="outline" asChild>
+                <a href={overview.website} target="_blank" rel="noopener noreferrer" className="hover:bg-accent hover:text-foreground">
+                  <Globe /> Website <ExternalLink />
+                </a>
+              </Badge>
+            )}
           </div>
-        )}
-      </div>
-
-      {/* 3. Company Business Summary */}
-      <div className="stats-card">
-        <div className="card-title">
-          <Building2 size={18} color="var(--primary)" />
-          About {overview.name}
-        </div>
-
-        {/* Company Meta Badges */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
-          {overview.sector && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
-              <Tag size={13} color="var(--primary)" />
-              <span>Sector: <strong>{overview.sector}</strong></span>
-            </div>
-          )}
-
-          {overview.industry && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
-              <Tag size={13} color="var(--primary)" />
-              <span>Industry: <strong>{overview.industry}</strong></span>
-            </div>
-          )}
-
-          {overview.fullTimeEmployees && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
-              <Users size={13} color="var(--primary)" />
-              <span>Employees: <strong>{formatVolume(overview.fullTimeEmployees)}</strong></span>
-            </div>
-          )}
-
-          {overview.city && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
-              <MapPin size={13} color="var(--primary)" />
-              <span>HQ: <strong>{overview.city}, {overview.state || overview.country}</strong></span>
-            </div>
-          )}
-
-          {overview.website && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.78rem', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '0.25rem 0.6rem', borderRadius: '4px' }}>
-              <Globe size={13} color="var(--primary)" />
-              <a href={overview.website} target="_blank" rel="noreferrer" style={{ color: 'var(--primary)', textDecoration: 'none', fontWeight: 600 }}>
-                Official Website ↗
-              </a>
-            </div>
-          )}
-        </div>
-
-        {/* Business Description */}
-        <p style={{ fontSize: '0.85rem', lineHeight: 1.6, color: 'var(--text-secondary)', margin: 0 }}>
-          {overview.description || overview.summary || overview.longBusinessSummary || 'No corporate description available for this ticker symbol.'}
-        </p>
-      </div>
+          <p className="w-full text-sm leading-relaxed text-muted-foreground xl:columns-2 xl:gap-10">
+            {description || 'No company description available.'}
+          </p>
+        </CardContent>
+      </Card>
     </div>
   );
 }

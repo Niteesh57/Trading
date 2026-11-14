@@ -1,459 +1,273 @@
-import os
-import time
-import logging
-import sqlite3
-import threading
-import functools
-import contextvars
-import concurrent.futures
-from contextlib import contextmanager
-from typing import List, Dict, Any, Optional
+"""
+Database access layer.
 
-from ..config import (
-    DATABASE_PATH,
-    DB_TYPE,
-    DB_SERVER,
-    DB_PORT,
-    DB_USER,
-    DB_PASSWORD,
-    DB_NAME
-)
+One SQLAlchemy engine, chosen by DB_MODE:
+  - DB_MODE=local  -> SQLite file at LOCAL_DB_PATH
+  - otherwise      -> Supabase Postgres at DATABASE_URL (required)
+
+There is no fallback: if the configured database is unavailable, queries raise.
+
+SQL in this module (and the repositories) uses named parameters (:name) and only
+syntax shared by Postgres and SQLite, e.g. ON CONFLICT, RETURNING, NULLS LAST.
+"""
+import datetime as _dt
+import json
+import logging
+import threading
+import time
+from contextlib import contextmanager
+from decimal import Decimal
+from typing import Any, Dict, Iterator, List, Optional, Tuple
+
+from concurrent.futures import ThreadPoolExecutor
+
+from sqlalchemy import bindparam, create_engine, event, exc as sa_exc, text
+from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.engine.url import make_url
+
+from ..config import DATABASE_URL, DB_MODE, LOCAL_DB_PATH
 
 logger = logging.getLogger(__name__)
 
-# Context variable to force local SQLite connection during fallbacks/retries
-_force_local_var = contextvars.ContextVar("force_local", default=False)
-
-@contextmanager
-def _force_local_db():
-    """Context manager to force using local SQLite for immediate retries."""
-    token = _force_local_var.set(True)
-    try:
-        yield
-    finally:
-        _force_local_var.reset(token)
-
-# Cloud database state & background wake-up management
-_cloud_available = False
-_cloud_warming_up = False
-_last_warmup_attempt = 0.0
-_warmup_lock = threading.Lock()
-_WARMUP_COOLDOWN = 30.0  # Min seconds before re-attempting background wake-up if it failed
-
-# Dedicated thread pool for enforcing strict 1.0s hard timeout on cloud connection attempts
-_conn_limiter_executor = concurrent.futures.ThreadPoolExecutor(max_workers=2, thread_name_prefix="db_conn_limiter")
+_engine: Optional[Engine] = None
+_engine_lock = threading.Lock()
+_IDLE_VERIFY_SECONDS = 30  # re-check a pooled connection only if unused for this long
 
 
-class RowDict(dict):
-    """Row wrapper that supports both dictionary access r['col'] and index access r[0]."""
-    def __init__(self, columns, values):
-        super().__init__(zip(columns, values))
-        self._values = list(values)
-
-    def __getitem__(self, item):
-        if isinstance(item, int):
-            return self._values[item]
-        return super().__getitem__(item)
+class DatabaseConfigError(RuntimeError):
+    """Raised when the database settings are missing or invalid."""
 
 
-class DBCursor:
-    """Universal cursor wrapper normalizing pyodbc, pymssql, and sqlite3."""
-    def __init__(self, cur, driver: str):
-        self.cur = cur
-        self.driver = driver
+def _build_engine() -> Engine:
+    if DB_MODE == "local":
+        if not LOCAL_DB_PATH.exists():
+            raise DatabaseConfigError(f"DB_MODE=local but the SQLite file does not exist: {LOCAL_DB_PATH}")
+        engine = create_engine(
+            f"sqlite:///{LOCAL_DB_PATH.as_posix()}",
+            connect_args={"check_same_thread": False, "timeout": 10},
+        )
 
-    def execute(self, sql: str, params: tuple = ()):
-        if self.driver == "pymssql" and params:
-            sql = sql.replace("?", "%s")
-        if params:
-            self.cur.execute(sql, params)
-        else:
-            self.cur.execute(sql)
-        return self
-
-    def executemany(self, sql: str, params_list: list = []):
-        if self.driver == "pymssql" and params_list:
-            sql = sql.replace("?", "%s")
-        self.cur.executemany(sql, params_list)
-        return self
-
-    def fetchone(self):
-        row = self.cur.fetchone()
-        if row is None:
-            return None
-        if self.driver == "sqlite":
-            return row
-        columns = [c[0] for c in self.cur.description] if self.cur.description else []
-        return RowDict(columns, row)
-
-    def fetchall(self):
-        rows = self.cur.fetchall()
-        if self.driver == "sqlite":
-            return rows
-        columns = [c[0] for c in self.cur.description] if self.cur.description else []
-        return [RowDict(columns, r) for r in rows]
-
-
-class DBConnection:
-    """Universal connection wrapper."""
-    def __init__(self, raw_conn, driver: str):
-        self.raw_conn = raw_conn
-        self.driver = driver
-
-    @property
-    def is_mssql(self) -> bool:
-        return self.driver in ("pyodbc", "pymssql")
-
-    def cursor(self):
-        return DBCursor(self.raw_conn.cursor(), self.driver)
-
-    def execute(self, sql: str, params: tuple = ()):
-        cur = self.cursor()
-        return cur.execute(sql, params)
-
-    def executemany(self, sql: str, params_list: list = []):
-        cur = self.cursor()
-        return cur.executemany(sql, params_list)
-
-    def commit(self):
-        if hasattr(self.raw_conn, "commit"):
-            self.raw_conn.commit()
-
-    def close(self):
-        try:
-            self.raw_conn.close()
-        except Exception:
-            pass
-
-
-def _connect_local_sqlite() -> DBConnection:
-    """Connect to local SQLite database with WAL and performance pragmas."""
-    raw_conn = sqlite3.connect(str(DATABASE_PATH), timeout=10.0)
-    raw_conn.row_factory = sqlite3.Row
-    try:
-        raw_conn.execute("PRAGMA journal_mode = WAL;")
-        raw_conn.execute("PRAGMA synchronous = NORMAL;")
-        raw_conn.execute("PRAGMA cache_size = -32000;")
-    except Exception:
-        pass
-    return DBConnection(raw_conn, driver="sqlite")
-
-
-def trigger_cloud_connect():
-    """Trigger background wake-up and connection to Azure SQL Serverless without blocking requests."""
-    global _cloud_warming_up, _last_warmup_attempt
-    if DB_TYPE.lower() != "mssql":
-        return
-
-    with _warmup_lock:
-        now = time.time()
-        if _cloud_warming_up:
-            return
-        if now - _last_warmup_attempt < _WARMUP_COOLDOWN:
-            return
-        _cloud_warming_up = True
-        _last_warmup_attempt = now
-
-    t = threading.Thread(target=_cloud_connect_worker, daemon=True, name="azure-sql-wake-up")
-    t.start()
-
-
-def _cloud_connect_worker():
-    """Background worker that patiently wakes up Azure SQL Serverless (can take up to 45s)."""
-    global _cloud_available, _cloud_warming_up
-    logger.info("[DB] Azure SQL Serverless background wake-up initiated. Serving from local SQLite in the meantime.")
-    raw_conn = None
-    driver_used = None
-
-    try:
-        # 1. Try pyodbc
-        try:
-            import pyodbc
-            drivers = ["ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server", "SQL Server"]
-            installed = pyodbc.drivers()
-            for d in drivers:
-                if d in installed:
-                    conn_str = f"DRIVER={{{d}}};SERVER={DB_SERVER},{DB_PORT};DATABASE={DB_NAME};UID={DB_USER};PWD={DB_PASSWORD};LoginTimeout=45;Connection Timeout=45;"
-                    if "18" in d:
-                        conn_str += "TrustServerCertificate=yes;"
-                    raw_conn = pyodbc.connect(conn_str, timeout=45)
-                    driver_used = f"pyodbc ({d})"
-                    break
-        except Exception as e:
-            logger.debug(f"[DB] pyodbc background wake-up attempt: {e}")
-
-        # 2. Try pymssql if pyodbc didn't connect
-        if not raw_conn:
-            try:
-                import pymssql
-                user_candidates = [DB_USER]
-                server_prefix = DB_SERVER.split('.')[0] if '.' in DB_SERVER else ""
-                if server_prefix and f"@{server_prefix}" not in DB_USER:
-                    user_candidates.append(f"{DB_USER}@{server_prefix}")
-
-                for u in user_candidates:
-                    try:
-                        raw_conn = pymssql.connect(
-                            server=DB_SERVER,
-                            port=DB_PORT,
-                            user=u,
-                            password=DB_PASSWORD,
-                            database=DB_NAME,
-                            login_timeout=45,
-                            timeout=5,
-                            autocommit=True
-                        )
-                        driver_used = "pymssql"
-                        break
-                    except Exception as e:
-                        logger.debug(f"[DB] pymssql user {u} attempt: {e}")
-            except Exception as e:
-                logger.debug(f"[DB] pymssql background wake-up attempt: {e}")
-
-        if raw_conn:
-            cur = raw_conn.cursor()
-            cur.execute("SELECT 1")
-            cur.fetchone()
+        @event.listens_for(engine, "connect")
+        def _sqlite_pragmas(dbapi_conn, _record):
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA journal_mode = WAL")
+            cur.execute("PRAGMA synchronous = NORMAL")
             cur.close()
-            raw_conn.close()
 
-            _cloud_available = True
-            logger.info(f"[DB] Azure SQL Serverless is awake and verified via {driver_used}! Switched to cloud database.")
-        else:
-            _cloud_available = False
-            logger.info("[DB] Azure SQL Serverless did not connect. Continuing to serve from local SQLite.")
-    except Exception as e:
-        _cloud_available = False
-        logger.warning(f"[DB] Azure SQL Serverless background wake-up failed: {e}. Serving from local SQLite.")
-    finally:
-        _cloud_warming_up = False
+        logger.info(f"[DB] Using local SQLite database: {LOCAL_DB_PATH}")
+        return engine
 
+    if not DATABASE_URL:
+        raise DatabaseConfigError(
+            "DATABASE_URL is not set. Set it to the Supabase Session pooler connection string, "
+            "or set DB_MODE=local to use the local SQLite file."
+        )
 
-def _raw_connect_mssql_quick() -> DBConnection:
-    """Attempt an immediate connect to MSSQL with strict 1s timeout."""
-    # 1. Try pyodbc
-    try:
-        import pyodbc
-        drivers = ["ODBC Driver 18 for SQL Server", "ODBC Driver 17 for SQL Server", "SQL Server"]
-        installed = pyodbc.drivers()
-        for d in drivers:
-            if d in installed:
-                conn_str = f"DRIVER={{{d}}};SERVER={DB_SERVER},{DB_PORT};DATABASE={DB_NAME};UID={DB_USER};PWD={DB_PASSWORD};LoginTimeout=1;Connection Timeout=1;"
-                if "18" in d:
-                    conn_str += "TrustServerCertificate=yes;"
-                raw_conn = pyodbc.connect(conn_str, timeout=1)
-                try:
-                    raw_conn.timeout = 1  # 1s query timeout
-                except Exception:
-                    pass
-                return DBConnection(raw_conn, driver="pyodbc")
-    except Exception:
-        pass
+    url = make_url(DATABASE_URL)
+    if url.drivername in ("postgres", "postgresql"):
+        url = url.set(drivername="postgresql+psycopg")
+    if not url.drivername.startswith("postgresql"):
+        raise DatabaseConfigError(f"DATABASE_URL must be a PostgreSQL URL, got '{url.drivername}'.")
+    if "sslmode" not in url.query:
+        url = url.update_query_dict({"sslmode": "require"})
 
-    # 2. Try pymssql
-    try:
-        import pymssql
-        user_candidates = [DB_USER]
-        server_prefix = DB_SERVER.split('.')[0] if '.' in DB_SERVER else ""
-        if server_prefix and f"@{server_prefix}" not in DB_USER:
-            user_candidates.append(f"{DB_USER}@{server_prefix}")
+    engine = create_engine(
+        url,
+        pool_size=5,
+        max_overflow=5,
+        pool_recycle=300,
+        # prepare_threshold=None keeps psycopg compatible with Supabase's transaction pooler too.
+        # TCP keepalives stop NATs/pooler from silently dropping idle connections.
+        connect_args={
+            "connect_timeout": 10,
+            "prepare_threshold": None,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+        },
+    )
 
-        for u in user_candidates:
+    # pool_pre_ping would add a full network round trip (~300 ms to Supabase) to EVERY query.
+    # Instead, only verify a connection that has been sitting idle long enough to have gone stale.
+    @event.listens_for(engine, "checkout")
+    def _verify_if_idle(dbapi_conn, record, proxy):
+        last_used = record.info.get("last_used")
+        if last_used is not None and time.monotonic() - last_used > _IDLE_VERIFY_SECONDS:
             try:
-                raw_conn = pymssql.connect(
-                    server=DB_SERVER,
-                    port=DB_PORT,
-                    user=u,
-                    password=DB_PASSWORD,
-                    database=DB_NAME,
-                    login_timeout=1,
-                    timeout=1,
-                    autocommit=True
-                )
-                return DBConnection(raw_conn, driver="pymssql")
+                dbapi_conn.execute("SELECT 1")
+                dbapi_conn.rollback()
             except Exception:
-                continue
-    except Exception:
-        pass
+                raise sa_exc.DisconnectionError("stale connection")  # pool discards it and retries
 
-    raise ConnectionError("MSSQL connection failed or timed out within 1s")
+    @event.listens_for(engine, "checkin")
+    def _mark_used(dbapi_conn, record):
+        record.info["last_used"] = time.monotonic()
+
+    logger.info(f"[DB] Using Supabase Postgres at {url.host}:{url.port}/{url.database}")
+    return engine
 
 
-def _connect() -> DBConnection:
-    """
-    Establish a database connection.
-    - If force_local is active, DB_TYPE != mssql, or cloud is not yet available, immediately returns local SQLite (0ms overhead).
-    - When cloud is available, connects with strict 1.0s timeout limit.
-    - If connecting takes > 1.0s or fails, demotes cloud, triggers background reconnect, and immediately returns local SQLite.
-    """
-    global _cloud_available
-
-    if _force_local_var.get() or DB_TYPE.lower() != "mssql":
-        return _connect_local_sqlite()
-
-    # If cloud has not been verified yet, trigger background connect and use local SQLite
-    if not _cloud_available:
-        trigger_cloud_connect()
-        return _connect_local_sqlite()
-
-    # Cloud was marked available; attempt fast connect under a strict 1.0-second hard deadline
+def prewarm_pool(connections: int = 4) -> None:
+    """Open pool connections in parallel so the first page load doesn't pay ~1.5 s per new connection."""
+    engine = get_engine()
+    if engine.dialect.name != "postgresql":
+        return
     try:
-        future = _conn_limiter_executor.submit(_raw_connect_mssql_quick)
-        return future.result(timeout=1.0)
+        with ThreadPoolExecutor(max_workers=connections) as pool:
+            opened = list(pool.map(lambda _: engine.connect(), range(connections)))
+        for conn in opened:
+            conn.close()
+        logger.info(f"[DB] Pre-warmed {len(opened)} database connections.")
     except Exception as e:
-        err_msg = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
-        logger.warning(f"[DB] Cloud connect failed or exceeded 1.0s limit ({err_msg}). Demoting to local SQLite and waking up in background.")
-        _cloud_available = False
-        trigger_cloud_connect()
-        return _connect_local_sqlite()
+        logger.warning(f"[DB] Connection pre-warm skipped: {e}")
 
 
-def with_local_fallback(func):
-    """
-    Decorator ensuring that if any database query fails or exceeds 1s on cloud MSSQL,
-    it automatically demotes cloud to local, triggers background reconnect,
-    and immediately executes the query on local SQLite so the user never experiences delay or errors.
-    """
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        try:
-            return func(*args, **kwargs)
-        except Exception as e:
-            global _cloud_available
-            if _cloud_available:
-                logger.warning(f"[DB] Query {func.__name__} failed on cloud ({e}). Falling back to local SQLite in <= 1s!")
-                _cloud_available = False
-                trigger_cloud_connect()
-                with _force_local_db():
-                    return func(*args, **kwargs)
-            raise
-    return wrapper
+def get_engine() -> Engine:
+    """Return the process-wide engine, creating it on first use."""
+    global _engine
+    if _engine is None:
+        with _engine_lock:
+            if _engine is None:
+                _engine = _build_engine()
+    return _engine
+
+
+def dialect_name() -> str:
+    return get_engine().dialect.name
 
 
 @contextmanager
-def get_db():
-    """Context manager for Database connection."""
-    conn = _connect()
-    try:
+def get_db() -> Iterator[Connection]:
+    """Transactional connection: commits on success, rolls back on error.
+    Use for multi-statement writes that must succeed or fail together."""
+    with get_engine().begin() as conn:
         yield conn
-    finally:
-        conn.close()
+
+
+@contextmanager
+def read_db() -> Iterator[Connection]:
+    """Autocommit connection: no BEGIN/COMMIT round trips. Use for reads and single statements."""
+    with get_engine().connect() as conn:
+        conn = conn.execution_options(isolation_level="AUTOCOMMIT")
+        yield conn
+
+
+# ============================================================================
+# Query helpers (normalize rows into plain JSON-friendly dicts)
+# ============================================================================
+
+def _plain(value: Any) -> Any:
+    if isinstance(value, (_dt.datetime, _dt.date)):
+        return value.isoformat()
+    if isinstance(value, Decimal):
+        return float(value)
+    return value
+
+
+def _row_dict(row: Any) -> Dict[str, Any]:
+    return {k: _plain(v) for k, v in row._mapping.items()}
+
+
+# Without an explicit `conn`, each helper runs its single statement in autocommit mode
+# (one statement is atomic on its own), which saves two network round trips per call.
+
+def query_all(sql: str, params: Optional[Dict[str, Any]] = None, conn: Optional[Connection] = None) -> List[Dict[str, Any]]:
+    if conn is not None:
+        return [_row_dict(r) for r in conn.execute(text(sql), params or {})]
+    with read_db() as c:
+        return [_row_dict(r) for r in c.execute(text(sql), params or {})]
+
+
+def query_one(sql: str, params: Optional[Dict[str, Any]] = None, conn: Optional[Connection] = None) -> Optional[Dict[str, Any]]:
+    rows = query_all(sql, params, conn)
+    return rows[0] if rows else None
+
+
+def query_value(sql: str, params: Optional[Dict[str, Any]] = None, conn: Optional[Connection] = None) -> Any:
+    if conn is not None:
+        return _plain(conn.execute(text(sql), params or {}).scalar())
+    with read_db() as c:
+        return _plain(c.execute(text(sql), params or {}).scalar())
+
+
+def execute(sql: str, params: Optional[Dict[str, Any]] = None, conn: Optional[Connection] = None) -> int:
+    """Run a write statement; returns the affected row count."""
+    if conn is not None:
+        return conn.execute(text(sql), params or {}).rowcount
+    with read_db() as c:
+        return c.execute(text(sql), params or {}).rowcount
+
+
+def load_json(value: Any, default: Any) -> Any:
+    """Decode a JSON column: Postgres JSONB arrives decoded, SQLite arrives as text."""
+    if value is None:
+        return default
+    if isinstance(value, (list, dict)):
+        return value
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return default
 
 
 def check_db_health() -> Dict[str, Any]:
-    """Check connectivity to current database, reporting cloud vs local status."""
+    """Report connectivity to the configured database."""
+    result: Dict[str, Any] = {"db_mode": DB_MODE, "database": None, "connected": False, "error": None}
     try:
-        with get_db() as conn:
-            row = conn.execute("SELECT 1 AS ok").fetchone()
-            ok = row[0] == 1 if row else False
-            return {
-                "connected": ok,
-                "driver": conn.driver,
-                "server": DB_SERVER if conn.is_mssql else str(DATABASE_PATH),
-                "is_azure_sql": conn.is_mssql,
-                "cloud_available": _cloud_available,
-                "cloud_warming_up": _cloud_warming_up,
-                "mode": "cloud_mssql" if conn.is_mssql else ("local_sqlite_warming_cloud" if _cloud_warming_up else "local_sqlite")
-            }
+        engine = get_engine()
+        result["database"] = "sqlite" if engine.dialect.name == "sqlite" else "supabase_postgres"
+        result["connected"] = query_value("SELECT 1") == 1
     except Exception as e:
-        return {
-            "connected": False,
-            "error": str(e),
-            "driver": "none",
-            "is_azure_sql": False,
-            "cloud_available": False,
-            "cloud_warming_up": _cloud_warming_up,
-            "mode": "error"
-        }
-
-
-# Automatically initiate background wake-up on module import if MSSQL is configured
-if DB_TYPE.lower() == "mssql":
-    trigger_cloud_connect()
+        result["error"] = str(e)
+    result["status"] = "healthy" if result["connected"] else "unhealthy"
+    return result
 
 
 # ============================================================================
-# Stocks & Indices Database Queries
+# Stocks & Indices
 # ============================================================================
 
-@with_local_fallback
 def search_stocks(query: str, limit: int = 25) -> List[Dict[str, Any]]:
     """
     Search stocks by ticker symbol or company name.
     Prioritizes exact ticker matches, prefix ticker matches, then name matches.
     """
-    clean_q = query.strip().upper()
-    if not clean_q:
+    q = query.strip().upper()
+    if not q:
         return []
-
-    pattern_prefix = f"{clean_q}%"
-    pattern_contains = f"%{clean_q}%"
-
-    with get_db() as conn:
-        if conn.is_mssql:
-            sql = """
-            SELECT 
-                s.symbol,
-                COALESCE(p.name, s.name) AS name,
-                s.exchange_mic,
-                s.asset_type,
-                p.market_capitalization,
-                p.market_cap_tier,
-                p.sector,
-                p.industry,
-                p.logo_url,
-                p.current_price,
-                p.price_change_pct,
-                CASE 
-                    WHEN UPPER(s.symbol) = ? THEN 1
-                    WHEN UPPER(s.symbol) LIKE ? THEN 2
-                    WHEN UPPER(s.name) LIKE ? THEN 3
-                    ELSE 4
-                END AS relevance
-            FROM stocks s
-            LEFT JOIN company_profiles p ON s.symbol = p.symbol
-            WHERE s.symbol LIKE ? OR s.name LIKE ?
-            ORDER BY relevance ASC, p.market_capitalization DESC
-            OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY;
-            """
-        else:
-            sql = """
-            SELECT 
-                s.symbol,
-                COALESCE(p.name, s.name) AS name,
-                s.exchange_mic,
-                s.asset_type,
-                p.market_capitalization,
-                p.market_cap_tier,
-                p.sector,
-                p.industry,
-                p.logo_url,
-                p.current_price,
-                p.price_change_pct,
-                CASE 
-                    WHEN UPPER(s.symbol) = ? THEN 1
-                    WHEN UPPER(s.symbol) LIKE ? THEN 2
-                    WHEN UPPER(s.name) LIKE ? THEN 3
-                    ELSE 4
-                END AS relevance
-            FROM stocks s
-            LEFT JOIN company_profiles p ON s.symbol = p.symbol
-            WHERE s.symbol LIKE ? OR s.name LIKE ?
-            ORDER BY relevance ASC, p.market_capitalization DESC NULLS LAST
-            LIMIT ?;
-            """
-        rows = conn.execute(
-            sql, 
-            (clean_q, pattern_prefix, pattern_prefix, pattern_prefix, pattern_contains, limit)
-        ).fetchall()
-        return [dict(r) for r in rows]
+    sql = """
+    SELECT
+        s.symbol,
+        COALESCE(p.name, s.name) AS name,
+        s.exchange_mic,
+        s.asset_type,
+        p.market_capitalization,
+        p.market_cap_tier,
+        p.sector,
+        p.industry,
+        p.logo_url,
+        p.current_price,
+        p.price_change_pct,
+        CASE
+            WHEN UPPER(s.symbol) = :q THEN 1
+            WHEN UPPER(s.symbol) LIKE :prefix THEN 2
+            WHEN UPPER(s.name) LIKE :prefix THEN 3
+            ELSE 4
+        END AS relevance
+    FROM stocks s
+    LEFT JOIN company_profiles p ON s.symbol = p.symbol
+    WHERE UPPER(s.symbol) LIKE :prefix OR UPPER(s.name) LIKE :contains
+    ORDER BY relevance ASC, p.market_capitalization DESC NULLS LAST
+    LIMIT :limit
+    """
+    return query_all(sql, {"q": q, "prefix": f"{q}%", "contains": f"%{q}%", "limit": limit})
 
 
-@with_local_fallback
 def get_indices() -> List[Dict[str, Any]]:
     """Fetch all benchmark indices with constituent counts."""
     sql = """
-    SELECT 
+    SELECT
         i.index_id,
         i.symbol,
         i.name,
@@ -465,7 +279,7 @@ def get_indices() -> List[Dict[str, Any]]:
     FROM indices i
     LEFT JOIN index_constituents c ON i.index_id = c.index_id
     GROUP BY i.index_id, i.symbol, i.name, i.benchmark_type, i.market_cap_focus, i.provider, i.icon_url
-    ORDER BY 
+    ORDER BY
         CASE i.index_id
             WHEN 'SP500' THEN 1
             WHEN 'NASDAQ100' THEN 2
@@ -473,81 +287,63 @@ def get_indices() -> List[Dict[str, Any]]:
             WHEN 'SP400' THEN 4
             WHEN 'SP600' THEN 5
             ELSE 6
-        END;
+        END
     """
-    with get_db() as conn:
-        rows = conn.execute(sql).fetchall()
-        return [dict(r) for r in rows]
+    return query_all(sql)
 
 
-@with_local_fallback
+_INDEX_VIEWS = {
+    "SP500": "v_sp500",
+    "NASDAQ100": "v_nasdaq100",
+    "DJIA": "v_dow30",
+    "SP400": "v_midcap_stocks",
+    "SP600": "v_smallcap_stocks",
+}
+
+
+# Index membership only changes when the data pipeline runs, but the UI requests it on
+# every page view (~1.2 s each against Supabase), so keep it in memory briefly.
+_CONSTITUENTS_TTL_SECONDS = 300
+_constituents_cache: Dict[Tuple[str, int, int], Tuple[float, Dict[str, Any]]] = {}
+_constituents_lock = threading.Lock()
+
+
 def get_index_constituents(index_id: str, limit: int = 100, offset: int = 0) -> Dict[str, Any]:
-    """Fetch constituents for a benchmark index."""
+    """Fetch constituents for a benchmark index (cached for a few minutes)."""
+    key = (index_id.upper(), limit, offset)
+    now = time.monotonic()
+    with _constituents_lock:
+        hit = _constituents_cache.get(key)
+        if hit and now - hit[0] < _CONSTITUENTS_TTL_SECONDS:
+            return hit[1]
+    data = _load_index_constituents(index_id, limit, offset)
+    with _constituents_lock:
+        _constituents_cache[key] = (now, data)
+    return data
+
+
+def _load_index_constituents(index_id: str, limit: int, offset: int) -> Dict[str, Any]:
     idx = index_id.upper()
-    view_map = {
-        "SP500": "v_sp500",
-        "NASDAQ100": "v_nasdaq100",
-        "DJIA": "v_dow30",
-        "SP400": "v_midcap_stocks",
-        "SP600": "v_smallcap_stocks",
-    }
+    page = {"limit": limit, "offset": offset}
 
-    with get_db() as conn:
-        if idx in view_map:
-            view_name = view_map[idx]
-            count_sql = f"SELECT COUNT(*) FROM {view_name}"
-            total = conn.execute(count_sql).fetchone()[0]
-            
-            if conn.is_mssql:
-                data_sql = f"""
-                SELECT * FROM {view_name}
-                ORDER BY market_capitalization DESC
-                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY;
-                """
-                rows = conn.execute(data_sql, (offset, limit)).fetchall()
-            else:
-                data_sql = f"""
-                SELECT * FROM {view_name}
-                LIMIT ? OFFSET ?;
-                """
-                rows = conn.execute(data_sql, (limit, offset)).fetchall()
+    with read_db() as conn:
+        if idx in _INDEX_VIEWS:
+            view = _INDEX_VIEWS[idx]  # whitelisted name, safe to interpolate
+            total = query_value(f"SELECT COUNT(*) FROM {view}", conn=conn)
+            rows = query_all(
+                f"SELECT * FROM {view} ORDER BY market_capitalization DESC NULLS LAST LIMIT :limit OFFSET :offset",
+                page, conn=conn,
+            )
         else:
-            count_sql = "SELECT COUNT(*) FROM index_constituents WHERE index_id = ? AND is_active = 1"
-            total = conn.execute(count_sql, (idx,)).fetchone()[0]
-
-            if conn.is_mssql:
-                data_sql = """
-                SELECT 
-                    c.symbol,
-                    CASE 
-                        WHEN s.name LIKE '%Class%' THEN s.name 
-                        ELSE COALESCE(p.name, s.name) 
-                    END AS company_name,
-                    p.market_capitalization,
-                    p.market_cap_tier,
-                    COALESCE(c.sector, p.sector) AS sector,
-                    COALESCE(c.sub_industry, p.sub_industry) AS sub_industry,
-                    p.logo_url,
-                    p.current_price,
-                    p.price_change_pct,
-                    p.weburl,
-                    c.date_added
-                FROM index_constituents c
-                JOIN stocks s ON c.symbol = s.symbol
-                LEFT JOIN company_profiles p ON c.symbol = p.symbol
-                WHERE c.index_id = ? AND c.is_active = 1
-                ORDER BY p.market_capitalization DESC
-                OFFSET ? ROWS FETCH NEXT ? ROWS ONLY;
+            total = query_value(
+                "SELECT COUNT(*) FROM index_constituents WHERE index_id = :idx AND is_active = 1",
+                {"idx": idx}, conn=conn,
+            )
+            rows = query_all(
                 """
-                rows = conn.execute(data_sql, (idx, offset, limit)).fetchall()
-            else:
-                data_sql = """
-                SELECT 
+                SELECT
                     c.symbol,
-                    CASE 
-                        WHEN s.name LIKE '%Class%' THEN s.name 
-                        ELSE COALESCE(p.name, s.name) 
-                    END AS company_name,
+                    CASE WHEN s.name LIKE '%Class%' THEN s.name ELSE COALESCE(p.name, s.name) END AS company_name,
                     p.market_capitalization,
                     p.market_cap_tier,
                     COALESCE(c.sector, p.sector) AS sector,
@@ -560,67 +356,37 @@ def get_index_constituents(index_id: str, limit: int = 100, offset: int = 0) -> 
                 FROM index_constituents c
                 JOIN stocks s ON c.symbol = s.symbol
                 LEFT JOIN company_profiles p ON c.symbol = p.symbol
-                WHERE c.index_id = ? AND c.is_active = 1
+                WHERE c.index_id = :idx AND c.is_active = 1
                 ORDER BY p.market_capitalization DESC NULLS LAST
-                LIMIT ? OFFSET ?;
-                """
-                rows = conn.execute(data_sql, (idx, limit, offset)).fetchall()
+                LIMIT :limit OFFSET :offset
+                """,
+                {"idx": idx, **page}, conn=conn,
+            )
 
-        return {
-            "index_id": idx,
-            "total": total,
-            "limit": limit,
-            "offset": offset,
-            "constituents": [dict(r) for r in rows]
-        }
+    return {"index_id": idx, "total": total, "limit": limit, "offset": offset, "constituents": rows}
 
 
-@with_local_fallback
+def get_index_constituent_counts() -> Dict[str, int]:
+    """Active constituent count per index_id."""
+    rows = query_all(
+        "SELECT index_id, COUNT(DISTINCT symbol) AS cnt FROM index_constituents WHERE is_active = 1 GROUP BY index_id"
+    )
+    return {r["index_id"]: int(r["cnt"]) for r in rows}
+
+
 def get_market_cap_tiers() -> List[Dict[str, Any]]:
     """Fetch market cap tier breakdown."""
-    with get_db() as conn:
-        if conn.is_mssql:
-            sql = "SELECT * FROM v_market_cap_summary ORDER BY min_cap_usd DESC;"
-        else:
-            sql = "SELECT * FROM v_market_cap_summary ORDER BY min_cap_usd DESC NULLS LAST;"
-        rows = conn.execute(sql).fetchall()
-        return [dict(r) for r in rows]
+    return query_all("SELECT * FROM v_market_cap_summary ORDER BY min_cap_usd DESC NULLS LAST")
 
 
-@with_local_fallback
 def get_stocks_by_tier(tier_code: str, limit: int = 100, offset: int = 0) -> Dict[str, Any]:
     """Fetch stocks within a specific market cap tier."""
     tier = tier_code.upper()
-    sql_count = "SELECT COUNT(*) FROM company_profiles WHERE market_cap_tier = ?"
-    
-    with get_db() as conn:
-        total = conn.execute(sql_count, (tier,)).fetchone()[0]
-
-        if conn.is_mssql:
-            sql_data = """
-            SELECT 
-                p.symbol,
-                p.name AS company_name,
-                p.market_capitalization,
-                p.market_cap_tier,
-                p.sector,
-                p.industry,
-                p.logo_url,
-                p.current_price,
-                p.price_change,
-                p.price_change_pct,
-                p.weburl,
-                s.exchange_mic
-            FROM company_profiles p
-            LEFT JOIN stocks s ON p.symbol = s.symbol
-            WHERE p.market_cap_tier = ?
-            ORDER BY p.market_capitalization DESC
-            OFFSET ? ROWS FETCH NEXT ? ROWS ONLY;
+    with read_db() as conn:
+        total = query_value("SELECT COUNT(*) FROM company_profiles WHERE market_cap_tier = :tier", {"tier": tier}, conn=conn)
+        rows = query_all(
             """
-            rows = conn.execute(sql_data, (tier, offset, limit)).fetchall()
-        else:
-            sql_data = """
-            SELECT 
+            SELECT
                 p.symbol,
                 p.name AS company_name,
                 p.market_capitalization,
@@ -635,27 +401,17 @@ def get_stocks_by_tier(tier_code: str, limit: int = 100, offset: int = 0) -> Dic
                 s.exchange_mic
             FROM company_profiles p
             LEFT JOIN stocks s ON p.symbol = s.symbol
-            WHERE p.market_cap_tier = ?
+            WHERE p.market_cap_tier = :tier
             ORDER BY p.market_capitalization DESC NULLS LAST
-            LIMIT ? OFFSET ?;
-            """
-            rows = conn.execute(sql_data, (tier, limit, offset)).fetchall()
-
-        return {
-            "tier_code": tier,
-            "total": total,
-            "limit": limit,
-            "offset": offset,
-            "stocks": [dict(r) for r in rows]
-        }
+            LIMIT :limit OFFSET :offset
+            """,
+            {"tier": tier, "limit": limit, "offset": offset}, conn=conn,
+        )
+    return {"tier_code": tier, "total": total, "limit": limit, "offset": offset, "stocks": rows}
 
 
-@with_local_fallback
-def get_stock_profile(symbol: str) -> Optional[Dict[str, Any]]:
-    """Fetch local enriched stock profile from DB."""
-    sym = symbol.strip().upper()
-    sql = """
-    SELECT 
+_PROFILE_SELECT = """
+    SELECT
         s.symbol,
         COALESCE(p.name, s.name) AS name,
         s.display_symbol,
@@ -683,18 +439,57 @@ def get_stock_profile(symbol: str) -> Optional[Dict[str, Any]]:
         p.last_profile_sync
     FROM stocks s
     LEFT JOIN company_profiles p ON s.symbol = p.symbol
-    WHERE s.symbol = ?;
-    """
-    with get_db() as conn:
-        row = conn.execute(sql, (sym,)).fetchone()
-        return dict(row) if row else None
+"""
+
+# Company profiles change rarely (the data pipeline refreshes them), so cache them briefly
+# in memory. This avoids a database round trip on every ticker page view.
+_PROFILE_TTL_SECONDS = 600
+_profile_cache: Dict[str, Tuple[float, Optional[Dict[str, Any]]]] = {}
+_profile_cache_lock = threading.Lock()
+
+
+def get_stock_profile(symbol: str) -> Optional[Dict[str, Any]]:
+    """Fetch the enriched stock profile for a symbol."""
+    return get_stock_profiles([symbol]).get(symbol.strip().upper())
+
+
+def get_stock_profiles(symbols: List[str]) -> Dict[str, Optional[Dict[str, Any]]]:
+    """Fetch profiles for many symbols with at most one query. Returns {SYMBOL: profile or None}."""
+    wanted = {s.strip().upper() for s in symbols if s and s.strip()}
+    now = time.monotonic()
+    result: Dict[str, Optional[Dict[str, Any]]] = {}
+
+    with _profile_cache_lock:
+        for sym in wanted:
+            hit = _profile_cache.get(sym)
+            if hit and now - hit[0] < _PROFILE_TTL_SECONDS:
+                result[sym] = hit[1]
+    missing = sorted(wanted - result.keys())
+
+    if missing:
+        stmt = text(_PROFILE_SELECT + " WHERE s.symbol IN :symbols").bindparams(bindparam("symbols", expanding=True))
+        with read_db() as conn:
+            rows = [_row_dict(r) for r in conn.execute(stmt, {"symbols": missing})]
+        found = {r["symbol"]: r for r in rows}
+        with _profile_cache_lock:
+            for sym in missing:
+                result[sym] = found.get(sym)
+                _profile_cache[sym] = (now, result[sym])
+
+    # Return copies so callers can't mutate cached entries.
+    return {k: (dict(v) if v else None) for k, v in result.items()}
+
+
+def get_company_logos() -> Dict[str, str]:
+    """Map of symbol -> logo_url for every company that has a logo."""
+    rows = query_all("SELECT symbol, logo_url FROM company_profiles WHERE logo_url IS NOT NULL AND logo_url != ''")
+    return {r["symbol"].strip().upper(): r["logo_url"].strip() for r in rows if r["symbol"] and r["logo_url"]}
 
 
 # ============================================================================
 # Investor Profiles, Holdings & Transactions
 # ============================================================================
 
-@with_local_fallback
 def get_all_investors(
     investor_type: Optional[str] = None,
     category: Optional[str] = None,
@@ -702,179 +497,131 @@ def get_all_investors(
     limit: int = 100,
     offset: int = 0,
 ) -> Dict[str, Any]:
-    """List all investor profiles, optionally filtered by type, category, or search term."""
-    with get_db() as conn:
-        conditions = []
-        params = []
+    """List investor profiles, optionally filtered by type, category, or search term."""
+    conditions: List[str] = []
+    params: Dict[str, Any] = {}
 
-        if query:
-            pat = f"%{query.strip()}%"
-            conditions.append("(name LIKE ? OR organization LIKE ? OR role LIKE ? OR company_symbol LIKE ?)")
-            params.extend([pat, pat, pat, pat])
+    if query:
+        params["q"] = f"%{query.strip().lower()}%"
+        conditions.append(
+            "(LOWER(name) LIKE :q OR LOWER(organization) LIKE :q OR LOWER(role) LIKE :q OR LOWER(company_symbol) LIKE :q)"
+        )
 
-        if investor_type:
-            inv_type = investor_type.upper().strip()
-            if inv_type in ("INSTITUTION", "INSTITUTIONAL"):
-                conditions.append("UPPER(investor_type) IN ('INSTITUTION', 'INSTITUTIONAL')")
-            else:
-                conditions.append("UPPER(investor_type) = ?")
-                params.append(inv_type)
-
-        if category:
-            cat_pat = f"%{category.strip()}%"
-            conditions.append("category LIKE ?")
-            params.append(cat_pat)
-
-        where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-        
-        count_sql = f"SELECT COUNT(*) FROM v_investor_profiles_summary {where_clause};"
-        total = conn.execute(count_sql, tuple(params)).fetchone()[0]
-
-        if conn.is_mssql:
-            sql = f"""
-            SELECT * FROM v_investor_profiles_summary
-            {where_clause}
-            ORDER BY total_portfolio_value DESC
-            OFFSET ? ROWS FETCH NEXT ? ROWS ONLY;
-            """
-            data_params = tuple(params + [offset, limit])
+    if investor_type:
+        inv_type = investor_type.upper().strip()
+        if inv_type in ("INSTITUTION", "INSTITUTIONAL"):
+            conditions.append("UPPER(investor_type) IN ('INSTITUTION', 'INSTITUTIONAL')")
         else:
-            sql = f"""
+            conditions.append("UPPER(investor_type) = :inv_type")
+            params["inv_type"] = inv_type
+
+    if category:
+        params["cat"] = f"%{category.strip().lower()}%"
+        conditions.append("LOWER(category) LIKE :cat")
+
+    where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
+
+    with read_db() as conn:
+        total = query_value(f"SELECT COUNT(*) FROM v_investor_profiles_summary {where}", params, conn=conn)
+        rows = query_all(
+            f"""
             SELECT * FROM v_investor_profiles_summary
-            {where_clause}
+            {where}
             ORDER BY total_portfolio_value DESC NULLS LAST
-            LIMIT ? OFFSET ?;
-            """
-            data_params = tuple(params + [limit, offset])
-
-        rows = conn.execute(sql, data_params).fetchall()
-        return {
-            "total": total,
-            "investors": [dict(r) for r in rows]
-        }
-
-
-@with_local_fallback
-def get_investor_detail(investor_id: str) -> Optional[Dict[str, Any]]:
-    """Fetch complete investor profile by slug/ID."""
-    with get_db() as conn:
-        row = conn.execute("SELECT * FROM investor_profiles WHERE investor_id = ?;", (investor_id,)).fetchone()
-        return dict(row) if row else None
-
-
-@with_local_fallback
-def get_investor_portfolio(investor_id: str) -> List[Dict[str, Any]]:
-    """Fetch all reported portfolio holdings for an investor."""
-    with get_db() as conn:
-        rows = conn.execute(
-            """
-            SELECT h.*, COALESCE(p.logo_url, '') AS logo_url, COALESCE(p.current_price, 0) AS current_stock_price
-            FROM investor_holdings h
-            LEFT JOIN company_profiles p ON h.symbol = p.symbol
-            WHERE h.investor_id = ?
-            ORDER BY h.market_value DESC, h.shares DESC;
+            LIMIT :limit OFFSET :offset
             """,
-            (investor_id,),
-        ).fetchall()
-        return [dict(r) for r in rows]
+            {**params, "limit": limit, "offset": offset}, conn=conn,
+        )
+    return {"total": total, "investors": rows}
 
 
-@with_local_fallback
+def get_investor_detail(investor_id: str) -> Optional[Dict[str, Any]]:
+    """Fetch an investor profile by slug/ID."""
+    return query_one("SELECT * FROM investor_profiles WHERE investor_id = :id", {"id": investor_id})
+
+
+def get_investor_portfolio(investor_id: str) -> List[Dict[str, Any]]:
+    """Fetch all reported holdings for an investor."""
+    return query_all(
+        """
+        SELECT h.*, COALESCE(p.logo_url, '') AS logo_url, COALESCE(p.current_price, 0) AS current_stock_price
+        FROM investor_holdings h
+        LEFT JOIN company_profiles p ON h.symbol = p.symbol
+        WHERE h.investor_id = :id
+        ORDER BY h.market_value DESC, h.shares DESC
+        """,
+        {"id": investor_id},
+    )
+
+
 def get_investor_transactions(investor_id: str, limit: int = 50) -> List[Dict[str, Any]]:
     """Fetch recent SEC insider transactions or 13F changes for an investor."""
-    with get_db() as conn:
-        if conn.is_mssql:
-            sql = """
-            SELECT * FROM investor_activity
-            WHERE investor_id = ?
-            ORDER BY transaction_date DESC, activity_id DESC
-            OFFSET 0 ROWS FETCH NEXT ? ROWS ONLY;
-            """
-        else:
-            sql = """
-            SELECT * FROM investor_activity
-            WHERE investor_id = ?
-            ORDER BY transaction_date DESC, activity_id DESC
-            LIMIT ?;
-            """
-        rows = conn.execute(sql, (investor_id, limit)).fetchall()
-        return [dict(r) for r in rows]
+    return query_all(
+        """
+        SELECT * FROM investor_activity
+        WHERE investor_id = :id
+        ORDER BY transaction_date DESC, activity_id DESC
+        LIMIT :limit
+        """,
+        {"id": investor_id, "limit": limit},
+    )
 
 
-@with_local_fallback
 def get_investor_categories() -> List[Dict[str, Any]]:
-    """Fetch all distinct categories and their profile counts from the database."""
-    with get_db() as conn:
-        sql = """
-        SELECT category, COUNT(*) as count
+    """Distinct investor categories with profile counts."""
+    rows = query_all(
+        """
+        SELECT category, COUNT(*) AS count
         FROM investor_profiles
         WHERE category IS NOT NULL AND category != ''
         GROUP BY category
-        ORDER BY count DESC;
+        ORDER BY count DESC
         """
-        rows = conn.execute(sql).fetchall()
-        return [{"category": r["category"], "count": r["count"]} for r in rows]
+    )
+    return [{"category": r["category"], "count": int(r["count"])} for r in rows]
 
 
 # ============================================================================
-# Persistent Analytics & Summary Cache Layer (SQLite Persistent Storage)
+# Persistent analytics cache
 # ============================================================================
 
 def get_cached_analytics(cache_key: str) -> Optional[Dict[str, Any]]:
-    """Retrieve persistent cached analysis with timestamp from SQLite cache."""
+    """Retrieve a cached analysis payload."""
     try:
-        conn = sqlite3.connect(str(DATABASE_PATH), timeout=10.0)
-        conn.row_factory = sqlite3.Row
-        cur = conn.cursor()
-        cur.execute(
-            "SELECT cache_key, index_id, data, updated_at, timestamp_unix FROM index_analytics_cache WHERE cache_key = ?",
-            (cache_key,)
+        row = query_one(
+            "SELECT cache_key, index_id, data, updated_at, timestamp_unix FROM index_analytics_cache WHERE cache_key = :k",
+            {"k": cache_key},
         )
-        row = cur.fetchone()
         if not row:
-            conn.close()
             return None
-        import json
-        data = json.loads(row["data"])
-        updated_at_str = str(row["updated_at"]) if row["updated_at"] else None
-        res = {
+        return {
             "cache_key": row["cache_key"],
             "index_id": row["index_id"],
-            "data": data,
-            "updated_at": updated_at_str,
-            "timestamp_unix": float(row["timestamp_unix"])
+            "data": load_json(row["data"], {}),
+            "updated_at": str(row["updated_at"]) if row["updated_at"] else None,
+            "timestamp_unix": float(row["timestamp_unix"]),
         }
-        conn.close()
-        return res
     except Exception as e:
-        logger.warning(f"Error reading from SQLite index_analytics_cache: {e}")
+        logger.warning(f"[DB] Error reading index_analytics_cache: {e}")
         return None
 
 
 def set_cached_analytics(cache_key: str, index_id: str, data: Dict[str, Any], timestamp_unix: float) -> bool:
-    """Save persistent cached analysis with timestamp to SQLite cache."""
+    """Insert or replace a cached analysis payload."""
     try:
-        import json
-        json_data = json.dumps(data)
-        conn = sqlite3.connect(str(DATABASE_PATH), timeout=10.0)
-        cur = conn.cursor()
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS index_analytics_cache (
-                cache_key TEXT PRIMARY KEY,
-                index_id TEXT NOT NULL,
-                data TEXT NOT NULL,
-                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                timestamp_unix REAL NOT NULL
-            );
-        """)
-        cur.execute("DELETE FROM index_analytics_cache WHERE cache_key = ?", (cache_key,))
-        cur.execute(
-            "INSERT INTO index_analytics_cache (cache_key, index_id, data, updated_at, timestamp_unix) VALUES (?, ?, ?, CURRENT_TIMESTAMP, ?)",
-            (cache_key, index_id, json_data, timestamp_unix)
+        execute(
+            """
+            INSERT INTO index_analytics_cache (cache_key, index_id, data, updated_at, timestamp_unix)
+            VALUES (:k, :idx, :data, CURRENT_TIMESTAMP, :ts)
+            ON CONFLICT (cache_key) DO UPDATE SET
+                index_id = excluded.index_id,
+                data = excluded.data,
+                updated_at = CURRENT_TIMESTAMP,
+                timestamp_unix = excluded.timestamp_unix
+            """,
+            {"k": cache_key, "idx": index_id, "data": json.dumps(data), "ts": timestamp_unix},
         )
-        conn.commit()
-        conn.close()
         return True
     except Exception as e:
-        logger.warning(f"Error saving to SQLite index_analytics_cache: {e}")
+        logger.warning(f"[DB] Error saving index_analytics_cache: {e}")
         return False

@@ -1,266 +1,157 @@
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  Search,
-  TrendingUp,
-  BarChart2,
-  Menu,
-  X,
-  ArrowUpRight,
-  ArrowDownRight,
-  LayoutGrid,
-  ArrowLeft,
-  ChevronRight,
-  Sparkles,
-  Users,
-  Activity,
-  Calendar,
-  Flame
-} from 'lucide-react';
-import { searchStocks } from '../services/api';
-import { formatCurrency, formatPercent, formatLargeNumber } from '../utils/formatters';
-import { GlacialSwitch } from './ui_layouts/GlacialSwitch';
+import { memo, useState } from 'react';
+import { ArrowLeft, ChevronRight, PanelLeft, Search } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Kbd } from '@/components/ui/misc';
+import { Hint } from '@/components/shared/Hint';
+import { ThemeToggle } from '@/components/shared/ThemeToggle';
+import { CommandPalette } from '@/components/shared/CommandPalette';
+import { cn } from '@/lib/utils';
+import UserProfileMenu from './auth/UserProfileMenu';
+import ReleaseNotesButton from './ReleaseNotes/ReleaseNotesButton';
+import { NAV_VIEWS as VIEWS, TOP_LEVEL_VIEWS as TOP_LEVEL } from './navItems';
 
-export default function Header({
+
+
+function Brand({ onClick }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex cursor-pointer items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+    >
+      <span className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background">
+        <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M18 5H6.5l6 7-6 7H18" />
+        </svg>
+      </span>
+      <span className="hidden text-[15px] font-semibold tracking-tight sm:inline">Advanced Formula</span>
+    </button>
+  );
+}
+
+function Header({
   activeSymbol,
   onSelectSymbol,
-  selectedIndex,
-  onSelectIndex,
   isSidebarOpen,
   onToggleSidebar,
-  currentView = 'universe', // 'universe', 'ticker', 'investors'
+  currentView = 'indices',
   onChangeView,
-  indexTitle = 'S&P 500',
   selectedInvestorId = null,
-  onSelectInvestor,
   onGoBack,
   backTarget = null,
   canGoBack = false,
-  navSection = 'indices',
+  onOpenUserModal,
+  onNavigateAccount,
 }) {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState([]);
-  const [isSearching, setIsSearching] = useState(false);
-  const [showDropdown, setShowDropdown] = useState(false);
-  const searchRef = useRef(null);
+  const { isAuthenticated } = useAuth();
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
-  // View switcher options for GlacialSwitch
-  const viewOptions = [
-    { value: 'indices',   label: 'Indices',       icon: Activity },
-    { value: 'scanner',   label: 'Scanner',       icon: Flame },
-    { value: 'calendar',  label: 'Events & News', icon: Calendar },
-    { value: 'universe',  label: 'Universe',      icon: LayoutGrid },
-    { value: 'investors', label: 'Profiles',      icon: Users },
-  ];
+  if (!isAuthenticated) {
+    return (
+      <header className="flex h-14 shrink-0 items-center justify-between border-b bg-background px-4">
+        <Brand />
+        <ThemeToggle />
+      </header>
+    );
+  }
 
-
-  // Debounced search
-  useEffect(() => {
-    if (!searchQuery.trim()) {
-      setSearchResults([]);
-      setShowDropdown(false);
-      return;
-    }
-
-    const timer = setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const results = await searchStocks(searchQuery, 12);
-        setSearchResults(results);
-        setShowDropdown(true);
-      } catch (err) {
-        console.error('Search error:', err);
-      } finally {
-        setIsSearching(false);
-      }
-    }, 200);
-
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
-
-  // Click outside listener for dropdown
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (searchRef.current && !searchRef.current.contains(event.target)) {
-        setShowDropdown(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const handleSelectResult = (symbol) => {
-    onSelectSymbol(symbol);
-    setSearchQuery('');
-    setShowDropdown(false);
-  };
-
-  // Determine effective view for the switch (collapse 'ticker' into its parent context, highlight nothing)
-  const switchValue = ['indices', 'scanner', 'universe', 'investors', 'calendar'].includes(currentView) ? currentView : null;
+  const isInvestorDetail = currentView === 'investors' && selectedInvestorId;
+  const crumb =
+    currentView === 'ticker'
+      ? activeSymbol
+      : isInvestorDetail
+        ? selectedInvestorId.replace(/-/g, ' ')
+        : null;
+  const showBack = crumb || (canGoBack && backTarget && !TOP_LEVEL.includes(currentView));
 
   return (
-    <header className="top-header">
-      {/* Brand & Sidebar Toggle */}
-      <div className="header-left-group">
-        <button
-          onClick={onToggleSidebar}
-          className="header-sidebar-toggle-btn"
-          title={isSidebarOpen ? "Collapse Sidebar" : "Expand Sidebar"}
-        >
-          {isSidebarOpen ? <X size={18} /> : <Menu size={18} />}
-        </button>
-
-        <div
-          className="brand-section"
-          onClick={() => {
-            if (onChangeView) onChangeView('universe');
-          }}
-          title="Back to Market Universe"
-        >
-          <div className="brand-icon-box">
-            <TrendingUp size={20} />
-          </div>
-          <div>
-            <div className="brand-title">
-              QuantPulse
-            </div>
-          </div>
+    <header className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/75 px-2 backdrop-blur-xl backdrop-saturate-150 sm:gap-3 sm:px-3 md:px-4">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <Hint id="sidebar_toggle" asChild>
+          <Button variant="ghost" size="icon-sm" onClick={onToggleSidebar} aria-label={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'} aria-pressed={isSidebarOpen}>
+            <PanelLeft />
+          </Button>
+        </Hint>
+        <div className={showBack ? 'max-sm:hidden' : undefined}>
+          <Brand onClick={() => onChangeView?.('indices')} />
         </div>
-
-        {/* Breadcrumb Navigation when inside Stock Deep Dive */}
-        {currentView === 'ticker' && (
-          <div className="header-breadcrumbs">
-            <button
-              className="breadcrumb-back-btn"
-              onClick={onGoBack}
-              title={backTarget?.label ? `Return to ${backTarget.label}` : 'Return to previous view'}
-            >
-              <ArrowLeft size={14} />
-              <span>{backTarget?.label || 'Back'}</span>
-            </button>
-            <ChevronRight size={14} className="breadcrumb-divider" />
-            <div className="breadcrumb-current-stock">
-              <span className="stock-pill">{activeSymbol}</span>
-            </div>
-          </div>
+        {showBack && (
+          <Hint label="Go back" asChild>
+            <Button variant="ghost" size="icon-sm" onClick={onGoBack} aria-label="Go back" className="sm:hidden">
+              <ArrowLeft />
+            </Button>
+          </Hint>
         )}
 
-        {/* Breadcrumb Navigation when inside Investor Profile */}
-        {currentView === 'investors' && selectedInvestorId && (
-          <div className="header-breadcrumbs">
-            <button
-              className="breadcrumb-back-btn"
-              onClick={onGoBack}
-              title={backTarget?.label ? `Return to ${backTarget.label}` : 'Return to Profiles Directory'}
-            >
-              <ArrowLeft size={14} />
-              <span>{backTarget?.label || 'Profiles Hub'}</span>
-            </button>
-            <ChevronRight size={14} className="breadcrumb-divider" />
-            <div className="breadcrumb-current-stock">
-              <span className="stock-pill" style={{ textTransform: 'capitalize' }}>
-                {selectedInvestorId.replace(/-/g, ' ')}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* Breadcrumb Navigation when in drill-down views (not top-level views) and has history to go back to */}
-        {currentView !== 'ticker' && !(currentView === 'investors' && selectedInvestorId) && canGoBack && backTarget && !['indices', 'scanner', 'calendar', 'universe', 'investors'].includes(currentView) && (
-          <div className="header-breadcrumbs">
-            <button
-              className="breadcrumb-back-btn"
-              onClick={onGoBack}
-              title={`Return to ${backTarget.label}`}
-            >
-              <ArrowLeft size={14} />
-              <span>{backTarget.label}</span>
-            </button>
-          </div>
-        )}
-      </div>
-
-      {/* Global Search Bar (Glacial Frosted Command Palette Style) */}
-      <div className="search-container" ref={searchRef}>
-        <div className="search-input-wrapper">
-          <Search size={15} color="var(--text-muted)" />
-          <input
-            type="text"
-            className="search-input"
-            placeholder="Search US tickers or companies (e.g. NVDA, AAPL, MSFT)..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => searchResults.length > 0 && setShowDropdown(true)}
-          />
-          {searchQuery && (
-            <button
-              onClick={() => setSearchQuery('')}
-              className="search-clear-btn"
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        {/* Autocomplete Dropdown */}
-        {showDropdown && (
-          <div className="search-results-dropdown">
-            {isSearching ? (
-              <div className="search-status-text">
-                Searching 31,000+ US securities...
-              </div>
-            ) : searchResults.length === 0 ? (
-              <div className="search-status-text">
-                No matching stocks found for "{searchQuery}"
-              </div>
-            ) : (
-              searchResults.map((item) => (
-                <div
-                  key={item.symbol}
-                  className="search-result-item"
-                  onClick={() => handleSelectResult(item.symbol)}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                    <span className="search-result-symbol">{item.symbol}</span>
-                    <div>
-                      <div className="search-result-name">{item.name}</div>
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-subtle)' }}>
-                        {item.exchange_mic} {item.sector ? `• ${item.sector}` : ''}
-                      </div>
-                    </div>
-                  </div>
-                  <div style={{ textAlign: 'right' }}>
-                    {item.current_price && (
-                      <div style={{ fontFamily: 'var(--font-mono)', fontWeight: 600, fontSize: '0.85rem' }}>
-                        {formatCurrency(item.current_price)}
-                      </div>
-                    )}
-                    {item.market_capitalization && (
-                      <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
-                        {formatLargeNumber(item.market_capitalization)}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              ))
+        {showBack && (
+          <nav aria-label="Breadcrumb" className="ml-2 hidden min-w-0 items-center gap-1 text-[13px] sm:flex">
+            <Hint label={backTarget?.label ? `Back to ${backTarget.label}` : 'Go back'} asChild>
+              <Button variant="ghost" size="xs" onClick={onGoBack} className="text-muted-foreground">
+                <ArrowLeft />
+                <span className="max-w-32 truncate">{backTarget?.label || 'Back'}</span>
+              </Button>
+            </Hint>
+            {crumb && (
+              <>
+                <ChevronRight className="size-3.5 text-muted-foreground/60" />
+                <span className={cn('truncate rounded-md bg-muted px-2 py-0.5 font-medium', currentView === 'ticker' ? 'font-mono text-xs' : 'capitalize')}>
+                  {crumb}
+                </span>
+              </>
             )}
-          </div>
+          </nav>
         )}
       </div>
 
-      {/* Right Controls: GlacialSwitch View Switcher */}
-      <div className="header-right-group">
-        {/* ── Tactile Glass Sliding View Switcher (Image 1 style) ── */}
-        <GlacialSwitch
-          options={viewOptions}
-          value={switchValue}
-          onChange={(val) => {
-            if (val && onChangeView) onChangeView(val);
-          }}
-          mode="segment"
-          size="sm"
-          accentColor="blue"
-        />
+      <div className="flex min-w-0 flex-1 justify-center sm:px-2">
+        <Hint id="search" asChild>
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            aria-label="Search tickers or companies"
+            className="flex h-9 w-full min-w-0 max-w-md cursor-pointer items-center gap-2 rounded-lg border bg-muted/50 px-3 text-[13px] text-muted-foreground transition-colors outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:h-8"
+          >
+            <Search className="size-4 shrink-0" />
+            <span className="flex-1 truncate text-left">
+              <span className="sm:hidden">Search</span>
+              <span className="hidden sm:inline">Search tickers or companies</span>
+            </span>
+            <Kbd className="hidden sm:inline-flex pointer-coarse:hidden">Ctrl K</Kbd>
+          </button>
+        </Hint>
       </div>
+
+      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <nav aria-label="Main" className="hidden items-center gap-0.5 rounded-lg bg-muted p-[3px] lg:flex">
+          {VIEWS.map(({ value, label, icon: Icon, hint }) => {
+            const active = currentView === value;
+            return (
+              <Hint key={value} id={hint} asChild side="bottom">
+                <button
+                  type="button"
+                  onClick={() => onChangeView?.(value)}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                    active && 'bg-card text-foreground shadow-sm'
+                  )}
+                >
+                  <Icon className="size-3.5" />
+                  {label}
+                </button>
+              </Hint>
+            );
+          })}
+        </nav>
+        <ReleaseNotesButton />
+        <ThemeToggle className="max-sm:hidden" />
+        <UserProfileMenu onOpenUserModal={onOpenUserModal} onNavigateAccount={onNavigateAccount} onNavigateView={onChangeView} />
+      </div>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onSelectSymbol={onSelectSymbol} onChangeView={onChangeView} />
     </header>
   );
 }
+
+export default memo(Header);

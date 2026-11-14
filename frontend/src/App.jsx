@@ -1,20 +1,40 @@
-import React, { useState, useEffect, useCallback, useMemo, lazy, Suspense } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense, memo } from 'react';
 import Header from './components/Header';
+import MobileNav from './components/MobileNav';
 import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
-import { IosGlassIcon } from './components/ui_layouts/IosGlassIcon';
+import { useAuth } from './context/AuthContext';
+import LoginScreen from './components/auth/LoginScreen';
+import { useIndicatorSettings, getActiveCount } from './hooks/useIndicatorSettings';
+import { useLiveQuote, mergeQuote } from './services/liveQuotes';
+import { strategySupports } from './lib/strategies';
+import { combineSupports, isIntervalAllowed, nearestValidCombo } from './lib/timeframes';
+import { buildChartUrl, parseChartUrl } from './lib/chartUrl';
+import { Tabs, TabsList, TabsTrigger } from './components/ui/tabs';
+import { ViewFallback, SkeletonPanel } from './components/shared';
+import { cn } from './lib/utils';
 
-// ─── Lazy-loaded heavy views (only parsed when first rendered) ───────────────
+// â”€â”€â”€ Lazy-loaded heavy views (only parsed when first rendered) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 const TradingChart       = lazy(() => import('./components/TradingChart'));
 const UniverseGrid       = lazy(() => import('./components/UniverseGrid'));
 const IndicatorModalCenter = lazy(() => import('./components/IndicatorModalCenter'));
+const ChartWorkspace      = lazy(() => import('./components/ChartWorkspace/ChartWorkspace'));
 const InvestorsHub       = lazy(() => import('./components/Investors/InvestorsHub'));
 const IndexStudio        = lazy(() => import('./components/Indices/IndexStudio'));
 const MarketCalendar     = lazy(() => import('./components/Calendar/MarketCalendar'));
 const MorningScanner       = lazy(() => import('./components/Scanner/MorningScanner'));
+const StrategyPresetsPage  = lazy(() => import('./components/Strategies/StrategyPresetsPage'));
+const ChangePasswordPage   = lazy(() => import('./components/auth/ChangePasswordPage'));
+const AdminPanelPage       = lazy(() => import('./components/Admin/AdminPanelPage'));
+const UsersPage            = lazy(() => import('./components/Admin/UsersPage'));
+const PremiumPage          = lazy(() => import('./components/Premium/PremiumPage'));
+const UserAccountWorkspace = lazy(() => import('./components/user/UserAccountWorkspace'));
+const UserPlatformModal    = lazy(() => import('./components/user/UserPlatformModal'));
+const AuthModal            = lazy(() => import('./components/auth/AuthModal'));
+const ChangePasswordModal  = lazy(() => import('./components/auth/ChangePasswordModal'));
 
-// ─── Lazy-loaded tab panels (only parsed when the tab is first opened) ───────
+// â”€â”€â”€ Lazy-loaded tab panels (only parsed when the tab is first opened) â”€â”€â”€â”€â”€â”€â”€
 const OverviewTab    = lazy(() => import('./components/Tabs/OverviewTab'));
 const OptionsTab     = lazy(() => import('./components/Tabs/OptionsTab'));
 const FinancialsTab  = lazy(() => import('./components/Tabs/FinancialsTab'));
@@ -23,8 +43,43 @@ const EstimatesTab   = lazy(() => import('./components/Tabs/EstimatesTab'));
 const NewsTab        = lazy(() => import('./components/Tabs/NewsTab'));
 const HoldersTab     = lazy(() => import('./components/Tabs/HoldersTab'));
 
-// ─── Minimal suspense fallback — no MUI Skeleton, zero extra imports ─────────
-const TabFallback = () => <div style={{ padding: '32px', opacity: 0.4, textAlign: 'center', fontSize: 13 }}>Loading…</div>;
+// â”€â”€â”€ Suspense fallbacks â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+const TabFallback = () => <SkeletonPanel />;
+
+const TICKER_TABS = [
+  { id: 'overview', label: 'Overview', icon: Activity },
+  { id: 'options', label: 'Options', icon: Layers },
+  { id: 'financials', label: 'Financials', icon: FileText },
+  { id: 'analysts', label: 'Analysts', icon: Target },
+  { id: 'estimates', label: 'Estimates', icon: DollarSign },
+  { id: 'news', label: 'News', icon: Newspaper },
+  { id: 'holders', label: 'Holders', icon: ShieldCheck },
+];
+
+/** Stock hero bound to the live quote store, so ticks re-render only this subtree. */
+const LiveStockHero = memo(function LiveStockHero({ symbol, overview, loading }) {
+  const tick = useLiveQuote(symbol);
+  const merged = useMemo(() => mergeQuote(overview, tick), [overview, tick]);
+  return <StockHero overview={merged} loading={loading} />;
+});
+
+/** Trading chart bound to the live quote store. */
+const LiveTradingChart = memo(function LiveTradingChart({ symbol, ...props }) {
+  const tick = useLiveQuote(symbol);
+  return <TradingChart symbol={symbol} latestTick={tick} {...props} />;
+});
+
+/**
+ * Fade + small slide when the top-level view changes. Pure CSS (tw-animate-css):
+ * no exit delay, no JS animation runtime; disabled by prefers-reduced-motion in app.css.
+ */
+function ViewTransition({ viewKey, children }) {
+  return (
+    <div key={viewKey} className="mx-auto flex min-h-full w-full max-w-[1600px] animate-in flex-col fade-in-0 slide-in-from-bottom-1 duration-200 ease-out">
+      {children}
+    </div>
+  );
+}
 
 import {
   getTickerHistory,
@@ -40,7 +95,6 @@ import {
   getIndicesSummary,
   getMarketStatus
 } from './services/api';
-import { liveSocket } from './services/liveSocket';
 
 import {
   Activity,
@@ -50,7 +104,6 @@ import {
   DollarSign,
   Newspaper,
   ShieldCheck,
-  LayoutGrid
 } from 'lucide-react';
 
 // Helper to restore initial application state from URL search params or localStorage on refresh
@@ -77,6 +130,14 @@ function getInitialState() {
     }
     return fallback;
   };
+
+  // /chart/NVDA?period=6mo&interval=1d is the full-screen chart page
+  let chartRoute = null;
+  try {
+    chartRoute = parseChartUrl(window.location.pathname, window.location.search);
+  } catch (e) {
+    // ignore
+  }
 
   // If a ticker is explicitly given in URL or last saved view was ticker/studio, open directly in deep-dive studio
   const hasUrlSymbol = urlParams && (urlParams.has('symbol') || urlParams.has('ticker'));
@@ -116,17 +177,18 @@ function getInitialState() {
     }
   }
 
+  const storedViewValue = read('view', 'quantpulse_current_view', defaultView);
   return {
-    symbol: (read('symbol', 'quantpulse_active_symbol', 'NVDA') || 'NVDA').toUpperCase(),
-    view: read('view', 'quantpulse_current_view', defaultView),
+    symbol: (chartRoute?.symbol || read('symbol', 'quantpulse_active_symbol', 'NVDA') || 'NVDA').toUpperCase(),
+    view: chartRoute ? 'chart' : storedViewValue === 'chart' ? 'ticker' : storedViewValue,
     tab: read('tab', 'quantpulse_active_tab', 'overview'),
     indexTab: read('indexTab', 'quantpulse_index_tab', 'overview'),
     index: read('index', 'quantpulse_selected_index', 'SP500'),
     tier: read('tier', 'quantpulse_selected_tier', 'MEGA'),
     sector: read('sector', 'quantpulse_selected_sector', 'All'),
     navSection: read('section', 'quantpulse_nav_section', 'indices'),
-    period: read('period', 'quantpulse_current_period', '6mo'),
-    interval: read('interval', 'quantpulse_current_interval', '1d'),
+    period: chartRoute?.period || read('period', 'quantpulse_current_period', '6mo'),
+    interval: chartRoute?.interval || read('interval', 'quantpulse_current_interval', '1d'),
     investor: read('investor', 'quantpulse_selected_investor', null),
   };
 }
@@ -137,11 +199,17 @@ function getLabelForState(state) {
   const { view, symbol, selectedIndex, selectedTier, selectedInvestorId } = state;
   if (view === 'calendar') return 'Market Calendar';
   if (view === 'scanner') return 'Morning Scanner';
+  if (view === 'strategies') return 'Strategy Presets';
+  if (view === 'change-password') return 'Change Password';
+  if (view === 'admin') return 'Admin Console';
+  if (view === 'users') return 'Users';
+  if (view === 'premium') return 'Premium Strategies';
   if (view === 'ticker') return symbol ? symbol.toUpperCase() : 'Stock Studio';
+  if (view === 'chart') return symbol ? `${symbol.toUpperCase()} chart` : 'Chart';
   if (view === 'indices') {
     const idxMap = {
       SP500: 'S&P 500',
-      NASDAQ100: 'Nasdaq-100',
+      NASDAQ100: 'Nasdaq',
       DJIA: 'Dow Jones',
       SP400: 'MidCap 400',
       SP600: 'SmallCap 600',
@@ -183,6 +251,25 @@ function buildQueryString(state) {
   return params.toString();
 }
 
+/**
+ * URL for a navigation snapshot. The full-screen chart has a path of its own (/chart/NVDA?...);
+ * every other view keeps the existing ?view=... query on the root path.
+ */
+function urlFor(state, chartExtras) {
+  if (state.view === 'chart') {
+    return buildChartUrl({
+      symbol: state.symbol,
+      period: state.period,
+      interval: state.interval,
+      adjusted: chartExtras?.adjusted,
+      strategyId: chartExtras?.strategyId,
+      instances: chartExtras?.instances,
+    });
+  }
+  const qs = buildQueryString(state);
+  return `/${qs ? `?${qs}` : ''}${window.location.hash}`;
+}
+
 export default function App() {
   // Load initial persistent state
   const [initial] = useState(getInitialState);
@@ -218,27 +305,62 @@ export default function App() {
   const [selectedTier, setSelectedTier] = useState(initial.tier);
   const [selectedSector, setSelectedSector] = useState(initial.sector);
   const [navSection, setNavSection] = useState(initial.navSection);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  // Sidebar is a docked panel on desktop (>= 1024px) and an overlay drawer on phones/tablets.
+  const [isSidebarOpen, setIsSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 1024);
 
   // Selected Investor ID for Profiles deep-dive
   const [selectedInvestorId, setSelectedInvestorId] = useState(initial.investor);
 
-  // Automatically reset scroll position when active view or active ticker changes
+  // Automatically reset scroll position when active view or active ticker changes.
+  // On phones/tablets the sidebar is a drawer, so close it after navigating.
   useEffect(() => {
+    if (window.innerWidth < 1024) setIsSidebarOpen(false);
     scrollToTop();
     const timer = setTimeout(scrollToTop, 25);
     return () => clearTimeout(timer);
   }, [currentView, activeSymbol, scrollToTop]);
 
-  // Indicator Center Modal (MUI / Untitled UI style centered dialog)
-  const [isIndicatorModalOpen, setIsIndicatorModalOpen] = useState(false);
+  // Authentication state & modal controls
+  const {
+    user,
+    isAuthenticated,
+    isAuthModalOpen,
+    authModalTab,
+    closeAuthModal,
+    isChangePasswordOpen,
+    closeChangePassword,
+  } = useAuth();
 
-  // Active Technical Indicators across the app (None active by default)
-  const [activeIndicators, setActiveIndicators] = useState({});
+  // Technical Indicators state & presets hook
+  const {
+    chart,
+    activeIndicators,
+    isIndicatorModalOpen,
+    setIsIndicatorModalOpen,
+    applyPreset: handleApplyPreset,
+  } = useIndicatorSettings();
+
+  // Latest chart settings for URL building without re-creating the navigation callbacks.
+  const chartExtrasRef = useRef(null);
+  chartExtrasRef.current = {
+    adjusted: chart.adjusted,
+    strategyId: chart.strategy?.strategyId || null,
+    instances: chart.instances,
+  };
 
   // Timeframe: 6mo by default
   const [currentPeriod, setCurrentPeriod] = useState(initial.period);
   const [currentInterval, setCurrentInterval] = useState(initial.interval);
+
+  // User Platform Management (Watchlists, Presets)
+  const [isUserPlatformOpen, setIsUserPlatformOpen] = useState(false);
+  const [userPlatformTab, setUserPlatformTab] = useState('watchlists');
+  const [accountTab, setAccountTab] = useState('watchlists');
+
+  const handleNavigateAccount = useCallback((tab = 'watchlists') => {
+    setAccountTab(tab);
+    setCurrentView('account');
+  }, []);
 
   // Active Tab in Stock Studio
   const [activeTab, setActiveTab] = useState(initial.tab);
@@ -255,6 +377,7 @@ export default function App() {
 
   // Load summary and market status
   const loadIndicesData = useCallback(async () => {
+    if (!isAuthenticated) return;
     try {
       const [summaryRes, statusRes] = await Promise.all([
         getIndicesSummary(),
@@ -265,7 +388,7 @@ export default function App() {
     } catch (err) {
       console.error('Failed to load indices summary:', err);
     }
-  }, []);
+  }, [isAuthenticated]);
 
   useEffect(() => {
     loadIndicesData();
@@ -309,9 +432,7 @@ export default function App() {
       depth: 0,
       backTarget: null,
     };
-    const qs = buildQueryString(initialSnapshot);
-    const initialUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
-    window.history.replaceState(initialSnapshot, '', initialUrl);
+    window.history.replaceState(initialSnapshot, '', urlFor(initialSnapshot, chartExtrasRef.current));
     currentDepthRef.current = 0;
   }, []);
 
@@ -352,7 +473,7 @@ export default function App() {
 
     const isDifferent =
       nextView !== currentView ||
-      (nextView === 'ticker' && nextSymbol !== activeSymbol) ||
+      ((nextView === 'ticker' || nextView === 'chart') && nextSymbol !== activeSymbol) ||
       (nextView === 'indices' && nextIndex !== selectedIndex) ||
       (nextView === 'investors' && nextInvestorId !== selectedInvestorId) ||
       (nextView === 'universe' && (nextIndex !== selectedIndex || nextTier !== selectedTier || nextSector !== selectedSector || nextNavSection !== navSection));
@@ -394,8 +515,7 @@ export default function App() {
       }),
     };
 
-    const qs = buildQueryString(nextSnapshot);
-    const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+    const newUrl = urlFor(nextSnapshot, chartExtrasRef.current);
 
     if (push) {
       const nextDepth = currentDepthRef.current + 1;
@@ -433,7 +553,7 @@ export default function App() {
   useEffect(() => {
     try {
       localStorage.setItem('quantpulse_active_symbol', activeSymbol);
-      localStorage.setItem('quantpulse_current_view', currentView);
+      localStorage.setItem('quantpulse_current_view', currentView === 'chart' ? 'ticker' : currentView);
       localStorage.setItem('quantpulse_active_tab', activeTab);
       localStorage.setItem('quantpulse_index_tab', indexStudioTab);
       localStorage.setItem('quantpulse_selected_index', selectedIndex);
@@ -450,29 +570,31 @@ export default function App() {
 
       if (isPopStateRef.current) return;
 
-      const qs = buildQueryString({
-        symbol: activeSymbol,
-        view: currentView,
-        activeTab,
-        indexStudioTab,
-        selectedInvestorId,
-        selectedIndex,
-        selectedTier,
-        selectedSector,
-        navSection,
-        period: currentPeriod,
-        interval: currentInterval,
-      });
-      const newUrl = `${window.location.pathname}${qs ? `?${qs}` : ''}${window.location.hash}`;
+      const newUrl = urlFor(
+        {
+          symbol: activeSymbol,
+          view: currentView,
+          activeTab,
+          indexStudioTab,
+          selectedInvestorId,
+          selectedIndex,
+          selectedTier,
+          selectedSector,
+          navSection,
+          period: currentPeriod,
+          interval: currentInterval,
+        },
+        { adjusted: chart.adjusted, strategyId: chart.strategy?.strategyId || null, instances: chart.instances }
+      );
 
-      if (window.location.search !== (qs ? `?${qs}` : '')) {
+      if (`${window.location.pathname}${window.location.search}${window.location.hash}` !== newUrl) {
         const curState = window.history.state || {};
         window.history.replaceState({ ...curState, activeTab, indexStudioTab, period: currentPeriod, interval: currentInterval }, '', newUrl);
       }
     } catch (err) {
       console.warn('Failed to sync state to URL/localStorage:', err);
     }
-  }, [activeSymbol, currentView, activeTab, indexStudioTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, currentInterval, selectedInvestorId]);
+  }, [activeSymbol, currentView, activeTab, indexStudioTab, selectedIndex, selectedTier, selectedSector, navSection, currentPeriod, currentInterval, selectedInvestorId, chart.adjusted, chart.strategy, chart.instances]);
 
   // Handle browser Back / Forward history navigation (HTML5 popstate)
   useEffect(() => {
@@ -511,16 +633,17 @@ export default function App() {
           if (state.period) setCurrentPeriod(state.period);
           if (state.interval) setCurrentInterval(state.interval);
         } else {
+          const chartRoute = parseChartUrl(window.location.pathname, window.location.search);
           const params = new URLSearchParams(window.location.search);
-          const sym = params.get('symbol') || params.get('ticker');
-          const vw = params.get('view');
+          const sym = chartRoute?.symbol || params.get('symbol') || params.get('ticker');
+          const vw = chartRoute ? 'chart' : params.get('view');
           const tab = params.get('tab');
           const iTab = params.get('indexTab');
           const idx = params.get('index');
           const tier = params.get('tier');
           const sec = params.get('sector');
           const navSec = params.get('section');
-          const per = params.get('period');
+          const per = chartRoute?.period || params.get('period');
           const inv = params.get('investor');
 
           currentDepthRef.current = 0;
@@ -534,6 +657,7 @@ export default function App() {
           if (sec) setSelectedSector(sec);
           if (navSec) setNavSection(navSec);
           if (per) setCurrentPeriod(per);
+          if (chartRoute?.interval) setCurrentInterval(chartRoute.interval);
           setSelectedInvestorId(inv || null);
         }
       } catch (err) {
@@ -556,6 +680,9 @@ export default function App() {
     if (navHistoryStack.length > 0) {
       return navHistoryStack[navHistoryStack.length - 1];
     }
+    if (currentView === 'chart') {
+      return { view: 'ticker', label: activeSymbol };
+    }
     if (currentView === 'ticker') {
       return { view: 'indices', label: 'Indices Hub' };
     }
@@ -563,14 +690,16 @@ export default function App() {
       return { view: 'investors', selectedInvestorId: null, label: 'Profiles Hub' };
     }
     return null;
-  }, [navHistoryStack, currentView, selectedInvestorId]);
+  }, [navHistoryStack, currentView, selectedInvestorId, activeSymbol]);
 
   // Back navigation handler: operates seamlessly with browser history
   const handleGoBack = useCallback(() => {
     if (navHistoryStack.length > 0) {
       window.history.back();
     } else {
-      if (currentView === 'ticker') {
+      if (currentView === 'chart') {
+        navigateTo({ view: 'ticker' }, { push: false, replace: true });
+      } else if (currentView === 'ticker') {
         navigateTo({ view: 'indices' }, { push: false, replace: true });
       } else if (currentView === 'investors' && selectedInvestorId) {
         navigateTo({ selectedInvestorId: null }, { push: false, replace: true });
@@ -606,6 +735,7 @@ export default function App() {
 
   // 1. Fetch Universe Stocks whenever selectedIndex or selectedTier or navSection changes
   useEffect(() => {
+    if (!isAuthenticated) return;
     const controller = new AbortController();
 
     async function loadUniverseData() {
@@ -630,10 +760,31 @@ export default function App() {
 
     loadUniverseData();
     return () => { controller.abort(); };
-  }, [selectedIndex, selectedTier, navSection]);
+  }, [selectedIndex, selectedTier, navSection, isAuthenticated]);
+
+  // History requests: only the latest one may update the chart; the price basis (adjusted / raw) comes from chart settings.
+  const historyReqRef = useRef(0);
+  const adjustedLiveRef = useRef(chart.adjusted);
+  adjustedLiveRef.current = chart.adjusted;
+  const adjustedFetchedRef = useRef(chart.adjusted);
+
+  const loadHistory = useCallback(async (symbol, period, interval) => {
+    const id = ++historyReqRef.current;
+    adjustedFetchedRef.current = adjustedLiveRef.current;
+    setLoadingHistory(true);
+    try {
+      const hist = await getTickerHistory(symbol, period, interval, undefined, adjustedLiveRef.current);
+      if (id === historyReqRef.current) setHistoryData(hist);
+    } catch (err) {
+      console.error('Error fetching period history:', err);
+    } finally {
+      if (id === historyReqRef.current) setLoadingHistory(false);
+    }
+  }, []);
 
   // 2. Fetch Overview & History whenever activeSymbol changes
   useEffect(() => {
+    if (!isAuthenticated) return;
     const controller = new AbortController();
 
     async function loadCoreData() {
@@ -649,13 +800,15 @@ export default function App() {
       setNewsData(null);
       setHoldersData(null);
 
+      const requestId = ++historyReqRef.current;
+      adjustedFetchedRef.current = adjustedLiveRef.current;
       try {
         const [ov, hist] = await Promise.all([
           getTickerOverview(activeSymbol, controller.signal),
-          getTickerHistory(activeSymbol, currentPeriod, currentInterval, controller.signal),
+          getTickerHistory(activeSymbol, currentPeriod, currentInterval, controller.signal, adjustedLiveRef.current),
         ]);
         setOverview(ov);
-        setHistoryData(hist);
+        if (requestId === historyReqRef.current) setHistoryData(hist);
       } catch (err) {
         if (err.name !== 'AbortError') {
           console.error('Error loading core ticker data:', err);
@@ -668,60 +821,23 @@ export default function App() {
 
     loadCoreData();
     return () => { controller.abort(); };
-  }, [activeSymbol]);
+  }, [activeSymbol, isAuthenticated]);
 
-  // 2b. Real-time Live Market WebSocket Stream (TradingView Feed)
-  const [latestLiveTick, setLatestLiveTick] = useState(null);
-
-  useEffect(() => {
-    if (!activeSymbol || currentView !== 'ticker') return;
-
-    const unsubscribe = liveSocket.subscribe(activeSymbol, (msg) => {
-      if (msg.type === 'tick') {
-        setLatestLiveTick(msg);
-
-        // Update Overview quote values in real time
-        setOverview((prev) => {
-          if (!prev) return prev;
-          const newPrice = msg.price ?? prev.currentPrice;
-          const newChange = msg.change ?? prev.priceChange;
-          const newChangePct = msg.change_percent ?? prev.priceChangePct;
-          const newVol = msg.volume ?? prev.volume;
-          return {
-            ...prev,
-            currentPrice: newPrice,
-            priceChange: newChange,
-            priceChangePct: newChangePct,
-            volume: newVol,
-            dayHigh: msg.high ? Math.max(prev.dayHigh || 0, msg.high) : prev.dayHigh,
-            dayLow: msg.low ? Math.min(prev.dayLow || Infinity, msg.low) : prev.dayLow,
-            isLive: true,
-            lastTickTime: msg.timestamp,
-          };
-        });
-      }
-    });
-
-    return () => {
-      unsubscribe();
-      setLatestLiveTick(null);
-    };
-  }, [activeSymbol, currentView]);
+  // 2b. Live ticks are consumed by LiveStockHero / LiveTradingChart through the liveQuotes store,
+  //     so App itself never re-renders on a tick.
 
   // 3. Fetch History when Period or Interval changes
   const handlePeriodChange = useCallback(async (period, interval) => {
     setCurrentPeriod(period);
     setCurrentInterval(interval);
-    setLoadingHistory(true);
-    try {
-      const hist = await getTickerHistory(activeSymbol, period, interval);
-      setHistoryData(hist);
-    } catch (err) {
-      console.error('Error fetching period history:', err);
-    } finally {
-      setLoadingHistory(false);
-    }
-  }, [activeSymbol]);
+    await loadHistory(activeSymbol, period, interval);
+  }, [activeSymbol, loadHistory]);
+
+  // Switching between adjusted and raw prices needs fresh candles.
+  useEffect(() => {
+    if (!isAuthenticated || adjustedFetchedRef.current === chart.adjusted) return;
+    loadHistory(activeSymbol, currentPeriod, currentInterval);
+  }, [chart.adjusted, isAuthenticated, activeSymbol, currentPeriod, currentInterval, loadHistory]);
 
   // 4. Lazy-load Tab Data based on activeTab
   useEffect(() => {
@@ -772,43 +888,7 @@ export default function App() {
     return () => { controller.abort(); };
   }, [activeTab, activeSymbol, optionsData, financials, analystData, estimatesData, newsData, holdersData]);
 
-  // 5. Indicator Toggle & Presets Handlers
-  const handleToggleIndicator = (indicatorId) => {
-    setActiveIndicators((prev) => ({
-      ...prev,
-      [indicatorId]: !prev[indicatorId],
-    }));
-  };
 
-  const handleResetIndicators = () => {
-    setActiveIndicators({});
-  };
-
-  const handleApplyPreset = (presetType) => {
-    if (presetType === 'classic') {
-      setActiveIndicators({
-        sma20: true,
-        sma50: true,
-        volume: true,
-        rsi: true,
-      });
-    } else if (presetType === 'volatility') {
-      setActiveIndicators({
-        Bollinger_Bands: true,
-        Average_True_Range: true,
-        Bollinger_Bands_Width: true,
-        volume: true,
-      });
-    } else if (presetType === 'momentum') {
-      setActiveIndicators({
-        MACD: true,
-        rsi: true,
-        Awesome_Oscillator: true,
-        CCI: true,
-        volume: true,
-      });
-    }
-  };
 
   // Option Expiration change
   const handleSelectExpiration = async (expDate) => {
@@ -865,8 +945,6 @@ export default function App() {
       selectedSector: 'All',
     }, { push: true });
   }, [navigateTo]);
-
-  const handleSelectIndex = handleSelectIndexStudio;
 
   const handleSelectTier = useCallback((tier) => {
     if (!tier) return;
@@ -961,7 +1039,7 @@ export default function App() {
     }
     const idxMap = {
       SP500: 'S&P 500 Index Universe',
-      NASDAQ100: 'Nasdaq-100 Tech Leaders',
+      NASDAQ100: 'Nasdaq Tech Leaders',
       DJIA: 'Dow Jones 30 Blue-Chips',
       SP400: 'S&P MidCap 400 Universe',
       SP600: 'S&P SmallCap 600 Universe',
@@ -984,300 +1062,316 @@ export default function App() {
   }, [navSection, selectedIndex]);
 
   const activeIndicatorsCount = useMemo(() => {
-    return Object.values(activeIndicators).filter(Boolean).length;
+    return getActiveCount(activeIndicators);
   }, [activeIndicators]);
 
+
+  const toggleSidebar = useCallback(() => setIsSidebarOpen((v) => !v), []);
+  // The chart that opens the modal passes its own timeframe + handlers (the index page has its own); the sidebar passes nothing.
+  const [modalContext, setModalContext] = useState(null);
+  const openIndicatorModal = useCallback((ctx) => {
+    setModalContext(ctx && typeof ctx.period === 'string' ? ctx : null);
+    setIsIndicatorModalOpen(true);
+  }, [setIsIndicatorModalOpen]);
+  // Strategies page -> chart. Rule strategies run on the chart (signals + backtest); old indicator-only
+  // presets just switch their indicators on. The timeframe is moved to the nearest one the strategy supports.
+  const handleApplyStrategyToChart = useCallback((indicatorMap, timeframe, strategyDef) => {
+    if (strategyDef) {
+      const ref = strategyDef.author === 'QuantPulse' ? { strategyId: strategyDef.id } : { strategyDef };
+      chart.actions.applyStrategy(ref);
+      const combined = combineSupports([{ id: strategyDef.id, name: strategyDef.name, supports: strategySupports(strategyDef) }]);
+      const wanted = { period: currentPeriod, interval: timeframe && isIntervalAllowed(combined, timeframe) ? timeframe : currentInterval };
+      const combo = nearestValidCombo(combined, wanted);
+      if (combo && (combo.period !== currentPeriod || combo.interval !== currentInterval)) {
+        handlePeriodChange(combo.period, combo.interval);
+      }
+    } else {
+      handleApplyPreset(indicatorMap);
+      if (timeframe && timeframe !== currentInterval) handlePeriodChange(currentPeriod, timeframe);
+    }
+    setCurrentView('ticker');
+  }, [chart.actions, currentPeriod, currentInterval, handlePeriodChange, handleApplyPreset]);
+  const handleOpenChart = useCallback((sym) => {
+    if (!sym) return;
+    navigateTo({ view: 'chart', symbol: sym }, { push: true });
+  }, [navigateTo]);
+  const handleSelectChartSymbol = useCallback((sym) => {
+    if (!sym) return;
+    navigateTo({ view: 'chart', symbol: sym }, { push: true });
+  }, [navigateTo]);
+  const openUserPlatform = useCallback((tab) => {
+    setUserPlatformTab(tab || 'watchlists');
+    setIsUserPlatformOpen(true);
+  }, []);
+  const handleIntervalChange = useCallback((newI) => handlePeriodChange(currentPeriod, newI), [handlePeriodChange, currentPeriod]);
+  const goHome = useCallback(() => setCurrentView('indices'), []);
+
+  const showIndicesBar = currentView === 'indices' || currentView === 'universe' || currentView === 'ticker';
+  const viewKey = currentView === 'ticker' ? `ticker-${activeSymbol}` : currentView === 'investors' ? `investors-${selectedInvestorId || 'hub'}` : currentView;
+
+  const indicatorModal = isIndicatorModalOpen ? (
+    <Suspense fallback={null}>
+      <IndicatorModalCenter
+        isOpen={isIndicatorModalOpen}
+        onClose={() => setIsIndicatorModalOpen(false)}
+        chart={chart}
+        period={modalContext?.period ?? currentPeriod}
+        interval={modalContext?.interval ?? currentInterval}
+        onChangeTimeframe={modalContext?.onChangeTimeframe ?? handlePeriodChange}
+        initialTab={modalContext?.tab || 'Indicators'}
+        candles={modalContext?.candles ?? (historyData?.candles || [])}
+        symbol={modalContext?.symbol ?? activeSymbol}
+        onNavigateView={(view) => {
+          setIsIndicatorModalOpen(false);
+          handleChangeView(view);
+        }}
+      />
+    </Suspense>
+  ) : null;
+
+  // Full-screen chart: its own page, no header / sidebar / mobile nav.
+  if (isAuthenticated && currentView === 'chart') {
+    return (
+      <>
+        <Suspense fallback={<ViewFallback />}>
+          <ChartWorkspace
+            symbol={activeSymbol}
+            overview={overview}
+            historyData={historyData}
+            loading={loadingHistory}
+            period={currentPeriod}
+            interval={currentInterval}
+            onChangeTimeframe={handlePeriodChange}
+            chart={chart}
+            isMarketOpen={Boolean(marketStatus?.is_open || marketStatus?.is_live)}
+            onBack={handleGoBack}
+            onSelectSymbol={handleSelectChartSymbol}
+            onChangeView={handleChangeView}
+            onOpenIndicatorModal={openIndicatorModal}
+          />
+        </Suspense>
+        {indicatorModal}
+      </>
+    );
+  }
+
   return (
-    <div className="app-container">
-      {/* Top Header */}
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <Header
         activeSymbol={activeSymbol}
         onSelectSymbol={handleSelectStock}
-        selectedIndex={selectedIndex}
-        onSelectIndex={handleSelectIndex}
         isSidebarOpen={isSidebarOpen}
-        onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+        onToggleSidebar={toggleSidebar}
         currentView={currentView}
         onChangeView={handleChangeView}
-        indexTitle={selectedIndex}
         selectedInvestorId={selectedInvestorId}
-        onSelectInvestor={handleSelectInvestor}
         onGoBack={handleGoBack}
         backTarget={backTarget}
         canGoBack={navHistoryStack.length > 0}
-        navSection={navSection}
+        onOpenUserModal={openUserPlatform}
+        onNavigateAccount={handleNavigateAccount}
       />
 
-      {/* Main Layout Area */}
-      <div className="main-layout">
-        {/* Mobile only: tap the scrim to dismiss the navigation drawer */}
-        {isSidebarOpen && (
-          <div className="mobile-scrim" onClick={() => setIsSidebarOpen(false)} />
-        )}
-        {/* 4-Option Navigation Sidebar (Indices, Cap/Sec, Stocks, Profiles) */}
-        <WatchlistSidebar
-          isOpen={isSidebarOpen}
-          activeSymbol={activeSymbol}
-          onSelectSymbol={handleSelectStock}
-          selectedIndex={selectedIndex}
-          onSelectIndex={handleSelectIndexStocks}
-          selectedTier={selectedTier}
-          onSelectTier={handleSelectTier}
-          selectedSector={selectedSector}
-          onSelectSector={setSelectedSector}
-          navSection={navSection}
-          onSetNavSection={setNavSection}
-          onOpenUniverseView={handleOpenUniverseView}
-          selectedInvestorId={selectedInvestorId}
-          onSelectInvestor={handleSelectInvestor}
-          onOpenInvestorsView={() => handleSelectInvestor(null)}
-          stockSignals={historyData?.signals || {}}
-          onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
-          activeIndicatorsCount={activeIndicatorsCount}
-          universeStocks={universeStocks}
-          currentView={currentView}
-          onOpenCalendarView={handleOpenCalendarView}
-          onOpenScannerView={handleOpenScannerView}
-        />
-
-        {/* Content Workspace */}
-        <main ref={mainContentRef} className={`content-workspace ${currentView === 'calendar' ? 'calendar-workspace' : ''}`}>
-          {/* Top Benchmark Indices Ticker Bar with 1-Minute Live Polling (Shown on Indices, Universe, & Stocks views) */}
-          {(currentView === 'indices' || currentView === 'universe' || currentView === 'ticker') && (
-            <TopIndicesBar
-              indices={indicesSummary}
-              marketStatus={marketStatus}
-              selectedIndex={selectedIndex}
-              onSelectIndex={handleSelectIndexStudio}
-              onRefresh={handleManualRefreshIndices}
-              isRefreshing={isRefreshingIndices}
-              autoRefreshEnabled={autoRefreshEnabled}
-              onToggleAutoRefresh={() => setAutoRefreshEnabled(!autoRefreshEnabled)}
+      {!isAuthenticated ? (
+        <LoginScreen />
+      ) : (
+        <div className="relative flex min-h-0 flex-1">
+          {isSidebarOpen && (
+            <button
+              type="button"
+              aria-label="Close sidebar"
+              className="fixed inset-0 top-14 z-20 bg-black/40 lg:hidden"
+              onClick={() => setIsSidebarOpen(false)}
             />
           )}
-
-          {currentView === 'calendar' && (
-            /* ================= VIEW 4: UNTITLED UI FINANCIAL CALENDAR ================= */
-            <Suspense fallback={<TabFallback />}>
-              <MarketCalendar onSelectStock={handleSelectStock} />
-            </Suspense>
-          )}
-
-          {currentView === 'scanner' && (
-            /* ================= VIEW: MORNING INTRADAY MOMENTUM SCANNER ================= */
-            <Suspense fallback={<TabFallback />}>
-              <MorningScanner onSelectStock={handleSelectStock} />
-            </Suspense>
-          )}
-
-          {currentView === 'indices' && (
-            /* ================= VIEW 0: BENCHMARK INDICES COMMAND CENTER ================= */
-            <Suspense fallback={<TabFallback />}>
-            <IndexStudio
-              indexId={selectedIndex}
-              indexMeta={activeIndexMeta}
-              activeTab={indexStudioTab}
-              onChangeTab={setIndexStudioTab}
-              onSelectStock={handleSelectStock}
-              onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
-              activeIndicators={activeIndicators}
-              onToggleIndicator={handleToggleIndicator}
-              marketStatus={marketStatus}
-              refreshTrigger={indicesRefreshTrigger}
-              onManualRefresh={handleManualRefreshIndices}
-            />
-            </Suspense>
-          )}
-
-          {currentView === 'universe' && (
-            /* ================= VIEW 1: UNIVERSE DISCOVERY BENTO GRID ================= */
-            <Suspense fallback={<TabFallback />}>
-              <UniverseGrid
-                title={universeTitle}
-                subtitle={universeSubtitle}
-                stocks={universeStocks}
-                loading={loadingUniverse}
-                activeSymbol={activeSymbol}
-                onSelectStock={handleSelectStock}
-                selectedSector={selectedSector}
-                onSelectSector={setSelectedSector}
-              />
-            </Suspense>
-          )}
-
-          {currentView === 'investors' && (
-            /* ================= VIEW 3: INDIVIDUAL & INSTITUTIONAL PROFILES ================= */
-            <Suspense fallback={<TabFallback />}>
-              <InvestorsHub
-                selectedInvestorId={selectedInvestorId}
-                onSelectInvestor={handleSelectInvestor}
-                onSelectStock={handleSelectStock}
-              />
-            </Suspense>
-          )}
-
-          {currentView === 'ticker' && (
-            /* ================= VIEW 2: STOCK DEEP DIVE STUDIO ================= */
-            <div className="ticker-studio-container">
-              {/* Modern Stock Hero Card */}
-              <StockHero
-                overview={overview}
-                loading={loadingOverview}
-              />
-
-              {/* Interactive Chart Studio with Technical Indicators */}
-              <Suspense fallback={<TabFallback />}>
-                <TradingChart
-                  symbol={activeSymbol}
-                  historyData={historyData}
-                  currentPeriod={currentPeriod}
-                  onPeriodChange={handlePeriodChange}
-                  currentInterval={currentInterval}
-                  onIntervalChange={(newI) => handlePeriodChange(currentPeriod, newI)}
-                  loading={loadingHistory}
-                  activeIndicators={activeIndicators}
-                  onToggleIndicator={handleToggleIndicator}
-                  onOpenIndicatorModal={() => setIsIndicatorModalOpen(true)}
-                  latestTick={latestLiveTick}
-                  isMarketOpen={Boolean(marketStatus?.is_open || marketStatus?.is_live)}
-                />
-              </Suspense>
-
-              {/* Multi-Tab Navigation Strip (iOS Glass Segmented Dock) */}
-              <div className="tabs-navigation-strip glass-tabs-dock">
-                <button
-                  className={`tab-nav-btn ${activeTab === 'overview' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('overview')}
-                >
-                  <IosGlassIcon icon={Activity} variant="blue" size={26} />
-                  <span>Overview & Technicals</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'options' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('options')}
-                >
-                  <IosGlassIcon icon={Layers} variant="purple" size={26} />
-                  <span>Options Chain & AI</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'financials' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('financials')}
-                >
-                  <IosGlassIcon icon={FileText} variant="green" size={26} />
-                  <span>Financial Statements</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'analysts' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('analysts')}
-                >
-                  <IosGlassIcon icon={Target} variant="amber" size={26} />
-                  <span>Analysts & Targets</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'estimates' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('estimates')}
-                >
-                  <IosGlassIcon icon={DollarSign} variant="teal" size={26} />
-                  <span>Estimates & Revisions</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'news' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('news')}
-                >
-                  <IosGlassIcon icon={Newspaper} variant="cyan" size={26} />
-                  <span>News & Media</span>
-                </button>
-
-                <button
-                  className={`tab-nav-btn ${activeTab === 'holders' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('holders')}
-                >
-                  <IosGlassIcon icon={ShieldCheck} variant="indigo" size={26} />
-                  <span>Holders & Insiders</span>
-                </button>
-              </div>
-
-              {/* Active Tab Panel — each panel is lazy-loaded on first access */}
-              <Suspense fallback={<TabFallback />}>
-                {activeTab === 'overview' && (
-                  <OverviewTab
-                    overview={overview}
-                    historyData={historyData}
-                  />
-                )}
-
-                {activeTab === 'options' && (
-                  <OptionsTab
-                    symbol={activeSymbol}
-                    optionsData={optionsData}
-                    currentPrice={overview?.currentPrice}
-                    onSelectExpiration={handleSelectExpiration}
-                    loading={loadingOptions}
-                  />
-                )}
-
-                {activeTab === 'financials' && (
-                  <FinancialsTab
-                    financials={financials}
-                    loading={loadingFinancials}
-                  />
-                )}
-
-                {activeTab === 'analysts' && (
-                  <AnalystsTab
-                    analystData={analystData}
-                    currentPrice={overview?.currentPrice}
-                    loading={loadingAnalysts}
-                  />
-                )}
-
-                {activeTab === 'estimates' && (
-                  <EstimatesTab
-                    estimatesData={estimatesData}
-                    currentPrice={overview?.currentPrice}
-                    loading={loadingEstimates}
-                  />
-                )}
-
-                {activeTab === 'news' && (
-                  <NewsTab
-                    newsData={newsData}
-                    loading={loadingNews}
-                  />
-                )}
-
-                {activeTab === 'holders' && (
-                  <HoldersTab
-                    holdersData={holdersData}
-                    loading={loadingHolders}
-                  />
-                )}
-              </Suspense>
-            </div>
-          )}
-        </main>
-      </div>
-
-      {/* Technical Indicators Popup Modal — lazy loaded, only when opened */}
-      {isIndicatorModalOpen && (
-        <Suspense fallback={null}>
-          <IndicatorModalCenter
-            isOpen={isIndicatorModalOpen}
-            onClose={() => setIsIndicatorModalOpen(false)}
-            activeIndicators={activeIndicators}
-            onToggleIndicator={handleToggleIndicator}
-            onResetIndicators={handleResetIndicators}
-            onApplyPreset={handleApplyPreset}
-            candles={historyData?.candles || []}
-            symbol={activeSymbol}
+          <WatchlistSidebar
+            isOpen={isSidebarOpen}
+            selectedIndex={selectedIndex}
+            onSelectIndex={handleSelectIndexStocks}
+            selectedTier={selectedTier}
+            onSelectTier={handleSelectTier}
+            selectedSector={selectedSector}
+            onSelectSector={setSelectedSector}
+            navSection={navSection}
+            onOpenUniverseView={handleOpenUniverseView}
+            selectedInvestorId={selectedInvestorId}
+            onSelectInvestor={handleSelectInvestor}
+            onOpenInvestorsView={() => handleSelectInvestor(null)}
+            stockSignals={historyData?.signals || {}}
+            onOpenIndicatorModal={openIndicatorModal}
+            activeIndicatorsCount={activeIndicatorsCount}
+            universeStocks={universeStocks}
+            currentView={currentView}
+            onOpenCalendarView={handleOpenCalendarView}
+            onOpenScannerView={handleOpenScannerView}
+            onChangeView={handleChangeView}
           />
-        </Suspense>
+
+          <main ref={mainContentRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]">
+            {showIndicesBar && (
+              <TopIndicesBar
+                indices={indicesSummary}
+                marketStatus={marketStatus}
+                selectedIndex={selectedIndex}
+                onSelectIndex={handleSelectIndexStudio}
+                onRefresh={handleManualRefreshIndices}
+                isRefreshing={isRefreshingIndices}
+                autoRefreshEnabled={autoRefreshEnabled}
+                onToggleAutoRefresh={() => setAutoRefreshEnabled((v) => !v)}
+              />
+            )}
+
+            <ViewTransition viewKey={viewKey}>
+              <Suspense fallback={<ViewFallback />}>
+                {currentView === 'account' && (
+                  <UserAccountWorkspace
+                    initialTab={accountTab}
+                    onBack={goHome}
+                    onSelectStock={(sym) => {
+                      handleSelectStock(sym);
+                      setCurrentView('ticker');
+                    }}
+                    onApplyPreset={(preset) => {
+                      handleApplyPreset(preset);
+                      setCurrentView('ticker');
+                    }}
+                    activeIndicators={activeIndicators}
+                  />
+                )}
+
+                {currentView === 'strategies' && (
+                  <StrategyPresetsPage
+                    onBack={goHome}
+                    onApplyToChart={handleApplyStrategyToChart}
+                    appliedStrategyId={chart.strategy?.strategyId || chart.strategy?.strategyDef?.id || null}
+                    onRemoveStrategy={chart.actions.removeStrategy}
+                  />
+                )}
+
+                {currentView === 'change-password' && <ChangePasswordPage onBack={goHome} onSuccess={goHome} />}
+
+                {currentView === 'admin' && <AdminPanelPage user={user} onBack={goHome} />}
+
+                {currentView === 'users' && <UsersPage user={user} onBack={goHome} />}
+
+                {currentView === 'premium' && <PremiumPage onBack={goHome} />}
+
+                {currentView === 'calendar' && <MarketCalendar onSelectStock={handleSelectStock} />}
+
+                {currentView === 'scanner' && <MorningScanner onSelectStock={handleSelectStock} />}
+
+                {currentView === 'indices' && (
+                  <IndexStudio
+                    indexId={selectedIndex}
+                    indexMeta={activeIndexMeta}
+                    activeTab={indexStudioTab}
+                    onChangeTab={setIndexStudioTab}
+                    onSelectStock={handleSelectStock}
+                    onOpenIndicatorModal={openIndicatorModal}
+                    onOpenFullscreen={handleOpenChart}
+                    chart={chart}
+                    marketStatus={marketStatus}
+                    refreshTrigger={indicesRefreshTrigger}
+                    onManualRefresh={handleManualRefreshIndices}
+                  />
+                )}
+
+                {currentView === 'universe' && (
+                  <UniverseGrid
+                    title={universeTitle}
+                    subtitle={universeSubtitle}
+                    stocks={universeStocks}
+                    loading={loadingUniverse}
+                    activeSymbol={activeSymbol}
+                    onSelectStock={handleSelectStock}
+                    selectedSector={selectedSector}
+                    onSelectSector={setSelectedSector}
+                  />
+                )}
+
+                {currentView === 'investors' && (
+                  <InvestorsHub selectedInvestorId={selectedInvestorId} onSelectInvestor={handleSelectInvestor} onSelectStock={handleSelectStock} />
+                )}
+
+                {currentView === 'ticker' && (
+                  <div className="flex flex-col gap-4 p-4 md:p-6">
+                    <LiveStockHero symbol={activeSymbol} overview={overview} loading={loadingOverview} />
+
+                    <LiveTradingChart
+                      symbol={activeSymbol}
+                      historyData={historyData}
+                      currentPeriod={currentPeriod}
+                      onPeriodChange={handlePeriodChange}
+                      currentInterval={currentInterval}
+                      onIntervalChange={handleIntervalChange}
+                      loading={loadingHistory}
+                      chart={chart}
+                      onOpenIndicatorModal={openIndicatorModal}
+                      onOpenFullscreen={handleOpenChart}
+                      isMarketOpen={Boolean(marketStatus?.is_open || marketStatus?.is_live)}
+                    />
+
+                    <Tabs value={activeTab} onValueChange={setActiveTab} className="gap-4">
+                      <TabsList variant="line" className="sticky top-0 z-10 bg-background">
+                        {TICKER_TABS.map(({ id, label, icon: Icon }) => (
+                          <TabsTrigger key={id} value={id}>
+                            <Icon className="size-3.5" />
+                            {label}
+                          </TabsTrigger>
+                        ))}
+                      </TabsList>
+                    </Tabs>
+
+                    <Suspense fallback={<TabFallback />}>
+                      <div key={activeTab} className={cn('animate-in fade-in-0 duration-200')}>
+                        {activeTab === 'overview' && <OverviewTab overview={overview} historyData={historyData} />}
+                        {activeTab === 'options' && (
+                          <OptionsTab
+                            symbol={activeSymbol}
+                            optionsData={optionsData}
+                            currentPrice={overview?.currentPrice}
+                            onSelectExpiration={handleSelectExpiration}
+                            loading={loadingOptions}
+                          />
+                        )}
+                        {activeTab === 'financials' && <FinancialsTab financials={financials} loading={loadingFinancials} />}
+                        {activeTab === 'analysts' && <AnalystsTab analystData={analystData} currentPrice={overview?.currentPrice} loading={loadingAnalysts} />}
+                        {activeTab === 'estimates' && <EstimatesTab estimatesData={estimatesData} currentPrice={overview?.currentPrice} loading={loadingEstimates} />}
+                        {activeTab === 'news' && <NewsTab newsData={newsData} loading={loadingNews} />}
+                        {activeTab === 'holders' && <HoldersTab holdersData={holdersData} loading={loadingHolders} />}
+                      </div>
+                    </Suspense>
+                  </div>
+                )}
+              </Suspense>
+            </ViewTransition>
+          </main>
+        <MobileNav currentView={currentView} onChangeView={handleChangeView} />
+        </div>
       )}
+
+      {indicatorModal}
+
+      <Suspense fallback={null}>
+        {isAuthenticated && isAuthModalOpen && <AuthModal isOpen={isAuthModalOpen} onClose={closeAuthModal} initialTab={authModalTab} />}
+        {isChangePasswordOpen && <ChangePasswordModal isOpen={isChangePasswordOpen} onClose={closeChangePassword} />}
+        {isUserPlatformOpen && (
+          <UserPlatformModal
+            isOpen={isUserPlatformOpen}
+            onClose={() => setIsUserPlatformOpen(false)}
+            initialTab={userPlatformTab}
+            onSelectStock={(sym) => {
+              handleSelectStock(sym);
+              setIsUserPlatformOpen(false);
+            }}
+            onApplyPreset={(preset) => {
+              handleApplyPreset(preset);
+              setIsUserPlatformOpen(false);
+            }}
+            activeIndicators={activeIndicators}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

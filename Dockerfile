@@ -26,22 +26,22 @@ RUN npm run build
 # ==============================================================================
 FROM python:3.11-slim
 
-# Prevent Python from writing .pyc files and buffer stdout/stderr
-# All environment variables directly embedded for private repository deployment
+# Prevent Python from writing .pyc files and buffer stdout/stderr.
+# All environment variables, including secrets, are embedded here (private repository deployment),
+# mirroring backend/.env. PORT and FRONTEND_DIST are pinned for the container. Runtime values
+# (docker run -e / --env-file, Cloud Run env vars) override these.
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PORT=8080 \
     HOST=0.0.0.0 \
-    DB_TYPE=mssql \
-    DB_SERVER=trading1.database.windows.net \
-    DB_PORT=1433 \
-    DB_USER=trading1 \
-    DB_PASSWORD=nagi@123 \
-    DB_NAME=tradingdb \
-    DATABASE_PATH=/app/WorkAround/trading.db \
+    DB_MODE=supabase \
+    DATABASE_URL="postgresql://postgres.pcbtqkftqbgtnelginzo:nagireddy%40123@aws-0-us-east-2.pooler.supabase.com:5432/postgres" \
+    JWT_SECRET_KEY=quantpulse-ultra-secure-jwt-secret-2026-key-trading \
+    JWT_ALGORITHM=HS256 \
+    ACCESS_TOKEN_EXPIRE_MINUTES=1440 \
+    FINNHUB_API_KEY=d3bm6f1r01qqg7bv6regd3bm6f1r01qqg7bv6rf0 \
     FRONTEND_DIST=/app/frontend/dist \
     CORS_ORIGINS="*" \
-    FINNHUB_API_KEY=d3bm6f1r01qqg7bv6regd3bm6f1r01qqg7bv6rf0 \
     CACHE_TTL_HISTORY=120 \
     CACHE_TTL_OVERVIEW=300 \
     CACHE_TTL_OPTIONS=300 \
@@ -59,9 +59,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy backend application and WorkAround database/modules
+# Copy backend application, including backend/.env (the current environment file)
 COPY backend/ ./backend/
-COPY WorkAround/ ./WorkAround/
 
 # Copy compiled frontend assets from Stage 1 into /app/frontend/dist
 COPY --from=frontend-builder /build/frontend/dist ./frontend/dist

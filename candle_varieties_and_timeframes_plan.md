@@ -1,7 +1,7 @@
 # Implementation Plan: All Candle Varieties & Multi-Resolution WebSocket Streaming
 
 ## Goal Description
-Enhance the chart experience across QuantPulse to support:
+Enhance the chart experience across Advanced Formula to support:
 1. **Independent Timeframe & Candle Resolution Selectors**: Decouple range/period (1D, 5D, 1M, 6M, 1Y, MAX) from candle interval (3s, 5s, 1m, 2m, 3m, 5m, 15m, 30m, 1h, 1D, 1W).
 2. **All Major Candle Varieties**:
    - **Classic Candlesticks** (Solid green/red bodies with wicks)

@@ -1,712 +1,546 @@
-import React, { useState, useMemo } from 'react';
-import {
-  X,
-  Search,
-  CheckCircle2,
-  RotateCcw,
-  Star,
-} from 'lucide-react';
-import {
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Tooltip,
-  IconButton,
-} from '@mui/material';
-import { INDICATORS_REGISTRY } from '../data/indicatorsRegistry';
-import { calculateIndicator } from '../utils/indicatorsEngine';
-import { GlossyGlassButton } from './ui_layouts/GlossyGlassButton';
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { Check, ExternalLink, Minus, Plus, RotateCcw, Search, Trash2, X } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Input, ScrollArea } from '@/components/ui/misc';
+import { EmptyState, Hint } from '@/components/shared';
+import { cn } from '@/lib/utils';
+import { INDICATORS, defaultParams } from '@/lib/indicators';
+import * as strategyLib from '@/lib/strategies';
+import { planAddition, indicatorBlockReason, isLibraryId, resolveLibraryId, resolveStrategy, restrictionItems, describeCombo } from '@/lib/chartState';
+import { INDICATORS_REGISTRY } from '../indicators/registry';
+import { HIDDEN_INDICATORS } from '@/lib/indicators';
+import { getStrategyPresets } from '../services/api';
+import { useChartCommands } from '../hooks/useChartControls';
+import { TRADINGVIEW_PATTERNS } from './chart/indicatorLibraryData';
 
-// TradingView style category tabs
-const TRADINGVIEW_TABS = [
-  { id: 'Indicators', label: 'Indicators' },
+const { STRATEGIES, describeStrategy, strategySupports, presetToStrategy } = strategyLib;
+
+const LIBRARY_TABS = [
+  { id: 'Indicators', label: 'All indicators' },
   { id: 'Strategies', label: 'Strategies' },
-  { id: 'Profiles', label: 'Profiles' },
-  { id: 'Patterns', label: 'Patterns' },
-  { id: 'Options', label: 'Options' },
+  { id: 'Patterns', label: 'Candlestick patterns' },
 ];
+const CATEGORY_PREFIX = 'cat:';
+// Volume is a switch on the toolbar, not an instance; ids replaced by the library are not listed twice.
+const SKIP_LEGACY = new Set(['Volume', 'Net%1Volume', 'Volume_24h']);
 
-// High-performance TradingView style Indicator List Row:
-// Shows: Favorite Star / Active Toggle | Name | Live Signal | ? (help button on hover)
-const IndicatorRow = React.memo(function IndicatorRow({
-  ind,
-  isActive,
-  onToggle,
-  calc,
-}) {
-  const [isHovered, setIsHovered] = useState(false);
+function buildRows() {
+  const rows = INDICATORS.map((def) => ({
+    key: def.id,
+    id: def.id,
+    verified: true,
+    name: def.name,
+    shortName: def.shortName,
+    category: def.category,
+    description: def.description,
+    formula: def.formula,
+    needsVolume: Boolean(def.requiresVolume),
+  }));
+  for (const ind of INDICATORS_REGISTRY) {
+    if (SKIP_LEGACY.has(ind.id) || HIDDEN_INDICATORS[ind.id] || resolveLibraryId(ind.id)) continue;
+    rows.push({
+      key: `legacy:${ind.id}`,
+      id: ind.id,
+      verified: false,
+      name: ind.name,
+      shortName: ind.shortName,
+      category: ind.category || 'Other',
+      description: ind.description,
+      formula: null,
+      needsVolume: false,
+    });
+  }
+  return rows.sort((a, b) => a.name.localeCompare(b.name));
+}
 
-  // Live signal formatting
-  const signalType = calc?.signal || 'neutral';
-  const signalColor =
-    signalType === 'bullish'
-      ? '#22c55e'
-      : signalType === 'bearish'
-      ? '#ef4444'
-      : '#a1a1aa';
+const ROWS = buildRows();
+const CATEGORIES = [...new Set(ROWS.map((r) => r.category).filter(Boolean))].sort();
 
+const rowClass = 'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors hover:bg-accent';
+
+function signalVariant(signal) {
+  if (signal === 'bullish') return 'gain';
+  if (signal === 'bearish') return 'loss';
+  return 'outline';
+}
+
+/* ── Rows ──────────────────────────────────────────────────────────────── */
+const IndicatorRow = memo(function IndicatorRow({ row, count, blockedReason, onAdd, onRemoveOne }) {
+  const blocked = Boolean(blockedReason);
+  const addButton = (
+    <Button variant="outline" size="xs" disabled={blocked} onClick={() => onAdd(row.id)} aria-label={`Add ${row.name}`}>
+      <Plus />
+      Add
+    </Button>
+  );
   return (
-    <div
-      onClick={() => onToggle(ind.id)}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: '0.48rem 0.75rem',
-        borderRadius: '6px',
-        cursor: 'pointer',
-        transition: 'background-color 0.12s ease',
-        backgroundColor: isHovered
-          ? '#18181d'
-          : isActive
-          ? '#222228'
-          : 'transparent',
-      }}
-    >
-      {/* Left: Star / Active Toggle + Name */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.65rem',
-          minWidth: 0,
-          flex: 1,
-        }}
-      >
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            onToggle(ind.id);
-          }}
-          style={{
-            background: 'none',
-            border: 'none',
-            padding: 0,
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: isActive ? '#f59e0b' : '#71717a',
-            transition: 'color 0.15s ease, transform 0.15s ease',
-          }}
-          title={isActive ? 'Active indicator (click to disable)' : 'Click to activate'}
-        >
-          <Star
-            size={16}
-            fill={isActive ? '#f59e0b' : 'none'}
-            stroke={isActive ? '#f59e0b' : isHovered ? '#a1a1aa' : '#52525b'}
-            strokeWidth={1.8}
-          />
-        </button>
-
-        <span
-          style={{
-            fontSize: '0.86rem',
-            fontWeight: isActive ? 600 : 500,
-            color: isActive ? '#ffffff' : '#d4d4d8',
-            whiteSpace: 'nowrap',
-            overflow: 'hidden',
-            textOverflow: 'ellipsis',
-          }}
-        >
-          {ind.name}
-        </span>
-
-        {/* Optional BETA pill badge matching TradingView screenshot */}
-        {(ind.id?.includes('Fib') ||
-          ind.id?.includes('Trendlines') ||
-          ind.id?.includes('Auto')) && (
-          <span
-            style={{
-              fontSize: '0.6rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              padding: '1px 5px',
-              borderRadius: '3px',
-              backgroundColor: '#27272a',
-              color: '#a1a1aa',
-              marginLeft: '0.15rem',
-              flexShrink: 0,
-            }}
-          >
-            BETA
+    <div className={cn(rowClass, count > 0 && 'bg-muted/60')}>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span className={cn('truncate text-[13px]', count > 0 ? 'font-semibold' : 'font-medium')}>{row.name}</span>
+          <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{row.shortName}</span>
+          <Hint id={row.verified ? 'indicator_verified' : 'indicator_beta'} asChild>
+            <Badge variant={row.verified ? 'gain' : 'warn'}>{row.verified ? 'Verified' : 'Beta'}</Badge>
+          </Hint>
+          {count > 0 && <Badge variant="secondary" className="font-mono tabular-nums">×{count}</Badge>}
+        </div>
+        {row.description && (
+          <span className="line-clamp-2 text-[12px] text-muted-foreground" title={row.description}>
+            {row.description}
           </span>
         )}
-      </div>
-
-      {/* Right: Live Signal + ? Help Button (shown on hover) */}
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '0.65rem',
-          flexShrink: 0,
-        }}
-      >
-        {/* Live Signal Badge */}
-        {calc && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.15rem 0.35rem',
-              fontFamily: "'JetBrains Mono', monospace",
-              fontSize: '0.74rem',
-              fontWeight: 600,
-              color: signalColor,
-            }}
-          >
-            <span>{calc.value ?? '—'}</span>
-            {calc.status && (
-              <span
-                style={{
-                  fontSize: '0.65rem',
-                  opacity: 0.85,
-                  fontWeight: 500,
-                }}
-              >
-                {calc.status}
-              </span>
-            )}
-          </div>
+        {row.formula && (
+          <span className="truncate font-mono text-[11px] text-muted-foreground/80" title={row.formula}>
+            {row.formula}
+          </span>
         )}
-
-        {/* ? Question Mark Help Icon — appears on row hover */}
-        <div
-          style={{
-            width: 22,
-            height: 22,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: isHovered ? 1 : 0,
-            pointerEvents: isHovered ? 'auto' : 'none',
-            transition: 'opacity 0.15s ease',
-          }}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <Tooltip
-            title={
-              <div style={{ padding: '0.35rem 0.2rem', maxWidth: 280 }}>
-                <div
-                  style={{
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    marginBottom: '0.25rem',
-                    color: '#ffffff',
-                  }}
-                >
-                  {ind.name}
-                  {ind.shortName && (
-                    <span
-                      style={{
-                        opacity: 0.75,
-                        fontWeight: 400,
-                        marginLeft: '0.35rem',
-                        fontSize: '0.75rem',
-                      }}
-                    >
-                      ({ind.shortName})
-                    </span>
-                  )}
-                </div>
-                <div
-                  style={{
-                    fontSize: '0.74rem',
-                    color: '#cbd5e1',
-                    lineHeight: 1.45,
-                    marginBottom: '0.4rem',
-                  }}
-                >
-                  {ind.description}
-                </div>
-                <div
-                  style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    fontSize: '0.68rem',
-                    color: '#94a3b8',
-                    borderTop: '1px solid rgba(255,255,255,0.15)',
-                    paddingTop: '0.35rem',
-                  }}
-                >
-                  <span>Category: {ind.category}</span>
-                  {ind.tvCode && <span>{ind.tvCode}</span>}
-                </div>
-              </div>
-            }
-            arrow
-            placement="left"
-            enterDelay={50}
-            leaveDelay={150}
-            slotProps={{
-              tooltip: {
-                sx: {
-                  backgroundColor: '#0c0c0e',
-                  backdropFilter: 'none',
-                  WebkitBackdropFilter: 'none',
-                  boxShadow: '0 10px 25px -5px rgba(0,0,0,0.8)',
-                  border: '1px solid #27272a',
-                  borderRadius: '8px',
-                  p: 1.2,
-                },
-              },
-              arrow: {
-                sx: {
-                  color: '#0c0c0e',
-                },
-              },
-            }}
-          >
-            <button
-              type="button"
-              style={{
-                width: 20,
-                height: 20,
-                borderRadius: '50%',
-                backgroundColor: '#e5e7eb',
-                border: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                color: '#6b7280',
-                fontSize: '0.72rem',
-                fontWeight: 700,
-                lineHeight: 1,
-                transition: 'all 0.15s ease',
-              }}
-              onMouseEnter={(e) => {
-                e.currentTarget.style.backgroundColor = '#d1d5db';
-                e.currentTarget.style.color = '#1f2937';
-              }}
-              onMouseLeave={(e) => {
-                e.currentTarget.style.backgroundColor = '#e5e7eb';
-                e.currentTarget.style.color = '#6b7280';
-              }}
-            >
-              ?
-            </button>
-          </Tooltip>
-        </div>
+        {blocked && <span className="text-[12px] text-info">{blockedReason}</span>}
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {count > 0 && (
+          <Hint label="Remove the last one added" asChild>
+            <Button variant="ghost" size="icon-xs" onClick={() => onRemoveOne(row.id)} aria-label={`Remove ${row.name}`}>
+              <Minus />
+            </Button>
+          </Hint>
+        )}
+        {blocked ? (
+          <Hint id="indicator_blocked" body={blockedReason} asChild>
+            <span className="inline-flex cursor-not-allowed">{addButton}</span>
+          </Hint>
+        ) : (
+          addButton
+        )}
       </div>
     </div>
   );
 });
 
+const StrategyRow = memo(function StrategyRow({ strat, isActive, blockedReason, switchNote, onApply, onRemove }) {
+  const text = useMemo(() => {
+    try {
+      return describeStrategy(strat);
+    } catch {
+      return null;
+    }
+  }, [strat]);
+  const note = strategySupports(strat)?.note;
+  const noRules = !strat.entry || !strat.exit;
+  const apply = (
+    <Button variant={isActive ? 'secondary' : 'outline'} size="xs" disabled={Boolean(blockedReason) || isActive} onClick={() => onApply(strat)}>
+      {isActive ? (
+        <>
+          <Check />
+          Active
+        </>
+      ) : (
+        'Apply'
+      )}
+    </Button>
+  );
+  return (
+    <div className={cn('flex flex-col gap-2 rounded-lg border p-3 transition-colors', isActive && 'border-foreground/40 bg-muted')}>
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="text-[13px] font-semibold">{strat.name}</span>
+          {strat.category && <Badge variant="outline">{strat.category}</Badge>}
+          <Badge variant="outline">{strat.author || 'Strategy'}</Badge>
+          {noRules && <Badge variant="warn">Indicators only</Badge>}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isActive && (
+            <Hint id="strategy_badge_remove" asChild>
+              <Button variant="outline" size="xs" onClick={onRemove}>
+                <Trash2 />
+                Remove
+              </Button>
+            </Hint>
+          )}
+          {blockedReason ? (
+            <Hint label={blockedReason} asChild>
+              <span className="inline-flex cursor-not-allowed">{apply}</span>
+            </Hint>
+          ) : (
+            apply
+          )}
+        </div>
+      </div>
+      {strat.description && <p className="text-[12px] text-muted-foreground">{strat.description}</p>}
+      {text && !noRules && (
+        <div className="flex flex-col gap-0.5 rounded-md bg-muted/50 p-2 text-[12px]">
+          <p>
+            <span className="font-semibold">Buy when </span>
+            {text.entryText}
+          </p>
+          <p>
+            <span className="font-semibold">Sell when </span>
+            {text.exitText}
+          </p>
+          {text.indicatorLines?.length > 0 && (
+            <p className="font-mono text-[11px] text-muted-foreground">{text.indicatorLines.join(' · ')}</p>
+          )}
+        </div>
+      )}
+      {note && <p className="text-[12px] text-info">{note}</p>}
+      {blockedReason && <p className="text-[12px] text-warn">Cannot be applied: {blockedReason}</p>}
+      {!blockedReason && switchNote && !isActive && <p className="text-[12px] text-muted-foreground">{switchNote}</p>}
+    </div>
+  );
+});
+
+const PatternRow = memo(function PatternRow({ pat, candles }) {
+  const detection = useMemo(() => {
+    try {
+      return pat.detect(candles);
+    } catch {
+      return { detected: false, status: 'Unavailable', signal: 'neutral' };
+    }
+  }, [pat, candles]);
+  return (
+    <div className={rowClass}>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 items-center gap-2">
+          <span className="truncate text-[13px] font-medium">{pat.name}</span>
+          <Badge variant="outline" className="shrink-0">
+            {pat.category}
+          </Badge>
+        </div>
+        <span className="text-[12px] text-muted-foreground">{pat.description}</span>
+      </div>
+      <Hint id="pattern_status" asChild>
+        <Badge variant={signalVariant(detection.signal)}>{detection.detected ? detection.status : 'Not on the latest candles'}</Badge>
+      </Hint>
+    </div>
+  );
+});
+
+function NavButton({ active, onClick, children, count }) {
+  return (
+    <button
+      type="button"
+      data-active={active}
+      onClick={onClick}
+      className="flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[active=true]:bg-accent data-[active=true]:font-medium data-[active=true]:text-foreground"
+    >
+      <span className="truncate">{children}</span>
+      {count != null && <span className="font-mono text-[11px] tabular-nums">{count}</span>}
+    </button>
+  );
+}
+
+/* ── Modal ─────────────────────────────────────────────────────────────── */
+/**
+ * Indicator and strategy library.
+ *  chart: settings object from useIndicatorSettings()
+ *  period / interval / onChangeTimeframe: the chart being edited (indicators that do not work on the current
+ *    timeframe are listed but disabled; applying a strategy switches the timeframe when needed)
+ */
 export default function IndicatorModalCenter({
   isOpen = false,
   onClose,
-  activeIndicators = {},
-  onToggleIndicator,
-  onResetIndicators,
-  onApplyPreset,
+  chart,
+  period = '6mo',
+  interval = '1d',
+  onChangeTimeframe,
+  initialTab = 'Indicators',
   candles = [],
   symbol = 'NVDA',
+  onNavigateView,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedTab, setSelectedTab] = useState('Indicators');
+  const [selectedTab, setSelectedTab] = useState(initialTab);
+  const [userStrategies, setUserStrategies] = useState([]);
+  const query = useDeferredValue(searchQuery).toLowerCase().trim();
+  const { instances, strategy, actions } = chart;
+  const commands = useChartCommands({ chart, period, interval, onChangeTimeframe });
 
-  // Pre-calculate live preview signals ONCE per candle update using bounded 60-candle slice
-  const indicatorSignals = useMemo(() => {
-    if (!candles || candles.length === 0) return {};
-    const sample = candles.length > 60 ? candles.slice(-60) : candles;
-    const map = {};
-    for (let i = 0; i < INDICATORS_REGISTRY.length; i++) {
-      const ind = INDICATORS_REGISTRY[i];
-      try {
-        map[ind.id] = calculateIndicator(ind.id, sample, { summaryOnly: true });
-      } catch {
-        map[ind.id] = { value: '—', status: 'Active', signal: 'neutral' };
-      }
+  useEffect(() => {
+    if (isOpen) setSelectedTab(initialTab || 'Indicators');
+  }, [isOpen, initialTab]);
+
+  // Saved presets from the strategy builder.
+  useEffect(() => {
+    if (!isOpen || typeof presetToStrategy !== 'function') return undefined;
+    let mounted = true;
+    getStrategyPresets()
+      .then((list) => {
+        if (!mounted) return;
+        const converted = [];
+        for (const preset of list || []) {
+          try {
+            converted.push(presetToStrategy(preset));
+          } catch {
+            // skip presets that cannot be converted
+          }
+        }
+        setUserStrategies(converted);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, [isOpen]);
+
+  const combo = useMemo(() => ({ period, interval }), [period, interval]);
+  const counts = useMemo(() => {
+    const map = new Map();
+    for (const i of instances) map.set(i.id, (map.get(i.id) || 0) + 1);
+    return map;
+  }, [instances]);
+
+  const categoryCounts = useMemo(() => {
+    const out = {};
+    for (const r of ROWS) out[r.category] = (out[r.category] || 0) + 1;
+    return out;
+  }, []);
+
+  const filteredRows = useMemo(() => {
+    if (query) {
+      return ROWS.filter(
+        (r) =>
+          r.name.toLowerCase().includes(query) ||
+          r.shortName?.toLowerCase().includes(query) ||
+          r.category?.toLowerCase().includes(query) ||
+          r.description?.toLowerCase().includes(query)
+      );
+    }
+    if (selectedTab.startsWith(CATEGORY_PREFIX)) return ROWS.filter((r) => r.category === selectedTab.slice(CATEGORY_PREFIX.length));
+    return ROWS;
+  }, [query, selectedTab]);
+
+  const allStrategies = useMemo(() => [...STRATEGIES, ...userStrategies], [userStrategies]);
+  const filteredStrategies = useMemo(() => {
+    if (!query) return allStrategies;
+    return allStrategies.filter(
+      (s) => s.name?.toLowerCase().includes(query) || s.description?.toLowerCase().includes(query) || s.category?.toLowerCase().includes(query)
+    );
+  }, [allStrategies, query]);
+
+  const filteredPatterns = useMemo(() => {
+    if (!query) return TRADINGVIEW_PATTERNS;
+    return TRADINGVIEW_PATTERNS.filter((p) => p.name.toLowerCase().includes(query) || p.description.toLowerCase().includes(query));
+  }, [query]);
+
+  // Strategy compatibility: what would applying it do to the timeframe?
+  const activeStrategyId = resolveStrategy(strategy)?.id ?? null;
+  const manualItems = useMemo(() => restrictionItems(instances.filter((i) => !i.fromStrategy), null), [instances]);
+  const strategyPlans = useMemo(() => {
+    const map = new Map();
+    for (const s of allStrategies) {
+      const plan = planAddition(manualItems, [{ id: s.id, name: s.name, supports: strategySupports(s) }], combo);
+      map.set(s.id, plan);
     }
     return map;
-  }, [candles]);
+  }, [allStrategies, manualItems, combo]);
 
-  // Count active indicators
-  const activeCount = useMemo(() => {
-    return Object.values(activeIndicators).filter(Boolean).length;
-  }, [activeIndicators]);
+  const handleAdd = useCallback(
+    (id) => {
+      commands.addIndicator(id, isLibraryId(id) ? defaultParams(id) : undefined);
+    },
+    [commands]
+  );
 
-  // Tab category matching logic
-  const matchesTab = (ind, tab) => {
-    switch (tab) {
-      case 'Strategies':
-        return (
-          ind.category === 'Quantitative & Academic' ||
-          ind.id?.toLowerCase().includes('strategy') ||
-          ind.type === 'strategy'
-        );
-      case 'Profiles':
-        return (
-          ind.category === 'Volume & Flow' ||
-          ind.category === 'Breadth' ||
-          ind.id?.toLowerCase().includes('volume')
-        );
-      case 'Patterns':
-        return (
-          ind.category === 'Bands & Channels' ||
-          ind.category === 'Drawing' ||
-          ind.id?.toLowerCase().includes('fib') ||
-          ind.id?.toLowerCase().includes('pattern')
-        );
-      case 'Options':
-        return (
-          ind.category === 'Volatility' ||
-          ind.id?.toLowerCase().includes('volatility') ||
-          ind.id?.toLowerCase().includes('greeks')
-        );
-      case 'Indicators':
-      default:
-        return true; // All technical indicators
-    }
+  const handleRemoveOne = useCallback(
+    (id) => {
+      for (let i = instances.length - 1; i >= 0; i--) {
+        if (instances[i].id === id) {
+          actions.removeIndicator(instances[i].uid);
+          return;
+        }
+      }
+    },
+    [instances, actions]
+  );
+
+  const handleApplyStrategy = useCallback(
+    (strat) => {
+      const ref = STRATEGIES.some((s) => s.id === strat.id) ? { strategyId: strat.id } : { strategyDef: strat };
+      commands.applyStrategy(ref);
+    },
+    [commands]
+  );
+
+  const selectTab = (id) => {
+    setSelectedTab(id);
+    setSearchQuery('');
   };
 
-  // Filter and sort indicators alphabetically (matching TradingView list order)
-  const filteredIndicators = useMemo(() => {
-    const q = searchQuery.toLowerCase().trim();
-    return INDICATORS_REGISTRY.filter((ind) => {
-      // If user typed a search query, search globally across all indicators
-      if (q) {
-        return (
-          ind.name.toLowerCase().includes(q) ||
-          ind.shortName.toLowerCase().includes(q) ||
-          ind.tvCode.toLowerCase().includes(q) ||
-          ind.category.toLowerCase().includes(q) ||
-          ind.description.toLowerCase().includes(q)
-        );
-      }
-      // Otherwise filter by active TradingView tab
-      return matchesTab(ind, selectedTab);
-    }).sort((a, b) => a.name.localeCompare(b.name));
-  }, [searchQuery, selectedTab]);
+  const isStrategiesTab = selectedTab === 'Strategies';
+  const isPatternsTab = selectedTab === 'Patterns';
+  const emptyTitle = query ? `No results for “${searchQuery.trim()}”` : 'Nothing here yet';
+  const strategyName = resolveStrategy(strategy)?.name;
 
   return (
-    <Dialog
-      open={isOpen}
-      onClose={onClose}
-      maxWidth="sm"
-      fullWidth
-      slotProps={{
-        backdrop: {
-          sx: {
-            backdropFilter: 'none',
-            WebkitBackdropFilter: 'none',
-            backgroundColor: 'rgba(0, 0, 0, 0.75)',
-          },
-        },
-      }}
-      PaperProps={{
-        sx: {
-          borderRadius: '16px',
-          background: '#0c0c0e',
-          border: '1px solid #27272a',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)',
-          maxHeight: '84vh',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-        },
-      }}
-    >
-      {/* Dialog Header — TradingView Style Pills */}
-      <DialogTitle
-        sx={{
-          m: 0,
-          p: '1.1rem 1.4rem 0.6rem 1.4rem',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.85rem',
-          borderBottom: '1px solid #27272a',
-          backgroundColor: '#0c0c0e',
-        }}
-      >
-        {/* Top row: Title, Active status, Close X */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <span
-              style={{
-                fontSize: '1.05rem',
-                fontWeight: 700,
-                color: '#ffffff',
-              }}
-            >
-              Indicators &amp; Strategies
-            </span>
-            {activeCount > 0 && (
-              <span
-                style={{
-                  fontSize: '0.72rem',
-                  fontWeight: 700,
-                  backgroundColor: '#18181b',
-                  color: '#ffffff',
-                  padding: '2px 8px',
-                  borderRadius: '12px',
-                  border: '1px solid #3f3f46',
-                }}
-              >
-                {activeCount} Active
-              </span>
-            )}
-            <span
-              style={{
-                fontSize: '0.72rem',
-                fontWeight: 600,
-                color: '#a1a1aa',
-                backgroundColor: '#141418',
-                border: '1px solid #27272a',
-                padding: '2px 6px',
-                borderRadius: '4px',
-              }}
-            >
+    <Dialog open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
+      <DialogContent className="flex h-[85dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:h-[80dvh]">
+        <div className="flex flex-col gap-3 border-b px-5 pt-4 pb-3">
+          <div className="flex flex-wrap items-center gap-2 pr-8">
+            <DialogTitle>Indicators &amp; strategies</DialogTitle>
+            <Badge variant="outline" className="font-mono">
               {symbol}
-            </span>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            {activeCount > 0 && (
-              <button
-                type="button"
-                onClick={onResetIndicators}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  fontSize: '0.74rem',
-                  fontWeight: 600,
-                  color: '#a1a1aa',
-                  background: 'none',
-                  border: '1px solid #27272a',
-                  borderRadius: '6px',
-                  padding: '3px 8px',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.backgroundColor = '#27272a';
-                  e.currentTarget.style.color = '#ffffff';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.backgroundColor = 'transparent';
-                  e.currentTarget.style.color = '#a1a1aa';
-                }}
-              >
-                <RotateCcw size={12} />
-                Reset
-              </button>
+            </Badge>
+            <Badge variant="outline" className="font-mono">
+              {describeCombo(combo)}
+            </Badge>
+            <DialogDescription className="sr-only">Add indicators and strategies to the chart.</DialogDescription>
+            {(instances.length > 0 || strategy) && (
+              <Hint id="strategy_reset_all" asChild>
+                <Button variant="ghost" size="xs" onClick={commands.resetAll} className="ml-auto">
+                  <RotateCcw />
+                  Reset all
+                </Button>
+              </Hint>
             )}
-            <IconButton onClick={onClose} size="small" sx={{ color: '#71717a', '&:hover': { color: '#ffffff', backgroundColor: '#27272a' } }}>
-              <X size={18} />
-            </IconButton>
+          </div>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              autoFocus
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={isStrategiesTab ? 'Search strategies' : isPatternsTab ? 'Search patterns' : 'Search indicators, e.g. RSI, MACD, Bollinger'}
+              className="pr-9 pl-9"
+              aria-label="Search"
+            />
+            {searchQuery && (
+              <Hint label="Clear search" asChild>
+                <Button variant="ghost" size="icon-xs" onClick={() => setSearchQuery('')} aria-label="Clear search" className="absolute top-1/2 right-1 -translate-y-1/2">
+                  <X />
+                </Button>
+              </Hint>
+            )}
           </div>
         </div>
 
-        {/* Category Pills (TradingView Style: White Active Pill, Zinc Inactive) */}
-        <div
-          style={{
-            display: 'flex',
-            gap: '0.5rem',
-            overflowX: 'auto',
-            paddingBottom: '2px',
-            scrollbarWidth: 'none',
-          }}
-        >
-          {TRADINGVIEW_TABS.map((tab) => {
-            const isSelected = selectedTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setSelectedTab(tab.id);
-                  setSearchQuery('');
-                }}
-                style={{
-                  border: isSelected ? '1px solid #ffffff' : '1px solid #27272a',
-                  outline: 'none',
-                  padding: '0.4rem 1.05rem',
-                  borderRadius: '9999px',
-                  fontSize: '0.8rem',
-                  fontWeight: isSelected ? 700 : 500,
-                  backgroundColor: isSelected ? '#ffffff' : '#141418',
-                  color: isSelected ? '#000000' : '#a1a1aa',
-                  cursor: 'pointer',
-                  transition: 'all 0.15s ease',
-                  whiteSpace: 'nowrap',
-                }}
-                onMouseEnter={(e) => {
-                  if (!isSelected) {
-                    e.currentTarget.style.backgroundColor = '#27272a';
-                    e.currentTarget.style.color = '#ffffff';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!isSelected) {
-                    e.currentTarget.style.backgroundColor = '#141418';
-                    e.currentTarget.style.color = '#a1a1aa';
-                  }
-                }}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
+        <div className="flex min-h-0 flex-1">
+          <nav className="hidden w-52 shrink-0 border-r sm:block">
+            <ScrollArea className="h-full">
+              <div className="flex flex-col gap-0.5 p-2">
+                {LIBRARY_TABS.map((tab) => (
+                  <NavButton
+                    key={tab.id}
+                    active={selectedTab === tab.id}
+                    onClick={() => selectTab(tab.id)}
+                    count={tab.id === 'Strategies' ? allStrategies.length : tab.id === 'Patterns' ? TRADINGVIEW_PATTERNS.length : ROWS.length}
+                  >
+                    {tab.label}
+                  </NavButton>
+                ))}
+                <div className="mt-3 mb-1 px-2.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase">Categories</div>
+                {CATEGORIES.map((cat) => (
+                  <NavButton key={cat} active={selectedTab === CATEGORY_PREFIX + cat} onClick={() => selectTab(CATEGORY_PREFIX + cat)} count={categoryCounts[cat]}>
+                    {cat}
+                  </NavButton>
+                ))}
+              </div>
+            </ScrollArea>
+          </nav>
+
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex gap-1 overflow-x-auto border-b px-3 py-2 sm:hidden">
+              {LIBRARY_TABS.map((tab) => (
+                <Button key={tab.id} size="xs" variant={selectedTab === tab.id ? 'secondary' : 'ghost'} onClick={() => selectTab(tab.id)}>
+                  {tab.label}
+                </Button>
+              ))}
+            </div>
+
+            <ScrollArea className="min-h-0 flex-1">
+              <div className="flex flex-col gap-1 p-3">
+                {isStrategiesTab && (
+                  <>
+                    {strategyName && (
+                      <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
+                        <span className="text-[12px]">
+                          Active strategy: <span className="font-semibold">{strategyName}</span>
+                        </span>
+                        <Hint id="strategy_badge_remove" asChild>
+                          <Button variant="outline" size="xs" onClick={commands.removeStrategy}>
+                            <Trash2 />
+                            Remove
+                          </Button>
+                        </Hint>
+                      </div>
+                    )}
+                    {onNavigateView && (
+                      <div className="mb-2 flex items-center justify-between gap-3 rounded-lg border bg-muted/50 px-3 py-2">
+                        <span className="text-[12px] text-muted-foreground">Build and save your own strategies in Strategy Studio.</span>
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => {
+                            onClose?.();
+                            onNavigateView('strategies');
+                          }}
+                        >
+                          Open Studio
+                          <ExternalLink />
+                        </Button>
+                      </div>
+                    )}
+                    {filteredStrategies.length === 0 ? (
+                      <EmptyState title={emptyTitle} />
+                    ) : (
+                      <div className="flex flex-col gap-2">
+                        {filteredStrategies.map((s) => {
+                          const plan = strategyPlans.get(s.id);
+                          return (
+                            <StrategyRow
+                              key={s.id}
+                              strat={s}
+                              isActive={activeStrategyId === s.id}
+                              blockedReason={plan && !plan.ok ? plan.reason : ''}
+                              switchNote={plan?.ok && plan.changed ? `Applying switches the chart to ${describeCombo(plan.combo)}.` : ''}
+                              onApply={handleApplyStrategy}
+                              onRemove={commands.removeStrategy}
+                            />
+                          );
+                        })}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {isPatternsTab &&
+                  (filteredPatterns.length === 0 ? (
+                    <EmptyState title={emptyTitle} />
+                  ) : (
+                    filteredPatterns.map((pat) => <PatternRow key={pat.id} pat={pat} candles={candles} />)
+                  ))}
+
+                {!isStrategiesTab &&
+                  !isPatternsTab &&
+                  (filteredRows.length === 0 ? (
+                    <EmptyState title={emptyTitle} />
+                  ) : (
+                    filteredRows.map((row) => (
+                      <IndicatorRow
+                        key={row.key}
+                        row={row}
+                        count={counts.get(row.id) || 0}
+                        blockedReason={row.verified ? indicatorBlockReason(row.id, instances, strategy, combo) || '' : ''}
+                        onAdd={handleAdd}
+                        onRemoveOne={handleRemoveOne}
+                      />
+                    ))
+                  ))}
+              </div>
+            </ScrollArea>
+          </div>
         </div>
 
-        {/* Clean Search Input */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.55rem',
-            background: '#141418',
-            border: '1px solid #27272a',
-            borderRadius: '8px',
-            padding: '0.45rem 0.75rem',
-          }}
-        >
-          <Search size={15} color="#71717a" />
-          <input
-            type="text"
-            placeholder="Search indicators (e.g. RSI, MACD, Volume, Bollinger)..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            style={{
-              flex: 1,
-              border: 'none',
-              background: 'transparent',
-              outline: 'none',
-              fontSize: '0.84rem',
-              fontFamily: 'inherit',
-              color: '#ffffff',
-            }}
-          />
-          {searchQuery && (
-            <button
-              type="button"
-              onClick={() => setSearchQuery('')}
-              style={{
-                border: 'none',
-                background: 'none',
-                padding: 0,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                color: '#71717a',
-              }}
-            >
-              <X size={14} />
-            </button>
-          )}
-        </div>
-
-        {/* Column Header: SCRIPT NAME / LIVE SIGNAL */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            padding: '0.3rem 0.75rem 0.1rem 0.75rem',
-            marginTop: '0.2rem',
-          }}
-        >
-          <span
-            style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              color: '#71717a',
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-            }}
-          >
-            SCRIPT NAME
+        <div className="flex items-center justify-between gap-3 border-t px-5 py-3">
+          <span className="text-[12px] text-muted-foreground">
+            <span className="font-mono font-medium text-foreground tabular-nums">{instances.length}</span> on <span className="font-medium text-foreground">{symbol}</span>
+            {strategyName ? ` · ${strategyName}` : ''}
           </span>
-          <span
-            style={{
-              fontSize: '0.68rem',
-              fontWeight: 700,
-              color: '#71717a',
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-              marginRight: '2.5rem',
-            }}
-          >
-            LIVE SIGNAL
-          </span>
+          <Button size="sm" onClick={onClose}>
+            Done
+          </Button>
         </div>
-      </DialogTitle>
-
-      {/* Dialog Content: Single Column Alphabetical List */}
-      <DialogContent sx={{ p: '0.4rem 0.85rem', flex: 1, overflowY: 'auto', backgroundColor: '#0c0c0e' }}>
-        {filteredIndicators.length === 0 ? (
-          <div
-            style={{
-              textAlign: 'center',
-              padding: '3rem 1rem',
-              color: '#71717a',
-            }}
-          >
-            <p style={{ margin: 0, fontSize: '0.88rem' }}>
-              No indicators match "{searchQuery}"
-            </p>
-          </div>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-            {filteredIndicators.map((ind) => (
-              <IndicatorRow
-                key={ind.id}
-                ind={ind}
-                isActive={!!activeIndicators[ind.id]}
-                onToggle={onToggleIndicator}
-                calc={indicatorSignals[ind.id]}
-              />
-            ))}
-          </div>
-        )}
       </DialogContent>
-
-      {/* Modal Footer */}
-      <DialogActions
-        sx={{
-          p: '0.85rem 1.4rem',
-          borderTop: '1px solid #27272a',
-          background: '#0c0c0e',
-          display: 'flex',
-          justifyContent: 'space-between',
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.45rem',
-            fontSize: '0.78rem',
-            color: '#a1a1aa',
-          }}
-        >
-          <CheckCircle2 size={15} color="#ffffff" />
-          <span>
-            <strong style={{ color: '#ffffff' }}>{activeCount}</strong> indicators active on{' '}
-            <strong style={{ color: '#ffffff' }}>{symbol}</strong>
-          </span>
-        </div>
-
-        <GlossyGlassButton variant="primary" size="sm" onClick={onClose}>
-          Apply &amp; Close
-        </GlossyGlassButton>
-      </DialogActions>
     </Dialog>
   );
 }

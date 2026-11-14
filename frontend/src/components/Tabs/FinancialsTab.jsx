@@ -1,356 +1,290 @@
-import React, { useState, useEffect } from 'react';
-import { DollarSign, FileText, Calendar, CheckCircle2, TrendingUp, TrendingDown, Layers, BarChart3, ArrowUp, ArrowDown, Info } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { formatCurrency, formatLargeNumber, formatPercent } from '../../utils/formatters';
-import { getFinancialMetricTrend } from '../../utils/financialMetricsUtils';
-import { IosGlassIcon } from '../ui_layouts/IosGlassIcon';
-import { TableSkeleton, GlassSkeleton } from '../ui_layouts/GlassSkeleton';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp } from 'lucide-react';
+import { formatLargeNumber, formatPercent } from '@/utils/formatters';
+import { getFinancialMetricTrend } from '@/utils/financialMetricsUtils';
+import { cn } from '@/lib/utils';
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/misc';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { EmptyState, Hint, InfoHint, Metric, MetricGrid, SkeletonRows } from '@/components/shared';
+import { lineItemHint } from './parts/lineItemHints';
+import { isNum } from './parts/format';
+
+const STATEMENTS = [
+  { value: 'income_statement', label: 'Income statement' },
+  { value: 'balance_sheet', label: 'Balance sheet' },
+  { value: 'cash_flow', label: 'Cash flow' },
+];
+
+function readPref(key, fallback) {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+/** Latest value of the first line item whose name matches one of `names` (case-insensitive). */
+function latestValue(statement, names) {
+  if (!statement?.metrics?.length || !statement.periods?.length) return null;
+  const wanted = names.map((n) => n.toLowerCase());
+  const row = statement.metrics.find((m) => wanted.includes(String(m.name).toLowerCase()));
+  if (!row) return null;
+  const v = row.values?.[statement.periods[0]];
+  return isNum(v) ? Number(v) : null;
+}
+
+function ratio(a, b) {
+  return a != null && b ? a / b : null;
+}
+
+function KeyStats({ financials, timeframe }) {
+  const stats = useMemo(() => {
+    const inc = financials.income_statement?.[timeframe];
+    const bal = financials.balance_sheet?.[timeframe];
+    const cf = financials.cash_flow?.[timeframe];
+    const revenue = latestValue(inc, ['Total Revenue', 'Operating Revenue']);
+    const gross = latestValue(inc, ['Gross Profit']);
+    const opInc = latestValue(inc, ['Operating Income']);
+    const net = latestValue(inc, ['Net Income', 'Net Income Common Stockholders']);
+    const eps = latestValue(inc, ['Diluted EPS', 'Basic EPS']);
+    const fcf = latestValue(cf, ['Free Cash Flow']);
+    const debt = latestValue(bal, ['Total Debt']);
+    const equity = latestValue(bal, ['Stockholders Equity', 'Common Stock Equity']);
+    const pct = (r) => (r != null ? formatPercent(r * 100, false) : null);
+    return [
+      { label: 'Revenue', hint: 'revenue', value: revenue != null ? formatLargeNumber(revenue) : null },
+      { label: 'Gross margin', hint: 'gross_margin', value: pct(ratio(gross, revenue)) },
+      { label: 'Operating margin', hint: 'operating_margin', value: pct(ratio(opInc, revenue)) },
+      { label: 'Net margin', hint: 'net_margin', value: pct(ratio(net, revenue)) },
+      { label: 'EPS', hint: 'eps', value: eps != null ? `$${eps.toFixed(2)}` : null },
+      { label: 'Free cash flow', hint: 'free_cash_flow', value: fcf != null ? formatLargeNumber(fcf) : null },
+      { label: 'ROE', hint: 'roe', value: pct(ratio(net, equity)) },
+      { label: 'Debt / Equity', hint: 'debt_equity', value: debt != null && equity ? (debt / equity).toFixed(2) : null },
+    ].filter((s) => s.value != null);
+  }, [financials, timeframe]);
+
+  if (stats.length === 0) return null;
+  const period = financials.income_statement?.[timeframe]?.periods?.[0];
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Latest {timeframe === 'annual' ? 'year' : 'quarter'}</CardTitle>
+        {period && <span className="font-mono text-xs text-muted-foreground">{period}</span>}
+      </CardHeader>
+      <CardContent>
+        <MetricGrid cols={4}>
+          {stats.map((s) => (
+            <Metric key={s.label} label={s.label} hint={s.hint} value={s.value} />
+          ))}
+        </MetricGrid>
+      </CardContent>
+    </Card>
+  );
+}
+
+const TrendArrow = memo(function TrendArrow({ trend, prevPeriod }) {
+  const good = trend.sentiment === 'beneficial';
+  const Icon = trend.direction === 'up' ? ArrowUp : ArrowDown;
+  const pct = trend.pctChange != null ? ` (${trend.pctChange > 0 ? '+' : ''}${trend.pctChange.toFixed(1)}%)` : '';
+  return (
+    <Hint label={trend.label} body={`vs ${prevPeriod}: ${trend.delta > 0 ? '+' : ''}${formatLargeNumber(trend.delta)}${pct}`}>
+      <span
+        className={cn(
+          'inline-flex size-4 shrink-0 cursor-help items-center justify-center rounded-full',
+          good ? 'bg-gain-soft text-gain' : 'bg-loss-soft text-loss'
+        )}
+      >
+        <Icon className="size-2.5" strokeWidth={3} />
+      </span>
+    </Hint>
+  );
+});
+
+function StatementTable({ statementType, timeframe, comparisonMode, periods, metrics }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          <TableHead className="sticky left-0 z-10 min-w-40 bg-muted pl-5 sm:min-w-56">Line item</TableHead>
+          {periods.map((p) => (
+            <TableHead key={p} numeric className="min-w-32 last:pr-5">
+              {p}
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {metrics.map((m) => {
+          const hintId = lineItemHint(m.name);
+          return (
+            <TableRow key={m.name} className="group/row">
+              <TableCell className="sticky left-0 z-10 bg-card pl-5 font-medium group-hover/row:bg-muted">
+                {hintId ? <Hint id={hintId}>{m.name}</Hint> : m.name}
+              </TableCell>
+              {periods.map((p, pIdx) => {
+                const val = m.values?.[p];
+                // Quarterly + YoY compares 4 quarters back; otherwise the adjacent prior period.
+                const prevPeriod = timeframe === 'quarterly' && comparisonMode === 'yoy' ? periods[pIdx + 4] : periods[pIdx + 1];
+                const prevVal = prevPeriod ? m.values?.[prevPeriod] : undefined;
+                const trend = getFinancialMetricTrend(m.name, val, prevVal, statementType);
+                return (
+                  <TableCell key={p} numeric className="last:pr-5">
+                    <span className="inline-flex items-center justify-end gap-1.5">
+                      {val !== null && val !== undefined ? formatLargeNumber(val) : '—'}
+                      {trend ? <TrendArrow trend={trend} prevPeriod={prevPeriod} /> : <span className="size-4 shrink-0" />}
+                    </span>
+                  </TableCell>
+                );
+              })}
+            </TableRow>
+          );
+        })}
+      </TableBody>
+    </Table>
+  );
+}
 
 export default function FinancialsTab({ financials, loading }) {
-  const [statementType, setStatementType] = useState(() => {
-    try {
-      return localStorage.getItem('quantpulse_financials_statement') || 'income_statement';
-    } catch (e) {
-      return 'income_statement';
-    }
-  });
-  const [timeframe, setTimeframe] = useState(() => {
-    try {
-      return localStorage.getItem('quantpulse_financials_timeframe') || 'quarterly';
-    } catch (e) {
-      return 'quarterly';
-    }
-  });
-  const [comparisonMode, setComparisonMode] = useState(() => {
-    try {
-      return localStorage.getItem('quantpulse_financials_comparison') || 'sequential';
-    } catch (e) {
-      return 'sequential';
-    }
-  });
+  const [statementType, setStatementType] = useState(() => readPref('quantpulse_financials_statement', 'income_statement'));
+  const [timeframe, setTimeframe] = useState(() => readPref('quantpulse_financials_timeframe', 'quarterly'));
+  const [comparisonMode, setComparisonMode] = useState(() => readPref('quantpulse_financials_comparison', 'sequential'));
 
-  // Sync to localStorage
-  React.useEffect(() => {
+  useEffect(() => {
     try {
       localStorage.setItem('quantpulse_financials_statement', statementType);
       localStorage.setItem('quantpulse_financials_timeframe', timeframe);
       localStorage.setItem('quantpulse_financials_comparison', comparisonMode);
-    } catch (e) {}
+    } catch {
+      /* storage unavailable */
+    }
   }, [statementType, timeframe, comparisonMode]);
 
   if (loading || !financials) {
     return (
-      <div className="tab-content-panel" style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-        {/* Controls strip skeleton */}
-        <div className="glass-panel-elevated" style={{ padding: '1rem 1.25rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-            <GlassSkeleton width="34px" height="34px" borderRadius="10px" />
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <GlassSkeleton width="130px" height="32px" borderRadius="10px" />
-              <GlassSkeleton width="110px" height="32px" borderRadius="10px" />
-              <GlassSkeleton width="110px" height="32px" borderRadius="10px" />
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <GlassSkeleton width="90px" height="32px" borderRadius="10px" />
-            <GlassSkeleton width="110px" height="32px" borderRadius="10px" />
-          </div>
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap justify-between gap-3">
+          <Skeleton className="h-8 w-80" />
+          <Skeleton className="h-8 w-48" />
         </div>
-
-        {/* Financial table skeleton */}
-        <TableSkeleton rows={8} cols={6} />
+        <Card className="p-5">
+          <SkeletonRows rows={8} />
+        </Card>
       </div>
     );
   }
 
-  if (!financials) return null;
-
   const currentStatement = financials[statementType]?.[timeframe] || { periods: [], metrics: [] };
   const { periods = [], metrics = [] } = currentStatement;
   const earningsHistory = financials.earnings_history || [];
+  const statementLabel = STATEMENTS.find((s) => s.value === statementType)?.label;
 
   return (
-    <div className="tab-content-panel">
-      {/* 1. Statement Controls Strip with Liquid Glass & iOS Segmented Control */}
-      <div className="glass-panel-elevated" style={{ padding: '1rem 1.25rem', marginBottom: '1.25rem' }}>
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem' }}>
-          {/* Statement Type Selector */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <IosGlassIcon icon={FileText} variant="green" size={32} />
-            <div className="timeframe-button-group glass-segmented-control">
-              <button
-                className={`timeframe-btn ${statementType === 'income_statement' ? 'active' : ''}`}
-                onClick={() => setStatementType('income_statement')}
-              >
-                Income Statement
-              </button>
-              <button
-                className={`timeframe-btn ${statementType === 'balance_sheet' ? 'active' : ''}`}
-                onClick={() => setStatementType('balance_sheet')}
-              >
-                Balance Sheet
-              </button>
-              <button
-                className={`timeframe-btn ${statementType === 'cash_flow' ? 'active' : ''}`}
-                onClick={() => setStatementType('cash_flow')}
-              >
-                Cash Flow
-              </button>
-            </div>
-          </div>
-
-          {/* Timeframe & Comparison Mode Selector */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                Periodicity:
-              </span>
-              <div className="timeframe-button-group glass-segmented-control">
-                <button
-                  className={`timeframe-btn ${timeframe === 'quarterly' ? 'active' : ''}`}
-                  onClick={() => setTimeframe('quarterly')}
-                >
-                  Quarterly
-                </button>
-                <button
-                  className={`timeframe-btn ${timeframe === 'annual' ? 'active' : ''}`}
-                  onClick={() => setTimeframe('annual')}
-                >
-                  Annual
-                </button>
-              </div>
-            </div>
-
-            {timeframe === 'quarterly' && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                  Compare vs:
-                </span>
-                <div className="timeframe-button-group glass-segmented-control">
-                  <button
-                    className={`timeframe-btn ${comparisonMode === 'sequential' ? 'active' : ''}`}
-                    onClick={() => setComparisonMode('sequential')}
-                    title="Compare against preceding quarter (QoQ)"
-                  >
-                    Prior Quarter
-                  </button>
-                  <button
-                    className={`timeframe-btn ${comparisonMode === 'yoy' ? 'active' : ''}`}
-                    onClick={() => setComparisonMode('yoy')}
-                    title="Compare against same quarter of prior year (YoY)"
-                  >
-                    Prior Year
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* 2. Financial Statement Table with Smooth Staggered Animation & Glassy Finish */}
-      <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden', marginBottom: '1.5rem' }}>
-        <div style={{ padding: '1rem 1.4rem', borderBottom: '1px solid #27272a', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '0.85rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <IosGlassIcon icon={BarChart3} variant="blue" size={32} />
-            <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', textTransform: 'capitalize' }}>
-                {statementType.replace('_', ' ')}
-              </h3>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                Reporting format: Standardized GAAP • Currency: USD ({timeframe}) • Variance vs {timeframe === 'annual' ? 'prior year' : comparisonMode === 'yoy' ? 'same quarter prior year' : 'prior quarter'}
-              </div>
-            </div>
-          </div>
-
-          {/* Interactive Legend for Financial Indicators */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.65rem', background: '#141418', padding: '5px 12px', borderRadius: '10px', border: '1px solid #27272a' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#22c55e' }} title="Favorable increase: Revenue, Profit, Operating Cash Flow, or Equity increased">
-              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.35)', color: '#22c55e' }}>
-                <ArrowUp size={10} strokeWidth={3} />
-              </span>
-              <span>Growth</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#ef4444' }} title="Risky increase: Debt, Operating Expense, Cost of Revenue, or Impairment increased">
-              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#ef4444' }}>
-                <ArrowUp size={10} strokeWidth={3} />
-              </span>
-              <span>Risky Rise (Debt/Cost)</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#22c55e' }} title="Favorable reduction: Debt reduced, Costs or Operating Expenses trimmed">
-              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(34, 197, 94, 0.15)', border: '1px solid rgba(34, 197, 94, 0.35)', color: '#22c55e' }}>
-                <ArrowDown size={10} strokeWidth={3} />
-              </span>
-              <span>Favorable Trim (Debt/Cost)</span>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '0.72rem', fontWeight: 600, color: '#ef4444' }} title="Adverse drop: Revenue, Net Income, Operating Cash Flow, or Equity declined">
-              <span style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: '16px', height: '16px', borderRadius: '50%', backgroundColor: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.35)', color: '#ef4444' }}>
-                <ArrowDown size={10} strokeWidth={3} />
-              </span>
-              <span>Decline</span>
-            </div>
-
-            <span className="ios-badge-capsule" style={{ marginLeft: '4px' }}>
-              {periods.length} Periods
-            </span>
-          </div>
-        </div>
-
-        <div className="data-table-container" style={{ border: 'none', borderRadius: '0' }}>
-          {metrics.length === 0 ? (
-            <div style={{ padding: '3.5rem', textAlign: 'center', color: 'var(--text-muted)' }}>
-              No statement data available for this timeframe.
-            </div>
-          ) : (
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`${statementType}-${timeframe}-${comparisonMode}`}
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                transition={{ duration: 0.22, ease: 'easeOut' }}
-              >
-                <table className="styled-data-table">
-                  <thead>
-                    <tr>
-                      <th style={{ minWidth: '260px', position: 'sticky', left: 0, backgroundColor: '#0e0e12', zIndex: 10 }}>
-                        Financial Metric
-                      </th>
-                      {periods.map((p) => (
-                        <th key={p} style={{ textAlign: 'right', minWidth: '140px' }}>
-                          {p}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {metrics.map((m, idx) => (
-                      <motion.tr
-                        key={m.name}
-                        initial={{ opacity: 0, x: -6 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ duration: 0.18, delay: Math.min(idx * 0.015, 0.3) }}
-                      >
-                        <td style={{ fontWeight: 600, fontSize: '0.82rem', position: 'sticky', left: 0, backgroundColor: '#0c0c0e', borderRight: '1px solid #222227', color: 'var(--text-main)' }}>
-                          {m.name}
-                        </td>
-                        {periods.map((p, pIdx) => {
-                          const val = m.values?.[p];
-                          // Determine previous period to compare against:
-                          // In Quarterly mode: if 'yoy' selected, compare to period 4 quarters prior (pIdx + 4); otherwise adjacent prior quarter (pIdx + 1)
-                          // In Annual mode: adjacent prior year (pIdx + 1)
-                          const prevPeriod = timeframe === 'quarterly' && comparisonMode === 'yoy'
-                            ? periods[pIdx + 4]
-                            : periods[pIdx + 1];
-                          const prevVal = prevPeriod ? m.values?.[prevPeriod] : undefined;
-                          const trend = getFinancialMetricTrend(m.name, val, prevVal, statementType);
-
-                          return (
-                            <td key={p} style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontSize: '0.82rem', whiteSpace: 'nowrap' }}>
-                              <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'flex-end', gap: '6px' }}>
-                                <span>{val !== null && val !== undefined ? formatLargeNumber(val) : '—'}</span>
-                                {trend && (
-                                  <span
-                                    className={`financial-trend-indicator ${trend.badgeClass}`}
-                                    title={`${trend.label}\nvs ${prevPeriod}: ${trend.delta > 0 ? '+' : ''}${formatLargeNumber(trend.delta)}${trend.pctChange !== null ? ` (${trend.pctChange > 0 ? '+' : ''}${trend.pctChange.toFixed(1)}%)` : ''}`}
-                                    style={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      justifyContent: 'center',
-                                      width: '18px',
-                                      height: '18px',
-                                      borderRadius: '50%',
-                                      backgroundColor: trend.bgColor,
-                                      border: `1px solid ${trend.borderColor}`,
-                                      color: trend.color,
-                                      flexShrink: 0,
-                                      cursor: 'help',
-                                      transition: 'transform 0.15s ease, box-shadow 0.15s ease',
-                                    }}
-                                  >
-                                    {trend.direction === 'up' ? (
-                                      <ArrowUp size={11} strokeWidth={2.8} />
-                                    ) : (
-                                      <ArrowDown size={11} strokeWidth={2.8} />
-                                    )}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                          );
-                        })}
-                      </motion.tr>
-                    ))}
-                  </tbody>
-                </table>
-              </motion.div>
-            </AnimatePresence>
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <ToggleGroup type="single" size="md" value={statementType} onValueChange={setStatementType} aria-label="Statement">
+          {STATEMENTS.map((s) => (
+            <Hint key={s.value} id={s.value}>
+              <ToggleGroupItem value={s.value}>{s.label}</ToggleGroupItem>
+            </Hint>
+          ))}
+        </ToggleGroup>
+        <div className="flex flex-wrap items-center gap-2">
+          <ToggleGroup type="single" size="md" value={timeframe} onValueChange={setTimeframe} aria-label="Period">
+            <ToggleGroupItem value="quarterly">Quarterly</ToggleGroupItem>
+            <ToggleGroupItem value="annual">Annual</ToggleGroupItem>
+          </ToggleGroup>
+          {timeframe === 'quarterly' && (
+            <Hint id="compare_period">
+              <ToggleGroup type="single" size="md" value={comparisonMode} onValueChange={setComparisonMode} aria-label="Compare against">
+                <ToggleGroupItem value="sequential">vs prior qtr</ToggleGroupItem>
+                <ToggleGroupItem value="yoy">vs prior year</ToggleGroupItem>
+              </ToggleGroup>
+            </Hint>
           )}
         </div>
       </div>
 
-      {/* 3. Quarterly Earnings History & EPS Surprises with iOS Glass Badges */}
-      {earningsHistory && earningsHistory.length > 0 && (
-        <div className="glass-panel-elevated" style={{ padding: '0', overflow: 'hidden' }}>
-          <div style={{ padding: '1rem 1.4rem', borderBottom: '1px solid #27272a', display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-            <IosGlassIcon icon={Calendar} variant="purple" size={32} />
-            <div>
-              <h3 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                Earnings History & EPS Surprises
-              </h3>
-              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
-                Consensus Wall Street estimates vs. actual reported quarterly GAAP/Non-GAAP EPS
-              </div>
-            </div>
-          </div>
+      <KeyStats financials={financials} timeframe={timeframe} />
 
-          <div className="data-table-container" style={{ border: 'none', borderRadius: '0' }}>
-            <table className="styled-data-table">
-              <thead>
-                <tr>
-                  <th>Quarter Ending</th>
-                  <th>EPS Estimate</th>
-                  <th>EPS Reported</th>
-                  <th>Surprise %</th>
-                </tr>
-              </thead>
-              <tbody>
+      <Card className="overflow-hidden">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-1.5">
+            <Hint id={statementType}>{statementLabel}</Hint>
+            <InfoHint id="trend_arrow" />
+          </CardTitle>
+          <CardAction>
+            <Badge variant="outline">USD · {periods.length} periods</Badge>
+          </CardAction>
+        </CardHeader>
+        <CardContent className="px-0 pb-2">
+          {metrics.length === 0 ? (
+            <EmptyState title="No statement data for this period" />
+          ) : (
+            <StatementTable
+              statementType={statementType}
+              timeframe={timeframe}
+              comparisonMode={comparisonMode}
+              periods={periods}
+              metrics={metrics}
+            />
+          )}
+        </CardContent>
+      </Card>
+
+      {earningsHistory.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <Hint id="earnings_history">Earnings history</Hint>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="px-0 pb-2">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="pl-5">Quarter</TableHead>
+                  <TableHead numeric>
+                    <Hint id="eps_estimate">Estimate</Hint>
+                  </TableHead>
+                  <TableHead numeric>
+                    <Hint id="eps_actual">Reported</Hint>
+                  </TableHead>
+                  <TableHead numeric className="pr-5">
+                    <Hint id="eps_surprise">Surprise</Hint>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {earningsHistory.slice(0, 8).map((eh, i) => {
                   const surprise = eh.surprisePercent ?? eh.surprise_percent;
                   const isBeat = (surprise || 0) >= 0;
                   return (
-                    <motion.tr
-                      key={i}
-                      initial={{ opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.15, delay: i * 0.03 }}
-                    >
-                      <td style={{ fontWeight: 600 }}>
-                        {eh.index || eh.quarter || eh.period || `Q${i + 1}`}
-                      </td>
-                      <td style={{ fontFamily: 'var(--font-mono)' }}>
-                        {eh.epsEstimate !== undefined ? `$${Number(eh.epsEstimate).toFixed(2)}` : '—'}
-                      </td>
-                      <td style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                    <TableRow key={i}>
+                      <TableCell className="pl-5 font-medium">{eh.index || eh.quarter || eh.period || `Q${i + 1}`}</TableCell>
+                      <TableCell numeric>{eh.epsEstimate !== undefined ? `$${Number(eh.epsEstimate).toFixed(2)}` : '—'}</TableCell>
+                      <TableCell numeric className="font-semibold">
                         {eh.epsActual !== undefined ? `$${Number(eh.epsActual).toFixed(2)}` : '—'}
-                      </td>
-                      <td>
+                      </TableCell>
+                      <TableCell numeric className="pr-5">
                         {surprise !== null && surprise !== undefined ? (
-                          <span className={`ios-beat-miss-pill ${isBeat ? 'beat' : 'miss'}`}>
-                            {isBeat ? '+' : ''}{formatPercent(surprise * 100)} {isBeat ? 'Beat' : 'Miss'}
-                          </span>
-                        ) : '—'}
-                      </td>
-                    </motion.tr>
+                          <Badge variant={isBeat ? 'gain' : 'loss'} className="font-mono">
+                            {formatPercent(surprise * 100)} {isBeat ? 'Beat' : 'Miss'}
+                          </Badge>
+                        ) : (
+                          '—'
+                        )}
+                      </TableCell>
+                    </TableRow>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       )}
     </div>
   );

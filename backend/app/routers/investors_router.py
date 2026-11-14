@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Query, HTTPException, BackgroundTasks, Depends
 from typing import Optional, List, Dict, Any
+from ..core.security import get_current_user
 from ..db.database import (
     get_all_investors,
     get_investor_detail,
@@ -8,7 +9,11 @@ from ..db.database import (
     get_investor_categories,
 )
 
-router = APIRouter(prefix="/api/investors", tags=["Investor Profiles & Portfolios"])
+router = APIRouter(
+    prefix="/api/investors",
+    tags=["Investor Profiles & Portfolios"],
+    dependencies=[Depends(get_current_user)]
+)
 
 
 @router.get("")

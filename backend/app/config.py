@@ -19,28 +19,19 @@ load_dotenv(override=False)
 
 # Paths
 BASE_DIR = ROOT_DIR
-DEFAULT_DB_PATH = (ROOT_DIR / "WorkAround" / "trading.db").resolve()
-_env_db = os.getenv("DATABASE_PATH")
-if _env_db:
-    _p = Path(_env_db)
-    if _p.is_absolute() and _p.exists():
-        DATABASE_PATH = _p
-    elif (BACKEND_DIR / _p).exists():
-        DATABASE_PATH = (BACKEND_DIR / _p).resolve()
-    elif (ROOT_DIR / _p).exists():
-        DATABASE_PATH = (ROOT_DIR / _p).resolve()
-    else:
-        DATABASE_PATH = DEFAULT_DB_PATH
-else:
-    DATABASE_PATH = DEFAULT_DB_PATH
 
-# Database Config (Azure SQL / MSSQL with automatic fallback to SQLite)
-DB_TYPE = os.getenv("DB_TYPE", "mssql")  # 'mssql' or 'sqlite'
-DB_SERVER = os.getenv("DB_SERVER", "trading1.database.windows.net")
-DB_PORT = int(os.getenv("DB_PORT", "1433"))
-DB_USER = os.getenv("DB_USER", "trading1")
-DB_PASSWORD = os.getenv("DB_PASSWORD", "nagi@123")
-DB_NAME = os.getenv("DB_NAME", "tradingdb")
+# Database Config
+# DB_MODE=local    -> SQLite file at LOCAL_DB_PATH (default: <repo>/trading.db)
+# anything else    -> Supabase Postgres at DATABASE_URL (required)
+# There is no automatic fallback between the two.
+DB_MODE = os.getenv("DB_MODE", "supabase").strip().lower()
+LOCAL_DB_PATH = Path(os.getenv("LOCAL_DB_PATH", str(ROOT_DIR / "trading.db"))).resolve()
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
+
+# JWT Security Config
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "quantpulse-ultra-secure-jwt-secret-2026-key-trading")
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "1440"))  # 24 hours
 
 # Server Config (Cloud Run injects PORT, default 8080)
 HOST = os.getenv("HOST", "0.0.0.0")
@@ -63,7 +54,7 @@ else:
         "*"
     ]
 
-# External API Keys
+# External API Keys & Cloud Services
 FINNHUB_API_KEY = os.getenv("FINNHUB_API_KEY", "d3bm6f1r01qqg7bv6regd3bm6f1r01qqg7bv6rf0")
 
 # Cache TTL in seconds

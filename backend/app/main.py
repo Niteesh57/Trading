@@ -1,10 +1,10 @@
-import uvicorn
+﻿import uvicorn
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import FileResponse
-from .config import CORS_ORIGINS, HOST, PORT, DATABASE_PATH, FRONTEND_DIST
+from fastapi.responses import FileResponse, JSONResponse
+from .config import CORS_ORIGINS, HOST, PORT, FRONTEND_DIST
 from .routers.stocks_router import router as stocks_router
 from .routers.ticker_router import router as ticker_router
 from .routers.investors_router import router as investors_router
@@ -13,19 +13,28 @@ from .routers.calendar_router import router as calendar_router
 from .routers.news_router import router as news_router
 from .routers.websocket_router import router as websocket_router
 from .routers.scanner_router import router as scanner_router
+from .routers.auth_router import router as auth_router
+from .routers.indicator_router import router as indicator_router
+from .routers.watchlist_router import router as watchlist_router
+from .routers.strategy_router import router as strategy_router
+from .routers.admin_router import router as admin_router
+from .routers.premium_router import router as premium_router
 
 from contextlib import asynccontextmanager
 import threading
 from .services.indices_service import warm_up_indices_cache
 from .services.live_market_service import live_market_hub
-from .db.database import check_db_health, trigger_cloud_connect
+from .db.database import check_db_health, get_engine, prewarm_pool
+from .db.migrate import auto_migrate
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Immediately trigger Azure SQL Serverless wake-up in background
-    trigger_cloud_connect()
-    # Pre-warm indices cache in background immediately on Cloud Run container startup
+    # Bring the database schema up to date with db/schema.py.
+    # Fails startup if the configured database is unreachable (no fallback).
+    auto_migrate(get_engine())
+    # Warm the indices cache and a few database connections in the background.
     threading.Thread(target=warm_up_indices_cache, daemon=True, name="startup-warmup").start()
+    threading.Thread(target=prewarm_pool, daemon=True, name="db-prewarm").start()
     # Live market streaming hub starts on-demand when users open a chart
     yield
     # Clean up live market hub on shutdown if active
@@ -33,7 +42,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="Market Intelligence & Technicals API",
-    description="High-performance backend powered by SQLite universe and Yahoo Finance",
+    description="High-performance backend powered by Supabase Postgres and Yahoo Finance",
     version="1.0.0",
     lifespan=lifespan
 )
@@ -48,6 +57,12 @@ app.add_middleware(
 )
 
 # Include Routers
+app.include_router(auth_router)
+app.include_router(indicator_router)
+app.include_router(strategy_router)
+app.include_router(admin_router)
+app.include_router(premium_router)
+app.include_router(watchlist_router)
 app.include_router(stocks_router)
 app.include_router(ticker_router)
 app.include_router(indices_router)
@@ -60,17 +75,8 @@ app.include_router(scanner_router)
 
 @app.get("/api/health")
 def health_check():
-    db_health = check_db_health()
-    return {
-        "status": "healthy",
-        "database_connected": db_health.get("connected", False),
-        "database_type": "azure_sql" if db_health.get("is_azure_sql") else "sqlite",
-        "database_driver": db_health.get("driver"),
-        "database_target": db_health.get("server"),
-        "cloud_available": db_health.get("cloud_available", False),
-        "cloud_warming_up": db_health.get("cloud_warming_up", False),
-        "mode": db_health.get("mode")
-    }
+    health = check_db_health()
+    return JSONResponse(health, status_code=200 if health["connected"] else 503)
 
 # ============================================================================
 # Frontend SPA & Static Assets Serving (Cloud Run Single-Container Deployment)

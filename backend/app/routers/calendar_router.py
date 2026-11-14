@@ -1,8 +1,13 @@
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Query, Depends
 from typing import Optional
+from ..core.security import get_current_user
 from ..services.calendar_service import fetch_market_calendar_events, fetch_ticker_calendar
 
-router = APIRouter(prefix="/api/calendar", tags=["Calendar"])
+router = APIRouter(
+    prefix="/api/calendar",
+    tags=["Calendar"],
+    dependencies=[Depends(get_current_user)]
+)
 
 @router.get("/events")
 def get_calendar_events(

@@ -1,5 +1,6 @@
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Depends
 from typing import Optional
+from ..core.security import get_current_user
 from ..services.indices_service import (
     get_all_indices_summary,
     get_market_status,
@@ -17,7 +18,11 @@ from ..services.screener_service import (
     get_industry_intelligence,
 )
 
-router = APIRouter(prefix="/api/indices", tags=["Benchmark Indices Intelligence"])
+router = APIRouter(
+    prefix="/api/indices",
+    tags=["Benchmark Indices Intelligence"],
+    dependencies=[Depends(get_current_user)]
+)
 
 
 @router.get("/movers")
@@ -66,7 +71,7 @@ def get_industry_endpoint(industry_key: str):
 def get_indices_summary_endpoint(refresh: bool = Query(False, description="Force refresh summary bypassing 30-min cache")):
     """
     Get live quote summary, 5-day sparklines, constituent counts, and market open/closed status
-    for all major benchmark indices (S&P 500, Nasdaq-100, Dow 30, MidCap 400, SmallCap 600, VIX).
+    for all major benchmark indices (S&P 500, Nasdaq, Dow 30, MidCap 400, SmallCap 600, VIX).
     Cached for 30 minutes in database to prevent unnecessary API calls.
     """
     summary = get_all_indices_summary(force_refresh=refresh)
