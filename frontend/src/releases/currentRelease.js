@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Content of the "Release notes" dialog. This is the only file to edit for a new release:
  * bump `version` and `date`, then rewrite `sections` and (when status changes) `CONNECTORS`.
  * The dialog UI lives in components/ReleaseNotes and never needs to change.
@@ -8,39 +8,37 @@
  */
 
 export const RELEASE = {
-  version: '1.75',
-  date: 'Nov 11, 2026',
-  title: 'Strategy builder, backtesting and a faster data layer',
+  version: '1.80',
+  date: 'Nov 13, 2026',
+  title: 'Compare stocks, benchmarks and stock insights',
   summary:
-    'Build your own rule-based strategies, backtest them on any chart, and enjoy a faster, more reliable app. The product is now called Advanced Formula.',
+    'Compare a stock with peers and benchmarks right on the chart, read third-party research on every stock page, and get full-screen charts for indices.',
   sections: [
     {
       type: 'new',
       items: [
         {
-          title: 'Strategy builder',
-          description: 'Create strategies from indicator rules (entry and exit conditions), save them to your account and apply them to any chart.',
-        },
-        {
-          title: 'Backtesting',
+          title: 'Compare mode',
           description:
-            'Run a strategy over historical candles and get a report with trades, win rate, profit factor, net profit, max drawdown and a buy-and-hold comparison.',
+            'Overlay up to 4 other symbols on the chart as % return from the first bar of the range. Search by ticker or company name. Available on the stock chart, the index chart and the full-screen chart.',
         },
         {
-          title: '19 built-in strategies',
-          description: 'Ready-made trend, momentum, breakout, mean-reversion and volume strategies (EMA cross, Supertrend, Bollinger, Donchian and more).',
+          title: 'Benchmarks and relative strength',
+          description:
+            'Measure a stock against the market, a sector, another region, bonds or gold, or search any ticker as your own benchmark. Turn on the relative strength pane to see when the stock is beating or lagging it.',
         },
         {
-          title: 'New chart workspace',
-          description: 'A rebuilt chart with a side panel, indicator legend and status bar, and chart settings that are kept in the URL so you can share a view.',
+          title: 'Stock insights',
+          description:
+            'A new Insights card above About on every stock page: technical outlook, support and resistance, valuation, analyst rating and target price, bull and bear case, and company scores versus the sector.',
         },
         {
-          title: 'Mobile navigation',
-          description: 'A bottom tab bar on phones and tablets for switching between Indices, Scanner, Events, Universe and Profiles.',
+          title: 'Research reports and SEC filings',
+          description: 'Open the full analyst reports and recent SEC filings on Yahoo Finance straight from the Insights card.',
         },
         {
-          title: 'Advanced Formula',
-          description: 'New name, new logo and a refreshed sign-in screen.',
+          title: 'Full screen for indices',
+          description: 'The S&P 500, Nasdaq, Dow and other index charts now open in the full-screen chart workspace.',
         },
       ],
     },
@@ -48,30 +46,34 @@ export const RELEASE = {
       type: 'improved',
       items: [
         {
-          title: 'Faster pages',
-          description: 'Index constituents are cached for 5 minutes, database connections are kept warm, and the extra check before every query is gone (about 300 ms saved per query).',
+          title: 'Cleaner lists',
+          description: 'Search results and the universe grid no longer show a stored price. The live price is on the stock page.',
         },
         {
-          title: 'New database',
-          description: 'Your data now lives on Supabase PostgreSQL, with connections that stay alive when idle.',
+          title: 'Wider About section',
+          description: 'The company description now fills the card and flows into two columns on large screens.',
         },
         {
-          title: 'Rebuilt indicator library',
-          description: 'Momentum, trend, volume and volatility indicators are computed in batches, so charts with many indicators draw faster.',
+          title: 'More tooltips',
+          description: 'Hover help on the new Compare controls and every Insights section.',
         },
         {
-          title: 'Live market stream',
-          description: 'Quotes and candles update over a more efficient WebSocket connection.',
+          title: 'Benchmark picker',
+          description: 'The benchmark list uses the same dropdown style as the rest of the app, grouped by market, sector, international and more.',
         },
+      ],
+    },
+    {
+      type: 'fixed',
+      items: [
         {
-          title: 'Cleaner interface',
-          description: 'Consistent buttons, dialogs, menus and tables across the app, and the Nasdaq index is now simply labelled "Nasdaq".',
+          title: 'Missing company logos',
+          description: 'A logo that failed to load once no longer stays as text for the whole session. It retries, and failures are forgotten after a few minutes.',
         },
       ],
     },
   ],
 };
-
 export const CONNECTORS = {
   title: 'Connectors',
   description: 'Bring Advanced Formula into the tools you already use.',
