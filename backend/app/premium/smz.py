@@ -49,7 +49,7 @@ class SmzParams:
     after_t1_stop: str = "original"    # original | breakeven
     bx_pivot: int = 2
     # filters
-    counter_pressure_weeks: int = 0    # lesson 09 filter, 0 = off. Tested on 30 US stocks 2005-2026: no benefit (see plan)
+    counter_pressure_weeks: int = 0    # lesson 09 filter, 0 = off; requires new validation after engine changes
     # b-xtrender
     bx_short_l1: int = 5
     bx_short_l2: int = 20
@@ -99,7 +99,7 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
         conv = lambda x: -x
     else:
         conv = lambda x: x
-    piv_low = pivot_flags(np.nan_to_num(bx_short, nan=1e9), p.bx_pivot, p.bx_pivot, "low")
+    piv_low = pivot_flags(bx_short, p.bx_pivot, p.bx_pivot, "low")
     zones: List[Dict[str, Any]] = []
     trades: List[Dict[str, Any]] = []
     cost_pct = 2.0 * (p.fee_pct + p.slippage_pct) / 100.0
@@ -126,7 +126,65 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
                     zone["state"] = state
             zone = None
 
-        for i in range(s + 1, e_end):
+        def manage_position(i: int, allow_target: bool = True):
+            """Opening fills precede intrabar extremes; unknown intrabar order is stop-first."""
+            nonlocal pos, used, last_bx_low
+            if pos is None:
+                return
+
+            def close_remaining(px, reason):
+                pos["exits"].append({"idx": i, "px": px, "frac": pos["remaining"], "reason": reason})
+                pos["remaining"], pos["closed"] = 0.0, True
+
+            def take_target(px):
+                if p.t1_fraction > 0:
+                    pos["exits"].append({"idx": i, "px": px, "frac": p.t1_fraction, "reason": "t1"})
+                pos["remaining"] -= p.t1_fraction
+                pos["t1_done"] = True
+                if p.after_t1_stop == "breakeven":
+                    pos["stop"] = min(pos["stop"], pos["entry_px"])
+                pos["closed"] = pos["remaining"] <= 1e-9
+
+            if pos.get("pending_exit"):
+                close_remaining(o[i], pos["pending_exit"])
+            elif o[i] >= pos["stop"]:
+                close_remaining(o[i], "stop")
+            else:
+                # A target crossed by the opening gap occurs before later high/low extremes.
+                if allow_target and pos["entry_idx"] < i and not pos["t1_done"] and o[i] <= pos["t1"]:
+                    take_target(o[i])
+                if not pos["closed"] and h[i] >= pos["stop"]:
+                    close_remaining(pos["stop"], "stop")
+                elif not pos["closed"] and allow_target and not pos["t1_done"] and l[i] <= pos["t1"]:
+                    take_target(pos["t1"])
+                    # OHLC does not establish whether the return to breakeven came before T1.
+                    # Choose the adverse admissible order rather than silently granting a free runner.
+                    if not pos["closed"] and p.after_t1_stop == "breakeven" and h[i] >= pos["stop"]:
+                        close_remaining(pos["stop"], "stop_breakeven_ambiguous")
+
+            if not pos["closed"]:
+                if p.stop_mode == "smz_close" and c[i] > pos["smz_top"]:
+                    pos["pending_exit"] = "stop_smz_close"
+                elif pos["t1_done"] and p.t2_rule != "none":
+                    fire = False
+                    if p.t2_rule == "bx_higher_low":
+                        j = i - p.bx_pivot
+                        if j > pos["entry_idx"] and piv_low[j] and bx_short[j] < 0:
+                            fire = last_bx_low is not None and bx_short[j] > last_bx_low
+                            last_bx_low = bx_short[j]
+                    elif p.t2_rule == "bx_turn" and i >= 2:
+                        fire = bool(np.isfinite(bx_signal[i]) and bx_signal[i] < 0 and bx_signal[i] > bx_signal[i - 1] and bx_signal[i - 1] < bx_signal[i - 2])
+                    elif p.t2_rule == "bx_rise" and i >= 1:
+                        fire = bool(np.isfinite(bx_short[i]) and bx_short[i] < 0 and bx_short[i] > bx_short[i - 1])
+                    if fire:
+                        pos["pending_exit"] = "t2"
+            if pos["closed"]:
+                trades.append(pos)
+                pos["zone"]["outcome"] = "stopped" if pos["exits"][-1]["reason"].startswith("stop") else "target"
+                pos, used, last_bx_low = None, True, None
+
+        # The flip bar is not known until its close. Existing orders still execute on it.
+        for i in range(s + 1, min(e_end + 1, n)):
             k = i - 1 - s  # leg state after bar i-1
             a, H, lidx, L = int(per["a"][k]), float(per["H"][k]), int(per["lidx"][k]), float(per["L"][k])
             # ---- zone bookkeeping: a new (anchor, low) pair is a new fib ----
@@ -134,68 +192,32 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
                 if zone is not None:
                     end_zone("replaced", i - 1)
                 key, used = (a, lidx), False
-                kk = atr[lidx] if np.isfinite(atr[lidx]) else 0.0
-                if H > L and (H - L) >= p.min_leg_atr * kk:
+                kk = atr[i - 1]
+                if np.isfinite(kk) and kk > 0 and H > L and (H - L) >= p.min_leg_atr * kk:
                     zone = {"id": f"{side}-{s}-{len(zones)}", "side": side, "bos_idx": int(s), "anchor_idx": a,
-                            "anchor_price": conv(H), "low_idx": lidx, "low_price": conv(L), "start_idx": lidx, "end_idx": None,
+                            "anchor_price": conv(H), "low_idx": lidx, "low_price": conv(L), "start_idx": i, "end_idx": None,
+                            "available_idx": i,
                             "state": "armed", "entry_idx": None, "outcome": None}
                     zones.append(zone)
             # ---- manage an open position with bar i ----
             if pos is not None:
-                reason, px = None, None
-                if pos.get("pending_exit"):
-                    reason, px = pos["pending_exit"], o[i]
-                elif h[i] >= pos["stop"]:
-                    reason, px = "stop", max(o[i], pos["stop"])
-                if reason is None and not pos["t1_done"] and l[i] <= pos["t1"]:
-                    pos["exits"].append({"idx": i, "px": min(o[i], pos["t1"]), "frac": p.t1_fraction, "reason": "t1"})
-                    pos["remaining"] -= p.t1_fraction
-                    pos["t1_done"] = True
-                    if p.after_t1_stop == "breakeven":
-                        pos["stop"] = min(pos["stop"], pos["entry_px"])
-                    if pos["remaining"] <= 1e-9:
-                        pos["closed"] = True
-                if reason is not None:
-                    pos["exits"].append({"idx": i, "px": px, "frac": pos["remaining"], "reason": reason})
-                    pos["remaining"], pos["closed"] = 0.0, True
-                elif not pos["closed"]:
-                    # signals on the close of bar i -> exit at the next open
-                    if p.stop_mode == "smz_close" and c[i] > pos["smz_top"] and i + 1 < n:
-                        pos["pending_exit"] = "stop_smz_close"
-                    elif pos["t1_done"] and p.t2_rule != "none" and i + 1 < n:
-                        fire = False
-                        if p.t2_rule == "bx_higher_low":
-                            j = i - p.bx_pivot  # a pivot at j is confirmed at bar j + bx_pivot
-                            if j > pos["entry_idx"] and piv_low[j] and bx_short[j] < 0:
-                                fire = last_bx_low is not None and bx_short[j] > last_bx_low
-                                last_bx_low = bx_short[j]
-                        elif p.t2_rule == "bx_turn":
-                            fire = bool(np.isfinite(bx_signal[i]) and bx_signal[i] < 0 and bx_signal[i] > bx_signal[i - 1] and bx_signal[i - 1] < bx_signal[i - 2])
-                        elif p.t2_rule == "bx_rise":
-                            fire = bool(np.isfinite(bx_short[i]) and bx_short[i] < 0 and bx_short[i] > bx_short[i - 1])
-                        if fire:
-                            pos["pending_exit"] = "t2"
-                if pos["closed"]:
-                    trades.append(pos)
-                    if pos["zone"] is not None:
-                        pos["zone"]["outcome"] = "stopped" if pos["exits"][-1]["reason"].startswith("stop") else "target"
-                    pos, used, last_bx_low = None, True, None
+                manage_position(i)
+                if pos is None:
+                    continue  # no same-bar re-entry after an exit
             # ---- pending "close inside the zone" entry fills at this open ----
             if pend is not None and pos is None:
-                if o[i] < pend["stop"]:
+                risk = pend["stop"] - o[i]
+                if risk > 0 and (o[i] - pend["L"]) / risk >= p.min_rr:
                     pos = _open(pend, i, o[i])
                     pend["zone"]["entry_idx"], pend["zone"]["state"] = int(i), "entered"
-                    if h[i] >= pos["stop"]:
-                        pos["exits"].append({"idx": i, "px": pos["stop"], "frac": 1.0, "reason": "stop"})
-                        pos["remaining"], pos["closed"] = 0.0, True
-                        trades.append(pos)
-                        pos["zone"]["outcome"] = "stopped"
-                        pos, used = None, True
+                    manage_position(i)
+                    pend = None
+                    continue
                 pend = None
             # ---- look for an entry using the leg known before bar i ----
-            if pos is None and pend is None and zone is not None and not used and i > lidx and i < e_end:
+            if pos is None and pend is None and zone is not None and not used and i > lidx:
                 entry_px = level_price(L, H, p.entry_level)
-                stop_px = H * (1.0 + p.stop_buffer_pct / 100.0)
+                stop_px = H + abs(H) * p.stop_buffer_pct / 100.0
                 rr = (entry_px - L) / (stop_px - entry_px) if stop_px > entry_px else 0.0
                 ok = rr >= p.min_rr and not (block is not None and block[i])
                 if ok and entry_check is not None:
@@ -203,26 +225,24 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
                     zl, zh = sorted((conv(entry_px), conv(level_price(L, H, p.ote))))
                     ok = bool(entry_check(i, side, zl, zh, conv(L)))
                 setup = {"side": side, "H": H, "L": L, "entry": entry_px, "stop": stop_px, "smz_top": level_price(L, H, p.ote),
-                         "anchor_idx": a, "low_idx": lidx, "bos_idx": s, "zone": zone}
+                         "anchor_idx": a, "low_idx": lidx, "bos_idx": s, "zone": zone, "decision_idx": i}
                 if ok and p.fill_mode == "touch" and h[i] >= entry_px and o[i] < stop_px:
                     pos = _open(setup, i, max(entry_px, o[i]))
                     zone["entry_idx"], zone["state"] = int(i), "entered"
-                    if h[i] >= pos["stop"]:  # the same bar reaches the stop: assume the stop
-                        pos["exits"].append({"idx": i, "px": pos["stop"], "frac": 1.0, "reason": "stop"})
-                        pos["remaining"], pos["closed"] = 0.0, True
-                        trades.append(pos)
-                        zone["outcome"] = "stopped"
-                        pos, used = None, True
+                    # A touched limit may fill after the bar's target extreme. Credit T1 only when
+                    # entry occurred at the open or the closing price proves a subsequent target cross.
+                    manage_position(i, allow_target=o[i] >= entry_px or c[i] <= L)
                 elif ok and p.fill_mode == "close_next_open" and entry_px <= c[i] <= setup["smz_top"] and i + 1 < n:
                     pend = setup
 
         if pos is not None:  # regime ended or data ended with the position still open
-            j = e_end if e_end < n else n - 1
-            pos["exits"].append({"idx": j, "px": o[j] if e_end < n else c[j], "frac": pos["remaining"],
-                                 "reason": "regime_end" if e_end < n else "open_at_end"})
+            has_next_open = e_end + 1 < n
+            j = e_end + 1 if has_next_open else n - 1
+            pos["exits"].append({"idx": j, "px": o[j] if has_next_open else c[j], "frac": pos["remaining"],
+                                 "reason": "regime_end" if has_next_open else "open_at_end"})
             pos["remaining"], pos["closed"] = 0.0, True
             trades.append(pos)
-            pos["zone"]["outcome"] = "open" if e_end >= n else "regime_end"
+            pos["zone"]["outcome"] = "regime_end" if has_next_open else "open"
         if zone is not None:
             if e_end < n:
                 if zone["entry_idx"] is None:
@@ -236,6 +256,7 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
 
 def _open(setup: Dict[str, Any], i: int, fill_px: float) -> Dict[str, Any]:
     return {"side": setup["side"], "entry_idx": int(i), "entry_px": float(fill_px), "stop": float(setup["stop"]),
+            "initial_stop": float(setup["stop"]), "decision_idx": setup.get("decision_idx", i),
             "t1": float(setup["L"]), "smz_top": float(setup["smz_top"]), "H": float(setup["H"]), "L": float(setup["L"]),
             "anchor_idx": int(setup["anchor_idx"]), "low_idx": int(setup["low_idx"]), "bos_idx": int(setup["bos_idx"]),
             "zone": setup["zone"], "risk0": float(setup["stop"]) - float(fill_px), "exits": [], "remaining": 1.0, "t1_done": False, "closed": False}
@@ -245,13 +266,15 @@ def _finalize(t: Dict[str, Any], conv, cost_pct: float) -> Dict[str, Any]:
     """Back to original prices, with R multiples (R = initial risk per share)."""
     risk = t["risk0"]  # initial risk per share (the stop may have moved to breakeven)
     gross = sum(x["frac"] * (t["entry_px"] - x["px"]) / risk for x in t["exits"])
-    cost_r = cost_pct * abs(t["entry_px"]) / risk
+    exit_notional = sum(x["frac"] * abs(x["px"]) for x in t["exits"])
+    cost_r = (cost_pct / 2.0) * (abs(t["entry_px"]) + exit_notional) / risk
     return {
         "side": t["side"], "zone_id": t["zone"]["id"] if t["zone"] else None,
-        "entry_idx": t["entry_idx"], "exit_idx": t["exits"][-1]["idx"],
-        "entry_px": conv(t["entry_px"]), "stop_px": conv(t["stop"]), "t1_px": conv(t["t1"]),
+        "entry_idx": t["entry_idx"], "exit_idx": t["exits"][-1]["idx"], "decision_idx": t["decision_idx"],
+        "status": "open" if t["exits"][-1]["reason"] == "open_at_end" else "closed",
+        "entry_px": conv(t["entry_px"]), "stop_px": conv(t["initial_stop"]), "active_stop_px": conv(t["stop"]), "t1_px": conv(t["t1"]),
         "anchor_price": conv(t["H"]), "low_price": conv(t["L"]), "anchor_idx": t["anchor_idx"], "low_idx": t["low_idx"],
         "bos_idx": t["bos_idx"], "planned_rr": (t["entry_px"] - t["L"]) / risk if risk > 0 else None,
         "exits": [{"idx": x["idx"], "px": conv(x["px"]), "frac": x["frac"], "reason": x["reason"]} for x in t["exits"]],
-        "r_gross": gross, "r_net": gross - cost_r, "risk_per_share": risk,
+        "r_gross": gross, "r_net": gross - cost_r, "cost_r": cost_r, "risk_per_share": risk,
     }

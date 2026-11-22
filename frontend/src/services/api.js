@@ -482,6 +482,10 @@ export async function getPremiumAccess() {
   return _authGet(`${API_BASE}/premium/access`);
 }
 
+export async function getPremiumRelativeStrength(symbol) {
+  return _authGet(`${API_BASE}/premium/relative-strength/${encodeURIComponent(symbol)}`);
+}
+
 export async function getPremiumStrategies() {
   return _authGet(`${API_BASE}/premium/strategies`);
 }

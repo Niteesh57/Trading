@@ -10,10 +10,8 @@ Score = how many are true (0-4). `min_score` turns the score into a filter; 0 ke
 Higher timeframe: weekly for daily charts, the chart's own series for weekly charts, daily for hourly charts. Only
 COMPLETED higher-timeframe bars are used.
 
-Research result (30 stocks 2005-2026, then 20 untouched stocks): requiring everything cut trades by 85% and did not
-improve out-of-sample expectancy. Only "air" helped on daily charts (+0.37 R vs +0.24 R on the untouched stocks, same
-direction in every sample); "volume_block" and "poc" did not help and POC hurt. The default is therefore tag-only, and
-`require=("air",)` is the recommended filter for daily charts. The breakdown is reported per symbol.
+The default is tag-only. Historical calibration notes used an older execution engine and are not evidence for
+the corrected implementation. All filters require fresh chronological validation before performance claims.
 """
 from __future__ import annotations
 
@@ -61,16 +59,21 @@ def run_p3(df: pd.DataFrame, interval: str = "1d", params: Optional[P3Params] = 
     p = params or P3Params()
     store = cache if cache is not None else {}
     zv = zero_volume_pct(df["Volume"].values.astype(float))
-    if zv > p.max_zero_volume_pct:
-        return {"params": p.to_dict(), "volume_ok": False, "zero_volume_pct": zv, "trades": [], "zones": [], "stats": None,
-                "disabled_reason": f"{zv:.0f}% of bars have no volume data", "confluence": None}
     key = ("htf", interval, p.htf_bars_back, p.rows, p.value_area)
     if key not in store:
         htf, mapping = htf_frame(df, interval)
         tab = profile_table(htf["High"].values.astype(float), htf["Low"].values.astype(float),
                             htf["Volume"].values.astype(float), p.htf_bars_back, p.rows, p.value_area)
-        store[key] = (mapping, tab)
-    mapping, tab = store[key]
+        good_volume = np.zeros(len(htf), dtype=bool)
+        volumes = htf["Volume"].values.astype(float)
+        for k in range(p.htf_bars_back - 1, len(htf)):
+            good_volume[k] = zero_volume_pct(volumes[k - p.htf_bars_back + 1:k + 1]) <= p.max_zero_volume_pct
+        store[key] = (mapping, tab, good_volume)
+    mapping, tab, good_volume = store[key]
+    ready = np.array([k >= 0 and good_volume[k] and np.isfinite(tab["lo"][k]) for k in mapping])
+    if not ready.any():
+        return {"params": p.to_dict(), "volume_ok": False, "zero_volume_pct": zv, "trades": [], "zones": [], "stats": None,
+                "disabled_reason": f"Needs {p.htf_bars_back} completed higher-timeframe bars with usable volume.", "confluence": None}
     bx_key = ("bx", p.bx_short_l1, p.bx_short_l2, p.bx_short_l3, p.bx_long_l1, p.bx_long_l2)
     if bx_key not in store:
         store[bx_key] = bxtrender(df["Close"].values.astype(float), p.bx_short_l1, p.bx_short_l2, p.bx_short_l3, p.bx_long_l1, p.bx_long_l2)
@@ -81,6 +84,9 @@ def run_p3(df: pd.DataFrame, interval: str = "1d", params: Optional[P3Params] = 
     def check(i: int, side: str, zl: float, zh: float, target: float) -> bool:
         f = {k: False for k in FLAGS}
         k = int(mapping[i])
+        if not ready[i] or i < 2:
+            flags[(side, i)] = f
+            return False
         if k >= 0 and np.isfinite(tab["lo"][k]):
             lo, hi = float(tab["lo"][k]), float(tab["hi"][k])
             if not (zh < lo or zl > hi):
@@ -89,10 +95,15 @@ def run_p3(df: pd.DataFrame, interval: str = "1d", params: Optional[P3Params] = 
                 r0 = int(np.clip((zl - lo) // row_h, 0, rows - 1))
                 r1 = int(np.clip((zh - lo) // row_h, 0, rows - 1))
                 f["volume_block"] = bool(cls["thick"][r0:r1 + 1].any())
-                f["poc"] = bool(r0 <= cls["poc_row"] <= r1)
+                poc = lo + (cls["poc_row"] + 0.5) * row_h
+                f["poc"] = bool(zl <= poc <= zh)
                 rt = int(np.clip((target - lo) // row_h, 0, rows - 1))
                 path = cls["thin"][r1 + 1:rt + 1] if side == "long" else cls["thin"][rt:r0]
-                f["air"] = bool(int(np.sum(path)) >= p.air_rows)
+                run = longest = 0
+                for thin in path:
+                    run = run + 1 if thin else 0
+                    longest = max(longest, run)
+                f["air"] = longest >= p.air_rows
         a, b = bx_hist[i - 1], bx_hist[i - 2]
         if np.isfinite(a) and np.isfinite(b):
             f["bx"] = bool(a > b) if side == "long" else bool(a < b)
@@ -102,9 +113,10 @@ def run_p3(df: pd.DataFrame, interval: str = "1d", params: Optional[P3Params] = 
     res = run_p1(df, interval, p, store, entry_check=check)
     # tag every trade with the confirmations that held on the bar it was decided
     for t in res["trades"]:
-        f = flags.get((t["side"], t["entry_idx"])) or flags.get((t["side"], t["entry_idx"] - 1)) or {k: False for k in FLAGS}
+        f = flags.get((t["side"], t.get("decision_idx", t["entry_idx"]))) or {k: False for k in FLAGS}
         t["confluence"] = {**f, "score": int(sum(f.values()))}
     res["volume_ok"], res["zero_volume_pct"], res["disabled_reason"] = True, zv, None
+    res["latest_volume_ok"] = bool(ready[-1])
     res["confluence"] = confluence_breakdown(res["trades"])
     return res
 
@@ -112,6 +124,7 @@ def run_p3(df: pd.DataFrame, interval: str = "1d", params: Optional[P3Params] = 
 def confluence_breakdown(trades: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Trade count, win rate and average R by score and by each confirmation (true vs false)."""
     def agg(ts):
+        ts = [t for t in ts if t.get("status") != "open"]
         r = np.array([t["r_net"] for t in ts], dtype=float)
         return {"trades": len(ts), "win_rate": float((r > 0).mean() * 100) if len(r) else None,
                 "avg_r": float(r.mean()) if len(r) else None}

@@ -61,13 +61,17 @@ class P2Params:
 
 
 def zero_volume_pct(volume: np.ndarray) -> float:
-    return float((np.asarray(volume) <= 0).mean() * 100.0) if len(volume) else 100.0
+    values = np.asarray(volume, dtype=float)
+    return float((~np.isfinite(values) | (values <= 0)).mean() * 100.0) if len(values) else 100.0
 
 
 def classify(vols: np.ndarray, p: P2Params) -> Dict[str, Any]:
-    med = float(np.median(vols))
-    thick = vols >= p.thick_mult * med
-    thin = vols <= p.thin_mult * med
+    vols = np.asarray(vols, dtype=float)
+    positive = vols[np.isfinite(vols) & (vols > 0)]
+    # Empty bins are thin, never simultaneously thick because the median is zero.
+    med = float(np.median(positive)) if len(positive) else 0.0
+    thick = np.isfinite(vols) & (vols > 0) & (vols >= p.thick_mult * med)
+    thin = np.isfinite(vols) & (vols <= p.thin_mult * med) & ~thick
     blocks: List[Tuple[int, int]] = []
     r = 0
     n = len(vols)
@@ -108,7 +112,12 @@ def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = 
     o, h, l, c, v = (df[k].values.astype(float) for k in ("Open", "High", "Low", "Close", "Volume"))
     n = len(c)
     zv = zero_volume_pct(v)
-    volume_ok = zv <= p.max_zero_volume_pct
+    # Eligibility is evaluated at each decision using that decision's trailing window.
+    # Later missing volume must not erase trades that were valid in an earlier prefix.
+    eligible = np.zeros(n, dtype=bool)
+    for i in range(p.bars_back, n):
+        eligible[i] = zero_volume_pct(v[i - p.bars_back:i]) <= p.max_zero_volume_pct
+    volume_ok = bool(eligible.any())
     base = {"params": p.to_dict(), "zero_volume_pct": zv, "volume_ok": volume_ok}
     if not volume_ok or n < p.bars_back + 20:
         reason = (f"{zv:.0f}% of bars have no volume data" if not volume_ok else f"needs at least {p.bars_back + 20} bars")
@@ -142,7 +151,7 @@ def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = 
             if pos["pending_exit"]:
                 close_pos(pos, i, o[i], pos["pending_exit"])
                 pos = None
-            elif i > pos["entry_idx"] and h[i] >= pos["target"]:
+            elif h[i] >= pos["target"]:
                 close_pos(pos, i, max(pos["target"], o[i]) if o[i] >= pos["target"] else pos["target"], "target")
                 pos = None
             else:
@@ -153,6 +162,8 @@ def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = 
             if pos is not None or (trades and trades[-1]["exits"][-1]["idx"] == i):
                 continue  # one position at a time; no re-entry on the exit bar
         j = i - 1
+        if not eligible[i]:
+            continue
         lo_, hi_ = tab["lo"][j], tab["hi"][j]
         if not np.isfinite(lo_) or hi_ <= lo_:
             continue
@@ -174,11 +185,14 @@ def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = 
                     rr = (tgt - entry) / (entry - stop)
                     if rr >= p.min_rr:
                         pos = open_pos("bounce", i, entry, stop, tgt, rr, {"poc": poc_mid, "block": [blo, bhi]})
-                        if c[i] < stop and i + 1 < n:
+                        if (o[i] == entry and h[i] >= tgt) or c[i] >= tgt:
+                            close_pos(pos, i, tgt, "target")
+                            pos = None
+                        elif c[i] < stop and i + 1 < n:
                             pos["pending_exit"] = "stop"
                         continue
         # ---- B: close above a thick block into thin volume ----
-        if do_break and i >= 2:
+        if do_break and bx_ok and i >= 2:
             for b0, b1 in cls["blocks"]:
                 top = lo_ + (b1 + 1) * row_h
                 if c[j] > top >= c[j - 1] and o[i] > top - row_h:
@@ -189,7 +203,11 @@ def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = 
                         rr = (tgt - entry) / (entry - stop)
                         if rr >= p.min_rr:
                             pos = open_pos("breakout", i, entry, stop, tgt, rr, {"block": [lo_ + b0 * row_h, top]})
-                            if c[i] < stop and i + 1 < n:
+                            # Entry is at the open, so the target order is active for this entire bar.
+                            if h[i] >= tgt:
+                                close_pos(pos, i, tgt, "target")
+                                pos = None
+                            elif c[i] < stop and i + 1 < n:
                                 pos["pending_exit"] = "stop"
                             break
             if pos is not None:
@@ -201,14 +219,19 @@ def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = 
     for t in trades:
         risk = t["risk0"]
         r_gross = sum(x["frac"] * (x["px"] - t["entry_px"]) / risk for x in t["exits"])
-        r_net = r_gross - cost_pct * t["entry_px"] / risk
+        exit_notional = sum(x["frac"] * abs(x["px"]) for x in t["exits"])
+        cost_r = (cost_pct / 2.0) * (abs(t["entry_px"]) + exit_notional) / risk
+        r_net = r_gross - cost_r
         out_trades.append({
             "side": "long", "kind": t["kind"], "entry_idx": t["entry_idx"], "exit_idx": t["exits"][-1]["idx"],
+            "decision_idx": t["entry_idx"] - 1, "status": "open" if t["exits"][-1]["reason"] == "open_at_end" else "closed",
             "entry_px": t["entry_px"], "stop_px": t["stop"], "target_px": t["target"], "planned_rr": t["planned_rr"],
-            "exits": t["exits"], "r_gross": r_gross, "r_net": r_net, "risk_per_share": risk, "info": t["info"],
+            "exits": t["exits"], "r_gross": r_gross, "r_net": r_net, "cost_r": cost_r, "risk_per_share": risk, "info": t["info"],
         })
     stats = size_and_stats(out_trades, df, p)
-    return {**base, "trades": out_trades, "stats": stats, "disabled_reason": None, "latest": latest_profile(h, l, v, p)}
+    latest_ok = zero_volume_pct(v[-p.bars_back:]) <= p.max_zero_volume_pct
+    return {**base, "trades": out_trades, "stats": stats, "disabled_reason": None,
+            "latest_volume_ok": latest_ok, "latest": latest_profile(h, l, v, p) if latest_ok else None}
 
 
 def latest_profile(h: np.ndarray, l: np.ndarray, v: np.ndarray, p: P2Params) -> Optional[Dict[str, Any]]:

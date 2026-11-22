@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 
 from ..core.security import get_current_user
 from ..db.database import query_one
-from ..premium import registry, service
+from ..premium import registry, service, strategy_fit
 from ..premium.registry import SettingsError
 
 router = APIRouter(prefix="/api/premium", tags=["Premium Strategies"])
@@ -63,6 +63,8 @@ def _guard(fn, *args):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(e))
     except ValueError as e:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(e))
+    except service.SourceUnavailable as e:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(e), headers={"Retry-After": "30"})
     except service.DataError as e:
         raise HTTPException(status.HTTP_404_NOT_FOUND, str(e))
     except service.Busy as e:
@@ -79,7 +81,33 @@ def access(current_user: Dict[str, Any] = Depends(get_current_user)):
 def list_strategies(current_user: Dict[str, Any] = Depends(get_current_user)):
     """Catalogue with settings schema, defaults and per-interval support. Visible to all users; running needs premium."""
     info = plan_of(current_user["id"])
-    return {"premium": info["premium"], "strategies": [registry.describe(s) for s in registry.STRATEGIES]}
+    strategies = [registry.describe(s) for s in registry.STRATEGIES]
+    study = None
+    if info["premium"]:
+        evidence = strategy_fit.read_evidence()
+        matches = evidence["rows"]
+        if matches:
+            study = {key: evidence[key] for key in ("start", "minimum_trades")}
+        for strategy in strategies:
+            public = {field["key"] for field in strategy["settings"]}
+            strategy["fits"] = [
+                {**row, "settings": {k: v for k, v in row["settings"].items() if k in public}}
+                for row in matches.get(strategy["id"], [])
+            ]
+        if matches.get(strategy_fit.MOMENTUM):
+            strategies.append({
+                "id": strategy_fit.MOMENTUM, "name": "Six-month relative strength",
+                "summary": "Rank the study universe each month by six-month return. The top 30% enter at the next open and hold for six months.",
+                "research_chart": True, "needs_volume": False, "lessons": [],
+                "timeframes": [{"id": "1d", "supported": True, "note": "Daily candles, monthly ranking, six-month hold."}],
+                "fits": matches[strategy_fit.MOMENTUM],
+            })
+    return {"premium": info["premium"], "strategies": strategies, "fit_study": study}
+
+
+@router.get("/relative-strength/{symbol}")
+def relative_strength_chart(symbol: str, _user: Dict[str, Any] = Depends(require_premium)):
+    return _guard(strategy_fit.momentum_chart, symbol)
 
 
 @router.get("/strategies/{strategy_id}")

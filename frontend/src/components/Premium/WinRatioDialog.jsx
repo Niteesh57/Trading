@@ -3,19 +3,18 @@ import { Info } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Spinner } from '@/components/ui/misc';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ErrorState, Hint, MetricGrid } from '@/components/shared';
+import { ChartLoading, ErrorState, Hint, MetricGrid } from '@/components/shared';
 import { cn, toneClass } from '@/lib/utils';
 import { comparePremium, getPremiumWinRatio } from '@/services/api';
 import { fmtNum, fmtPct, fmtR } from './premiumFormat';
 
 const VERDICT = {
-  favourable: { label: 'Favourable', variant: 'gain' },
-  mixed: { label: 'Mixed', variant: 'info' },
-  weakening: { label: 'Weakening', variant: 'warn' },
-  unfavourable: { label: 'Unfavourable', variant: 'loss' },
+  favourable: { label: 'Positive historical sample', variant: 'gain' },
+  mixed: { label: 'Mixed historical sample', variant: 'info' },
+  weakening: { label: 'Weaker recent sample', variant: 'warn' },
+  unfavourable: { label: 'Non-positive historical sample', variant: 'loss' },
   insufficient: { label: 'Not enough trades', variant: 'secondary' },
 };
 
@@ -67,7 +66,7 @@ function Report({ data }) {
   const { report: r, account } = data;
   const o = r.overall;
   if (!o.trades) {
-    return <p className="py-6 text-center text-sm text-muted-foreground">This strategy produced no trades on {data.symbol} with these settings and timeframe.</p>;
+    return <p className="py-6 text-center text-sm text-muted-foreground">This strategy produced no closed trades on {data.symbol} with these settings and timeframe. {account?.open_trades ? `${account.open_trades} position remains open at the end of the data and is excluded from the win rate.` : 'Review the rules and available history before drawing conclusions.'}</p>;
   }
   const ci = o.win_rate_ci95;
   const edge = o.edge_pts;
@@ -108,8 +107,7 @@ function Report({ data }) {
       </MetricGrid>
 
       <p className="text-[13px] leading-relaxed text-muted-foreground">
-        Winning {fmtPct(o.win_rate)} of trades looks low, but with winners averaging {fmtNum(o.avg_win_r, 1)} R and losers {fmtNum(o.avg_loss_r, 1)} R the strategy only needs{' '}
-        {fmtPct(o.breakeven_win_rate)} to break even.
+        Historical wins averaged {fmtNum(o.avg_win_r, 1)} R and losses {fmtNum(o.avg_loss_r, 1)} R. The break-even rate calculated from these observed payoffs is {fmtPct(o.breakeven_win_rate)}. These payoffs and win rates can change in future trades.
       </p>
 
       <div className="overflow-hidden rounded-lg border">
@@ -139,8 +137,8 @@ function Report({ data }) {
 
       {account && (
         <MetricGrid cols={4}>
-          <Metric label="Account return" hint="premium_return" value={fmtPct(account.return_pct, 1)} tone={account.return_pct} sub="2% risk per trade, no leverage" />
-          <Metric label="Max drawdown" hint="premium_drawdown" value={fmtPct(account.max_drawdown_pct, 1)} tone={-1} />
+          <Metric label="Simulated return" hint="premium_return" value={fmtPct(account.return_pct, 1)} tone={account.return_pct} sub={`${fmtPct(data.settings?.risk_pct, 1)} risk per trade, no leverage`} />
+          <Metric label="Closed/terminal drawdown" hint="premium_drawdown" value={fmtPct(account.max_drawdown_pct, 1)} tone={-1} />
           <Metric label="Buy & hold" hint="premium_buy_hold" value={fmtPct(account.buy_hold_pct, 0)} sub="same period" />
           <Metric label="Time in market" hint="premium_exposure" value={fmtPct(account.exposure_pct, 0)} />
         </MetricGrid>
@@ -185,8 +183,8 @@ function Report({ data }) {
             {r.history.bars.toLocaleString()} bars from {r.history.from} to {r.history.to} · {RELIABILITY[o.reliability]} ({o.trades} trades).
           </span>
         </li>
-        {r.notes.map((n) => (
-          <li key={n} className="pl-[18px]">
+        {[...(r.notes || []), ...(data.diagnostics?.warnings || []), ...(data.data_quality?.warnings || []), data.methodology?.split].filter(Boolean).map((n, index) => (
+          <li key={`${index}-${n}`} className="pl-[18px]">
             {n}
           </li>
         ))}
@@ -196,9 +194,6 @@ function Report({ data }) {
 }
 
 function CompareTable({ data, current, onPick }) {
-  const best = data.rows
-    .filter((x) => x.available && x.trades >= 10 && x.expectancy_r > 0)
-    .sort((a, b) => b.expectancy_r - a.expectancy_r)[0]?.strategy;
   return (
     <div className="flex flex-col gap-3">
       <div className="overflow-hidden rounded-lg border">
@@ -229,7 +224,6 @@ function CompareTable({ data, current, onPick }) {
                       </button>
                       <div className="flex flex-wrap items-center gap-1">
                         <VerdictBadge verdict={x.verdict} />
-                        {x.strategy === best && <Badge variant="gain">Best fit</Badge>}
                       </div>
                     </div>
                   </TableCell>
@@ -266,7 +260,7 @@ function CompareTable({ data, current, onPick }) {
       </div>
       <p className="text-[11px] leading-snug text-muted-foreground">
         Default settings on {data.symbol} ({data.interval}). Win rate / needs: the actual win rate and the win rate required to break even. Recent: average per trade in the last 30% of the history, with its trade count.
-        &ldquo;Best fit&rdquo; needs at least 10 trades and a positive average. Click a name to switch to that strategy.
+        These are descriptive results, not evidence of the best future strategy for this stock. The recent period is not an untouched validation set. Click a name to load that strategy with its default settings.
       </p>
     </div>
   );
@@ -274,23 +268,30 @@ function CompareTable({ data, current, onPick }) {
 /** "Know the win ratio": what the strategy would have done on this symbol, and how it compares with the other strategies. */
 export default function WinRatioDialog({ open, onOpenChange, strategyId, strategyName, symbol, interval, settings, onPickStrategy }) {
   const [tab, setTab] = useState('this');
-  const [report, setReport] = useState({ state: 'idle' });
-  const [compare, setCompare] = useState({ state: 'idle' });
+  const [reportResponse, setReport] = useState({ state: 'idle' });
+  const [compareResponse, setCompare] = useState({ state: 'idle' });
   const compareCtl = useRef(null);
+  const reportKey = JSON.stringify([strategyId, symbol, interval, settings || null]);
+  const compareKey = JSON.stringify([symbol, interval]);
+  const report = reportResponse.key === reportKey ? reportResponse : { state: 'loading' };
+  const compare = compareResponse.key === compareKey ? compareResponse : { state: 'idle' };
 
   // This strategy's report loads whenever the dialog opens or the inputs change.
   useEffect(() => {
+    compareCtl.current?.abort();
     if (!open) return undefined;
     const ctl = new AbortController();
     setTab('this');
-    compareCtl.current?.abort();
-    setCompare({ state: 'idle' });
-    setReport({ state: 'loading' });
+    setCompare({ key: compareKey, state: 'idle' });
+    setReport({ key: reportKey, state: 'loading' });
     getPremiumWinRatio({ strategy: strategyId, symbol, interval, settings }, ctl.signal)
-      .then((data) => setReport({ state: 'ok', data }))
-      .catch((err) => err.name !== 'AbortError' && setReport({ state: 'error', message: err.message }));
-    return () => ctl.abort();
-  }, [open, strategyId, symbol, interval, settings]);
+      .then((data) => !ctl.signal.aborted && setReport({ key: reportKey, state: 'ok', data }))
+      .catch((err) => !ctl.signal.aborted && err.name !== 'AbortError' && setReport({ key: reportKey, state: 'error', message: err.message }));
+    return () => {
+      ctl.abort();
+      compareCtl.current?.abort();
+    };
+  }, [open, strategyId, symbol, interval, settings, reportKey, compareKey]);
 
   // The comparison starts when its tab is opened. It is started from the event, not from an effect that watches its own
   // state, because such an effect cancels the request it just started.
@@ -298,11 +299,11 @@ export default function WinRatioDialog({ open, onOpenChange, strategyId, strateg
     compareCtl.current?.abort();
     const ctl = new AbortController();
     compareCtl.current = ctl;
-    setCompare({ state: 'loading' });
+    setCompare({ key: compareKey, state: 'loading' });
     comparePremium({ symbol, interval }, ctl.signal)
-      .then((data) => setCompare({ state: 'ok', data }))
-      .catch((err) => err.name !== 'AbortError' && setCompare({ state: 'error', message: err.message }));
-  }, [symbol, interval]);
+      .then((data) => !ctl.signal.aborted && setCompare({ key: compareKey, state: 'ok', data }))
+      .catch((err) => !ctl.signal.aborted && err.name !== 'AbortError' && setCompare({ key: compareKey, state: 'error', message: err.message }));
+  }, [symbol, interval, compareKey]);
 
   const changeTab = (value) => {
     setTab(value);
@@ -312,22 +313,20 @@ export default function WinRatioDialog({ open, onOpenChange, strategyId, strateg
   useEffect(() => () => compareCtl.current?.abort(), []);
 
   const loading = (
-    <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-      <Spinner className="size-4" /> Running {strategyName} on {symbol}…
-    </div>
+    <ChartLoading compact title={`Preparing ${symbol} report`} description={`Evaluating ${strategyName} across the available history…`} className="rounded-xl border" />
   );
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto">
+      <DialogContent className="max-h-[90dvh] min-w-0 max-w-4xl overflow-y-auto p-4 sm:p-6 [&>*]:min-w-0">
         <DialogHeader>
-          <DialogTitle>
-            Win ratio · {symbol} · {strategyName}
+          <DialogTitle className="leading-snug">
+            Performance report · {symbol} · {strategyName}
           </DialogTitle>
           <DialogDescription>What these rules would have done on past data, after fees and slippage. Not a forecast.</DialogDescription>
         </DialogHeader>
         <Tabs value={tab} onValueChange={changeTab}>
-          <TabsList variant="line">
+          <TabsList variant="line" className="max-w-full overflow-x-auto">
             <TabsTrigger value="this">This strategy</TabsTrigger>
             <TabsTrigger value="compare">Compare strategies</TabsTrigger>
           </TabsList>

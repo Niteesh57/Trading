@@ -7,6 +7,7 @@ the same schema, so the form and the engine cannot drift apart. Defaults are the
 from __future__ import annotations
 
 from dataclasses import fields
+import math
 from typing import Any, Dict, List, Optional
 
 from .p2 import P2Params
@@ -18,7 +19,7 @@ SUPPORTED = {"1h", "4h", "1d", "1wk"}
 INTERVAL_NOTES = {
     "1h": "About 2 years of history from the data source, so fewer trades to judge from.",
     "4h": "About 2 years of history from the data source, so fewer trades to judge from.",
-    "1wk": "Few trades per symbol on weekly bars; the video calls weekly the strongest timeframe.",
+    "1wk": "Weekly bars often produce few trades per symbol; strength must be validated for the chosen symbol and rules.",
 }
 UNSUPPORTED_REASON = {
     **{i: "Live-only interval: no history to analyse." for i in ("1s", "2s", "3s", "5s", "15s", "30s")},
@@ -72,10 +73,10 @@ P1_SCHEMA: List[Dict[str, Any]] = [
     _f("stop_mode", "Stop", "Exit", "select", "bos: the swing extreme (lesson 12 @1:21). smz_close: a candle close beyond the smart money zone (lesson 12 @1:47).", options=["bos", "smz_close"]),
     _f("stop_buffer_pct", "Stop buffer %", "Exit", "number", None, min=0, max=10, step=0.1),
     _f("t1_fraction", "Take at target", "Exit", "number", "Lesson 09 @4:03: half the position at the equal low/high.", min=0.1, max=1, step=0.05),
-    _f("t2_rule", "Second exit", "Exit", "select", "Lesson 09 @4:12: rest on a B-Xtrender higher low. Tested: equal to the best rule on 30 stocks.", options=["bx_higher_low", "bx_turn", "bx_rise", "none"]),
+    _f("t2_rule", "Second exit", "Exit", "select", "After the first target, exit on a confirmed histogram pivot, signal-line turn, histogram direction change, or keep the original stop (none).", options=["bx_higher_low", "bx_turn", "bx_rise", "none"]),
     _f("after_t1_stop", "Stop after target", "Exit", "select", None, options=["original", "breakeven"]),
     _f("counter_pressure_weeks", "Opposing-pressure filter (weeks)", "Filters", "int",
-       "Lesson 09 @7:37: skip when the weekly B-Xtrender shows this many weeks of pressure against the trade. 0 = off. Tested 2005-2026: no benefit, so off by default.", min=0, max=52),
+       "Skip when completed weekly B-Xtrender bars oppose the trade for this many weeks. 0 = off. This price-based indicator does not measure order flow.", min=0, max=52),
 ] + _bx_fields() + _risk_fields()
 
 P2_SCHEMA: List[Dict[str, Any]] = [
@@ -87,19 +88,21 @@ P2_SCHEMA: List[Dict[str, Any]] = [
     _f("thick_mult", "Thick block (x median)", "Volume profile", "number", "Rows at least this many times the median volume count as support/resistance.", min=1.1, max=5, step=0.1),
     _f("thin_mult", "Thin area (x median)", "Volume profile", "number", "Rows at most this many times the median are air pockets.", min=0.05, max=1, step=0.05),
     _f("gap_rows", "Air-pocket rows", "Volume profile", "int", "Thin rows required between the entry block and the next thick block.", min=1, max=10),
-    _f("stop_buffer_atr", "Stop buffer (ATR)", "Exit", "number", "Stop on a close this many ATR below the block. Tested 0.25-2.0: tight stops lose.", min=0, max=5, step=0.25),
+    _f("stop_buffer_atr", "Stop buffer (ATR)", "Exit", "number", "Stop on a close this many ATR below the block, then exit at the next open. Wider stops change position size and planned reward:risk.", min=0, max=5, step=0.25),
     _f("min_rr", "Minimum reward:risk", "Exit", "number", None, min=0.5, max=20, step=0.5),
-    _f("require_bx", "B-Xtrender confirmation", "Filters", "select", "Lesson 02 @13:34. Tested: no benefit.", options=["off", "rising"]),
+    _f("require_bx", "B-Xtrender confirmation", "Filters", "select", "When rising is selected, both bounce and breakout entries require the last completed histogram value to rise.", options=["off", "rising"]),
     _f("max_hold_bars", "Time stop (bars, 0 = off)", "Exit", "int", None, min=0, max=500),
 ] + _bx_fields() + _risk_fields()
 
 P3_SCHEMA: List[Dict[str, Any]] = [s for s in P1_SCHEMA] + [
     _f("htf_bars_back", "Higher-timeframe profile bars", "Confluence", "int", "Weekly profile for daily charts (lesson 02 @13:19).", min=30, max=500),
+    _f("rows", "Profile rows", "Confluence", "int", "Number of estimated volume-at-price bins.", min=10, max=100),
+    _f("value_area", "Value area", "Confluence", "number", "Fraction of profile volume in the displayed value area; does not add an entry confirmation.", min=0.5, max=0.95, step=0.01),
     _f("thick_mult", "Thick block (x median)", "Confluence", "number", None, min=1.1, max=5, step=0.1),
     _f("thin_mult", "Thin area (x median)", "Confluence", "number", None, min=0.05, max=1, step=0.05),
     _f("air_rows", "Air-pocket rows", "Confluence", "int", None, min=1, max=10),
     _f("require", "Require confirmations", "Confluence", "multiselect",
-       "Only take trades where ALL selected hold. Tested on 50 stocks: 'air' helps on daily charts; 'volume_block' and 'poc' did not help.",
+       "Only take trades where ALL selected hold. The legacy daily default requires air; it is a research hypothesis pending validation on the corrected engine.",
        options=["volume_block", "poc", "air", "bx"]),
     _f("min_score", "Minimum score (0-4)", "Confluence", "int", "Count of confirmations that must hold. 0 = tag only.", min=0, max=4),
 ]
@@ -148,6 +151,8 @@ def describe(strategy: str) -> Dict[str, Any]:
         "id": s["id"], "name": s["name"], "summary": s["summary"], "lessons": s["lessons"], "needs_volume": s["needs_volume"],
         "settings": s["schema"], "defaults": {iv: defaults_for(strategy, iv) for iv in ("1h", "4h", "1d", "1wk")},
         "timeframes": timeframe_support(strategy),
+        "validation_status": "exploratory",
+        "default_provenance": "Course rules and legacy exploratory calibration. Prior numerical summaries have not been reproduced on the current engine.",
     }
 
 
@@ -157,6 +162,10 @@ class SettingsError(ValueError):
 
 def build_params(strategy: str, interval: str, overrides: Optional[Dict[str, Any]]):
     """Validated parameter object: defaults for the interval, plus the user's overrides, each checked against the schema."""
+    if strategy not in STRATEGIES or interval not in SUPPORTED:
+        raise SettingsError("Unknown strategy or unsupported interval.")
+    if overrides is not None and not isinstance(overrides, dict):
+        raise SettingsError("Settings must be an object.")
     spec = STRATEGIES[strategy]
     schema = {s["key"]: s for s in spec["schema"]}
     values = defaults_for(strategy, interval)
@@ -167,20 +176,31 @@ def build_params(strategy: str, interval: str, overrides: Optional[Dict[str, Any
         kind = s["type"]
         try:
             if kind == "int":
-                v = int(raw)
+                if isinstance(raw, bool):
+                    raise SettingsError(f"'{key}' must be a whole number, not a boolean.")
+                numeric = float(raw)
+                if not math.isfinite(numeric) or not numeric.is_integer():
+                    raise SettingsError(f"'{key}' must be a finite whole number.")
+                v = int(numeric)
             elif kind == "number":
+                if isinstance(raw, bool):
+                    raise SettingsError(f"'{key}' must be a number, not a boolean.")
                 v = float(raw)
             elif kind == "select":
                 v = str(raw)
                 if v not in s["options"]:
                     raise SettingsError(f"'{key}' must be one of {s['options']}.")
             elif kind == "multiselect":
+                if not isinstance(raw, (list, tuple)):
+                    raise SettingsError(f"'{key}' must be a list of confirmations.")
                 v = list(raw)
                 if any(x not in s["options"] for x in v):
                     raise SettingsError(f"'{key}' values must be from {s['options']}.")
+                if len(set(v)) != len(v):
+                    raise SettingsError(f"'{key}' cannot contain duplicate confirmations.")
             else:
                 v = raw
-        except (TypeError, ValueError) as e:
+        except (TypeError, ValueError, OverflowError) as e:
             if isinstance(e, SettingsError):
                 raise
             raise SettingsError(f"'{key}' has an invalid value.") from e
@@ -194,4 +214,13 @@ def build_params(strategy: str, interval: str, overrides: Optional[Dict[str, Any
     p = spec["cls"](**{k: v for k, v in values.items() if k in allowed})
     if getattr(p, "gp_low", 0) >= getattr(p, "gp_high", 1):
         raise SettingsError("Golden pocket start must be below its end.")
+    if hasattr(p, "ote"):
+        if p.gp_high >= p.ote:
+            raise SettingsError("Golden pocket end must be below the optimal entry boundary.")
+        if not p.gp_low <= p.entry_level <= p.ote:
+            raise SettingsError("Entry level must lie between the golden pocket start and optimal entry boundary.")
+        if p.stop_mode == "smz_close" and p.entry_level >= p.ote:
+            raise SettingsError("Close-based zone stops need an entry level below the optimal entry boundary.")
+    if p.bx_short_l1 >= p.bx_short_l2:
+        raise SettingsError("B-Xtrender short L1 must be smaller than short L2.")
     return p

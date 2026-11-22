@@ -3,17 +3,18 @@ import { ArrowDown, ArrowUp, ArrowLeft, Circle, Gauge, Info, Settings2 } from 'l
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { Spinner, Switch } from '@/components/ui/misc';
+import { Switch } from '@/components/ui/misc';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { EmptyState, ErrorState, Hint, Metric, MetricGrid, PageHeader, SectionTitle } from '@/components/shared';
+import { ChartLoading, EmptyState, ErrorState, Hint, Metric, MetricGrid, PageHeader, SectionTitle } from '@/components/shared';
 import { getDisplayLabel } from '@/lib/chartIntervals';
 import { cn, toneClass } from '@/lib/utils';
 import { analyzePremium } from '@/services/api';
 import PremiumChart from './PremiumChart';
 import SettingsSheet from './SettingsSheet';
 import SymbolSearch from './SymbolSearch';
+import StrategyDetails from './StrategyDetails';
 import WinRatioDialog from './WinRatioDialog';
 import { fmtMoney, fmtNum, fmtPct, fmtR, fmtTime } from './premiumFormat';
 
@@ -87,7 +88,7 @@ function ChartKey({ strategyId }) {
             <span className="h-3 w-4 rounded-sm border border-info/70 bg-info-soft" /> Buy zone
           </KeyItem>
           <KeyItem id="premium_zone_smz">Darker band = smart money zone</KeyItem>
-          <KeyItem id="premium_levels">Labelled lines = course levels</KeyItem>
+          <KeyItem id="premium_levels">Labelled lines = configured levels</KeyItem>
           <KeyItem id="premium_bx">Lower pane: B-Xtrender</KeyItem>
         </>
       )}
@@ -104,7 +105,8 @@ function notices(data, strategy, interval) {
   if (strategy?.id === 'p2') out.push('Stops trigger on a candle close below the volume block and fill at the next open, so a gap can lose more than planned.');
   const tf = strategy?.timeframes?.find((t) => t.id === interval);
   if (tf?.supported && tf.note) out.push(tf.note);
-  return out;
+  out.push(...(data?.data_quality?.warnings || []), ...(data?.diagnostics?.warnings || []));
+  return [...new Set(out)];
 }
 
 const TH = ({ id, children, ...props }) => (
@@ -113,45 +115,49 @@ const TH = ({ id, children, ...props }) => (
   </TableHead>
 );
 
-export default function PremiumWorkspace({ strategies, initialId, onBack }) {
+export default function PremiumWorkspace({ strategies, initialId, initialFit, onBack }) {
   const [strategyId, setStrategyId] = useState(initialId);
-  const [symbol, setSymbol] = useState('AAPL');
-  const [interval, setIntervalValue] = useState('1d');
-  const [period, setPeriod] = useState('1y');
-  const [overrides, setOverrides] = useState({});
-  const [data, setData] = useState(null);
-  const [status, setStatus] = useState('loading');
-  const [error, setError] = useState('');
+  const [symbol, setSymbol] = useState(initialFit?.symbol ?? 'AAPL');
+  const [interval, setIntervalValue] = useState(initialFit?.interval ?? '1d');
+  const [period, setPeriod] = useState(initialFit ? '5y' : '1y');
+  const [overrides, setOverrides] = useState(initialFit?.settings ? { [initialId]: initialFit.settings } : {});
+  const [response, setResponse] = useState({ status: 'loading' });
   const [selectedTrade, setSelectedTrade] = useState(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [winOpen, setWinOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   const [showAllZones, setShowAllZones] = useState(false);
+  const showingEvidence = initialFit?.symbol === symbol && initialFit?.interval === interval &&
+    strategyId === initialId && overrides[strategyId] === initialFit.settings;
 
   const strategy = useMemo(() => strategies.find((s) => s.id === strategyId), [strategies, strategyId]);
   const settings = overrides[strategyId];
   const settingsKey = JSON.stringify(settings || {});
+  const requestKey = JSON.stringify([strategyId, symbol, interval, period, settingsKey, reloadKey]);
+  // Never label an earlier symbol's results with the current controls, including the render before effect cleanup.
+  const { data = null, status = 'loading', error = '' } = response.key === requestKey ? response : {};
   const intraday = INTRADAY.has(interval);
 
   useEffect(() => {
     const ctl = new AbortController();
-    setStatus('loading');
-    setError('');
+    setResponse({ key: requestKey, status: 'loading' });
+    setSelectedTrade(null);
     analyzePremium({ strategy: strategyId, symbol, interval, period, settings: settings && Object.keys(settings).length ? settings : undefined }, ctl.signal)
       .then((d) => {
-        setData(d);
-        setSelectedTrade(null);
-        setStatus('ok');
+        if (!ctl.signal.aborted) setResponse({ key: requestKey, status: 'ok', data: d });
       })
       .catch((err) => {
-        if (err.name === 'AbortError') return;
-        setError(err.message || 'Analysis failed.');
-        setStatus('error');
+        if (ctl.signal.aborted || err.name === 'AbortError') return;
+        setResponse({ key: requestKey, status: 'error', error: err.message || 'Analysis failed.' });
       });
     return () => ctl.abort();
-  }, [strategyId, symbol, interval, period, settingsKey, reloadKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [requestKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const changeInterval = (id) => {
+    if (!id) return;
+    if (id !== interval && showingEvidence) {
+      setOverrides((current) => ({ ...current, [strategyId]: undefined }));
+    }
     setIntervalValue(id);
     if (DEFAULT_PERIOD[id]) setPeriod(DEFAULT_PERIOD[id]);
   };
@@ -159,13 +165,13 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
   const trades = useMemo(() => [...(data?.trades || [])].reverse().slice(0, 60), [data]);
   const stats = data?.stats;
   const notes = notices(data, strategy, interval);
-  const changedCount = Object.keys(settings || {}).length;
+  const changedCount = showingEvidence ? 0 : Object.keys(settings || {}).length;
   const hasZones = strategyId !== 'p2';
 
   if (!strategy) return null;
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:p-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1800px] flex-col gap-4 p-3 sm:p-4 md:p-6">
       <div className="flex flex-col gap-3">
         <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2 w-fit">
           <ArrowLeft /> All premium strategies
@@ -177,7 +183,7 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
             <Hint id="premium_strategy" asChild>
               <span>
                 <Select value={strategyId} onValueChange={setStrategyId}>
-                  <SelectTrigger size="sm" className="w-56" aria-label="Strategy">
+                  <SelectTrigger size="sm" className="w-56 max-w-full" aria-label="Strategy">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -193,17 +199,20 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
           }
         />
       </div>
+      {showingEvidence && <p className="text-xs text-muted-foreground">
+        Published study · {initialFit.start} to {initialFit.end} · {initialFit.trades} closed trades · {fmtR(initialFit.mean)} average after costs. The chart reruns the tested settings on available history.
+      </p>}
 
       <Card>
-        <CardContent className="flex flex-wrap items-center gap-3 py-3">
+        <CardContent className="flex min-w-0 flex-wrap items-center gap-3 px-3 py-3 sm:px-5">
           <Hint id="premium_symbol" asChild>
-            <span>
+            <span className="w-full min-w-0 sm:w-auto">
               <SymbolSearch value={symbol} onSelect={setSymbol} />
             </span>
           </Hint>
 
           <Hint id="premium_interval" asChild>
-            <span>
+            <span className="min-w-0 max-w-full">
               <ToggleGroup type="single" size="sm" value={interval} onValueChange={changeInterval} aria-label="Candle interval" className="max-w-full overflow-x-auto">
                 {INTERVAL_ROW.map((id) => {
                   const tf = strategy.timeframes.find((t) => t.id === id);
@@ -228,8 +237,8 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
           </Hint>
 
           <Hint id="premium_period" asChild>
-            <span>
-              <ToggleGroup type="single" size="sm" value={period} onValueChange={setPeriod} aria-label="Visible range" className="max-w-full overflow-x-auto">
+            <span className="min-w-0 max-w-full">
+              <ToggleGroup type="single" size="sm" value={period} onValueChange={(value) => value && setPeriod(value)} aria-label="Visible range" className="max-w-full overflow-x-auto">
                 {PERIODS.map(([id, label]) => (
                   <ToggleGroupItem key={id} value={id}>
                     {label}
@@ -239,7 +248,7 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
             </span>
           </Hint>
 
-          <div className="ml-auto flex flex-wrap items-center gap-3">
+          <div className="flex w-full min-w-0 flex-wrap items-center gap-2 border-t pt-3 xl:ml-auto xl:w-auto xl:border-t-0 xl:pt-0">
             {hasZones && (
               <Hint id="premium_show_unused" asChild>
                 <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
@@ -254,35 +263,34 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
               </Button>
             </Hint>
             <Hint id="premium_win_ratio" asChild>
-              <Button size="sm" onClick={() => setWinOpen(true)} disabled={status === 'error'}>
-                <Gauge /> Know the win ratio
+              <Button size="sm" onClick={() => setWinOpen(true)} disabled={status === 'error'} className="max-sm:flex-1">
+                <Gauge /> Performance report
               </Button>
             </Hint>
           </div>
         </CardContent>
       </Card>
 
-      <Notes items={notes} />
-
-      <Card className="overflow-hidden p-0">
+      <Card className="min-w-0 overflow-hidden p-0">
         <ChartKey strategyId={strategyId} />
-        <div className="relative">
-          {status === 'error' ? (
-            <ErrorState title="Could not analyse this symbol" description={error} onRetry={() => setReloadKey((k) => k + 1)} />
+        <div className="relative h-[420px] sm:h-[520px] lg:h-[620px]">
+          {status === 'loading' ? (
+            <ChartLoading title={`Analysing ${symbol}`} description="Loading candles, strategy zones and trade signals…" />
+          ) : status === 'error' ? (
+            <div className="flex h-full items-center justify-center"><ErrorState title="Could not analyse this symbol" description={error} onRetry={() => setReloadKey((k) => k + 1)} /></div>
           ) : data && !data.available ? (
-            <EmptyState title={`${strategy.name} is not available here`} description={data.reason} className="py-20" />
-          ) : data ? (
+            <EmptyState title={`${strategy.name} is not available here`} description={data.reason} className="h-full" />
+          ) : data?.candles?.length ? (
             <PremiumChart key={`${interval}-${strategyId}`} data={data} intraday={intraday} highlightTrade={selectedTrade} showAllZones={showAllZones} />
           ) : (
-            <div className="h-[620px]" />
-          )}
-          {status === 'loading' && (
-            <div className="absolute inset-0 flex items-center justify-center gap-2 bg-background/60 text-sm text-muted-foreground backdrop-blur-[1px]">
-              <Spinner className="size-4" /> Analysing {symbol}…
-            </div>
+            <EmptyState title="No chart data available" description="Try another symbol or a longer range to view this strategy." className="h-full" action={<Button variant="outline" size="sm" onClick={() => setReloadKey((k) => k + 1)}>Try again</Button>} />
           )}
         </div>
       </Card>
+
+      <Notes items={notes} />
+
+      <StrategyDetails strategy={strategy} data={data} selectedTrade={selectedTrade} intraday={intraday} />
 
       {data?.available && (
         <>
@@ -293,10 +301,10 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
             <Card>
               <CardContent className="py-4">
                 <MetricGrid cols={5}>
-                  <Metric label="Trades (all history)" hint="premium_trades_all" value={stats?.trades ?? 0} sub={`${data.bars.toLocaleString()} bars`} />
-                  <Metric label="Win rate" hint="premium_win_rate" value={fmtPct(stats?.win_rate)} sub="Details in Know the win ratio" />
+                  <Metric label="Closed trades" hint="premium_trades_all" value={stats?.trades ?? 0} sub={`${data.bars.toLocaleString()} bars · ${stats?.open_trades ?? 0} open`} />
+                  <Metric label="Win rate" hint="premium_win_rate" value={fmtPct(stats?.win_rate)} sub="Details in Performance report" />
                   <Metric label="Avg per trade" hint="premium_expectancy" value={fmtR(stats?.avg_r)} tone={stats?.avg_r} sub={`planned ${fmtNum(stats?.avg_planned_rr, 1)} : 1`} />
-                  <Metric label="Account return" hint="premium_return" value={fmtPct(stats?.return_pct, 1)} tone={stats?.return_pct} sub={`max drawdown ${fmtPct(stats?.max_drawdown_pct, 1)}`} />
+                  <Metric label="Simulated return" hint="premium_return" value={fmtPct(stats?.return_pct, 1)} tone={stats?.return_pct} sub={`closed/terminal drawdown ${fmtPct(stats?.max_drawdown_pct, 1)}`} />
                   <Metric label="Buy & hold" hint="premium_buy_hold" value={fmtPct(stats?.buy_hold_pct, 0)} sub="same history" />
                 </MetricGrid>
               </CardContent>
@@ -304,15 +312,15 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
           </section>
 
           <section className="flex flex-col gap-2">
-            <SectionTitle>Trades in view</SectionTitle>
+            <SectionTitle>Trades in view{data.trades.length > 60 ? ' · latest 60 shown' : ''} · select a row for entry details</SectionTitle>
             <Card>
               <CardContent className="px-2">
                 {trades.length === 0 ? (
                   <EmptyState title="No trades in this range" description="Try a longer range. Price must reach a zone before the strategy enters." className="py-10" />
                 ) : (
-                  <div className="max-h-80 overflow-auto">
-                    <Table>
-                      <TableHeader>
+                  <div className="min-w-0">
+                    <Table containerClassName="max-h-80 overscroll-contain">
+                      <TableHeader sticky>
                         <TableRow className="hover:bg-transparent">
                           <TH id="premium_col_side">Setup</TH>
                           <TH id="premium_col_entry">Entry</TH>
@@ -336,6 +344,14 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
                             <TableRow
                               key={`${t.entry_idx}-${t.side}`}
                               onClick={() => setSelectedTrade(selectedTrade === t ? null : t)}
+                              tabIndex={0}
+                              aria-selected={selectedTrade === t}
+                              onKeyDown={(event) => {
+                                if (event.key === 'Enter' || event.key === ' ') {
+                                  event.preventDefault();
+                                  setSelectedTrade(selectedTrade === t ? null : t);
+                                }
+                              }}
                               className={cn('cursor-pointer', selectedTrade === t && 'bg-muted/60')}
                             >
                               <TableCell>
@@ -345,14 +361,15 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
                               </TableCell>
                               <TableCell className="text-muted-foreground">{fmtTime(t.entry, intraday)}</TableCell>
                               <TableCell numeric>{fmtNum(t.entry_px)}</TableCell>
-                              <TableCell className="text-muted-foreground">{fmtTime(t.exit, intraday)}</TableCell>
+                              <TableCell className="text-muted-foreground">{t.status === 'open' ? 'Open at data end' : fmtTime(t.exit, intraday)}</TableCell>
                               <TableCell numeric className={toneClass(t.r_net)}>
                                 {fmtR(t.r_net)}
+                                {t.status === 'open' && <span className="ml-1 text-[11px] text-muted-foreground">estimate</span>}
                               </TableCell>
                               <TableCell numeric className={toneClass(t.pnl)}>
                                 {fmtMoney(t.pnl)}
                               </TableCell>
-                              <TableCell className="text-muted-foreground capitalize">{String(last.reason).replace(/_/g, ' ')}</TableCell>
+                              <TableCell className="text-muted-foreground">{last?.reason === 'open_at_end' ? 'Marked at data end' : String(last?.reason || '—').replace(/_/g, ' ')}</TableCell>
                             </TableRow>
                           );
                         })}
@@ -382,7 +399,10 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
         symbol={symbol}
         interval={interval}
         settings={settings && Object.keys(settings).length ? settings : undefined}
-        onPickStrategy={setStrategyId}
+        onPickStrategy={(id) => {
+          setOverrides((all) => ({ ...all, [id]: {} }));
+          setStrategyId(id);
+        }}
       />
     </div>
   );
