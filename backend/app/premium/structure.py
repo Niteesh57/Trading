@@ -60,7 +60,7 @@ def trend_series(n: int, piv: Dict[str, List[Dict[str, Any]]]) -> np.ndarray:
 
 
 def _leg_period(o, h, l, c, s: int, a0: int, piv_high_flags: np.ndarray, right: int, bos_mode: str,
-                reanchor_frac: float, anchor_mode: str = "extreme") -> Dict[str, Any]:
+                reanchor_frac: float) -> Dict[str, Any]:
     """Runs one regime in short space from its first bar s. Returns the per-bar leg state and the flip bar (or None).
 
     Leg = anchor high H (start of the fib) to the lowest low L so far. A new low grows the leg. If a confirmed swing high
@@ -92,7 +92,7 @@ def _leg_period(o, h, l, c, s: int, a0: int, piv_high_flags: np.ndarray, right: 
             if l[i] < L:
                 cand = [j for j in range(lidx + 1, i) if piv_high_flags[j] and j + right <= i]
                 if cand:
-                    bi = cand[-1] if anchor_mode == "recent" else max(cand, key=lambda j: h[j])
+                    bi = max(cand, key=lambda j: h[j])
                     if h[bi] < H and (h[bi] - L) >= reanchor_frac * (H - L):
                         a, H = int(bi), float(h[bi])
                 lidx, L = i, float(l[i])
@@ -137,15 +137,11 @@ def run_structure(open_: np.ndarray, high: np.ndarray, low: np.ndarray, close: n
         s, d, level = first
         start = max(0, s - max_leg_bars)
         a0 = start + int(np.argmax(high[start:s + 1])) if d == -1 else start + int(np.argmin(low[start:s + 1]))
-        if anchor_mode == "recent":
-            candidates = [p for p in piv["highs" if d == -1 else "lows"] if p["conf"] <= s and p["idx"] >= start]
-            if candidates:
-                a0 = candidates[-1]["idx"]
         while True:
             if d == -1:
-                per = _leg_period(open_, high, low, close, s, a0, flags_hi, right, bos_mode, reanchor_frac, anchor_mode)
+                per = _leg_period(open_, high, low, close, s, a0, flags_hi, right, bos_mode, reanchor_frac)
             else:
-                per = _leg_period(-open_, -low, -high, -close, s, a0, flags_lo_m, right, bos_mode, reanchor_frac, anchor_mode)
+                per = _leg_period(-open_, -low, -high, -close, s, a0, flags_lo_m, right, bos_mode, reanchor_frac)
             per["dir"] = d
             periods.append(per)
             events.append({"idx": s, "dir": d, "level": float(level["price"]) if isinstance(level, dict) else float(level),

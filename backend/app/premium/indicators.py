@@ -1,7 +1,6 @@
 """Indicators used by the premium strategies. Pure numpy; every value at bar i only uses bars 0..i.
 
-Explicit warm-up convention: EMA/RMA are seeded with the SMA of the first `n` finite values.
-This convention is part of this engine; platform EMA initialization can differ.
+Smoothing follows TradingView: EMA/RMA are seeded with the SMA of the first `n` valid values.
 """
 from __future__ import annotations
 
@@ -12,16 +11,16 @@ import numpy as np
 
 def _smooth(x: np.ndarray, n: int, alpha: float) -> np.ndarray:
     """Seeded exponential smoothing. Leading NaNs are skipped; the seed is the mean of the first n finite values."""
-    if isinstance(n, bool) or int(n) != n or n < 1:
-        raise ValueError("Smoothing length must be a positive integer.")
-    n = int(n)
     x = np.asarray(x, dtype=float)
     out = np.full(len(x), np.nan)
     finite = np.flatnonzero(np.isfinite(x))
     if len(finite) < n:
         return out
-    seed_at = finite[n - 1]
-    out[seed_at] = x[finite[:n]].mean()
+    first = finite[0]
+    seed_at = first + n - 1
+    if seed_at >= len(x) or not np.all(np.isfinite(x[first:seed_at + 1])):
+        return out
+    out[seed_at] = x[first:seed_at + 1].mean()
     for k in range(seed_at + 1, len(x)):
         v = x[k]
         out[k] = out[k - 1] if not np.isfinite(v) else alpha * v + (1.0 - alpha) * out[k - 1]
@@ -29,11 +28,11 @@ def _smooth(x: np.ndarray, n: int, alpha: float) -> np.ndarray:
 
 
 def ema(x: np.ndarray, n: int) -> np.ndarray:
-    return _smooth(x, n, 2.0 / (n + 1) if n > 0 else 0.0)
+    return _smooth(x, n, 2.0 / (n + 1))
 
 
 def rma(x: np.ndarray, n: int) -> np.ndarray:
-    return _smooth(x, n, 1.0 / n if n else 0.0)
+    return _smooth(x, n, 1.0 / n)
 
 
 def rsi(x: np.ndarray, n: int) -> np.ndarray:
@@ -48,17 +47,13 @@ def rsi(x: np.ndarray, n: int) -> np.ndarray:
     with np.errstate(divide="ignore", invalid="ignore"):
         rs = ag / al
         val = 100.0 - 100.0 / (1.0 + rs)
-    val = np.where((al == 0) & (ag == 0), 50.0,
-                   np.where(al == 0, 100.0, np.where(ag == 0, 0.0, val)))
+    val = np.where(al == 0, 100.0, np.where(ag == 0, 0.0, val))
     out[ok] = val[ok]
     return out
 
 
 def atr(high: np.ndarray, low: np.ndarray, close: np.ndarray, n: int = 14) -> np.ndarray:
     """Wilder ATR (TradingView ta.atr)."""
-    high, low, close = (np.asarray(v, dtype=float) for v in (high, low, close))
-    if not len(close):
-        return np.array([], dtype=float)
     prev = np.concatenate(([np.nan], close[:-1]))
     tr = np.maximum.reduce([high - low, np.abs(high - prev), np.abs(low - prev)])
     tr[0] = high[0] - low[0]
@@ -88,8 +83,8 @@ def bxtrender(close: np.ndarray, short_l1: int = 5, short_l2: int = 20, short_l3
     c3 = -6 * b ** 2 - 3 * b - 3 * b ** 3
     c4 = 1 + 3 * b + b ** 3 + 3 * b ** 2
     signal = c1 * e6 + c2 * e5 + c3 * e4 + c4 * e3
-    prev1, prev2 = np.full(len(signal), np.nan), np.full(len(signal), np.nan)
-    prev1[1:], prev2[2:] = signal[:-1], signal[:-2]
+    prev1 = np.concatenate(([np.nan], signal[:-1]))
+    prev2 = np.concatenate(([np.nan, np.nan], signal[:-2]))
     with np.errstate(invalid="ignore"):
         turn_up = (signal > prev1) & (prev1 < prev2)
         turn_down = (signal < prev1) & (prev1 > prev2)
@@ -102,8 +97,6 @@ def pivot_flags(values: np.ndarray, left: int, right: int, kind: str) -> np.ndar
     high: strictly above the `left` bars before it and >= the `right` bars after it (first bar of a plateau wins).
     low: mirror image.
     """
-    if kind not in ("high", "low") or left < 1 or right < 1:
-        raise ValueError("Pivot kind must be high/low and windows must be positive.")
     v = np.asarray(values, dtype=float)
     n = len(v)
     out = np.zeros(n, dtype=bool)
@@ -129,13 +122,7 @@ def volume_profile(high: np.ndarray, low: np.ndarray, volume: np.ndarray, rows: 
     high = np.asarray(high, dtype=float)
     low = np.asarray(low, dtype=float)
     volume = np.asarray(volume, dtype=float)
-    if rows < 1 or not 0 < value_area <= 1:
-        raise ValueError("Profile rows must be positive and value area must be in (0, 1].")
-    if len(high) != len(low) or len(low) != len(volume):
-        raise ValueError("Profile arrays must have equal lengths.")
     if len(high) == 0:
-        return None
-    if not (np.isfinite(high).all() and np.isfinite(low).all() and np.isfinite(volume).all()) or (high < low).any() or (volume < 0).any():
         return None
     lo, hi = float(np.nanmin(low)), float(np.nanmax(high))
     if not np.isfinite(lo) or not np.isfinite(hi) or hi <= lo:

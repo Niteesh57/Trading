@@ -4,16 +4,16 @@
  *
  * setData({ zones, profile, from, to }):
  *   zones   [{ side, startT, endT, labelled, outline, levels: { target, gp_618, gp_786, ote, bos } }]
- *           labelled  draw the five course levels for the active or selected zone
+ *           labelled  draw the five course levels with named, non-overlapping price labels (active zone / selected trade)
  *           outline   draw an outline (zones that were traded)
  *   profile { edges[], volumes[], thick[], poc } | null   right-anchored histogram with a POC line
  *   from/to first and last candle time; zones that begin before the window are clipped to it
  */
-export const FIB_LEVELS = [
-  ['bos', 'Swing extreme'],
-  ['ote', 'Deep zone', 'ote'],
-  ['gp_786', 'Golden pocket end', 'gp_high'],
-  ['gp_618', 'Golden pocket start', 'gp_low'],
+const LEVELS = [
+  ['bos', 'BOS - Stop Loss'],
+  ['ote', 'Optimal Trade Entry'],
+  ['gp_786', 'Golden Pocket .786'],
+  ['gp_618', 'Golden Pocket .618'],
   ['target', 'Target'],
 ];
 export class OverlayPrimitive {
@@ -23,7 +23,6 @@ export class OverlayPrimitive {
     this._chart = null;
     this._series = null;
     this._requestUpdate = null;
-    this._maxVolume = 0;
     this._view = {
       zOrder: () => 'bottom',
       renderer: () => ({ draw: (target) => this._draw(target) }),
@@ -49,7 +48,6 @@ export class OverlayPrimitive {
 
   setData(data) {
     this._data = { zones: [], profile: null, from: 0, to: 0, ...data };
-    this._maxVolume = (data.profile?.volumes || []).reduce((max, value) => Number.isFinite(value) ? Math.max(max, value) : max, 0);
     this._requestUpdate?.();
   }
 
@@ -65,22 +63,17 @@ export class OverlayPrimitive {
   }
 
   _y(price) {
-    return Number.isFinite(price) ? this._series?.priceToCoordinate(price) : null;
+    return this._series?.priceToCoordinate(price);
   }
 
   _draw(target) {
     const p = this._palette;
     if (!p || !this._chart || !this._series) return;
     target.useBitmapCoordinateSpace(({ context: ctx, bitmapSize, horizontalPixelRatio: hr, verticalPixelRatio: vr }) => {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(0, 0, bitmapSize.width, bitmapSize.height);
-      ctx.clip();
       this._drawProfile(ctx, bitmapSize, hr, vr, p);
       const labels = [];
       for (const z of this._data.zones) this._drawZone(ctx, bitmapSize, hr, vr, p, z, labels);
-      this._drawLabels(ctx, bitmapSize, hr, vr, p, labels);
-      ctx.restore();
+      for (const group of labels) this._drawLabels(ctx, bitmapSize, hr, vr, p, group);
     });
   }
 
@@ -92,9 +85,8 @@ export class OverlayPrimitive {
     const right = Math.round(Math.max(x1, x0 + 3) * hr);
     if (right < 0 || left > size.width) return;
     const L = z.levels;
-    if (!L) return;
     const ys = {};
-    for (const [k] of FIB_LEVELS) {
+    for (const [k] of LEVELS) {
       const y = this._y(L[k]);
       if (y == null) return;
       ys[k] = Math.round(y * vr);
@@ -116,21 +108,22 @@ export class OverlayPrimitive {
     }
     if (!z.labelled) return;
     ctx.lineWidth = Math.max(1, Math.round(hr));
-    for (const [k, label, setting] of FIB_LEVELS) {
+    const group = [];
+    for (const [k, name] of LEVELS) {
       const stop = k === 'bos';
       const goal = k === 'target';
       ctx.strokeStyle = stop ? p.down : goal ? p.up : p.levelLine;
       ctx.setLineDash(stop || goal ? [] : [Math.round(5 * hr), Math.round(4 * hr)]);
       ctx.beginPath();
       ctx.moveTo(left, ys[k]);
-      ctx.lineTo(size.width, ys[k]);
+      ctx.lineTo(size.width, ys[k]); // the line runs to the right edge so its label sits on it
       ctx.stroke();
       ctx.setLineDash([]);
-      const ratio = this._data.settings?.[setting];
-      labels.push({ y: ys[k], text: `${label}${ratio != null ? ` (${ratio})` : ''}  ${L[k].toFixed(2)}`,
-        color: stop ? p.down : goal ? p.up : p.foreground });
+      group.push({ y: ys[k], text: `${name}  ${L[k].toFixed(2)}`, color: stop ? p.down : goal ? p.up : p.foreground });
     }
+    labels.push(group);
   }
+
   /**
    * Each label sits directly on top of its own line, right-aligned to the chart edge. Labels are never moved off their
    * line: when two lines are too close for their text to share a row, the later label slides left of the earlier one.
@@ -165,18 +158,16 @@ export class OverlayPrimitive {
   _drawProfile(ctx, size, hr, vr, p) {
     const prof = this._data.profile;
     if (!prof || !prof.edges?.length) return;
-    const maxVol = this._maxVolume;
+    const maxVol = Math.max(...prof.volumes);
     if (!(maxVol > 0)) return;
     const maxWidth = size.width * 0.2;
     for (let i = 0; i < prof.volumes.length; i++) {
       const yTop = this._y(prof.edges[i + 1]);
       const yBot = this._y(prof.edges[i]);
       if (yTop == null || yBot == null) continue;
-      if (Math.max(yTop, yBot) < 0 || Math.min(yTop, yBot) * vr > size.height) continue;
-      if (!Number.isFinite(prof.volumes[i]) || prof.volumes[i] <= 0) continue;
       const w = (prof.volumes[i] / maxVol) * maxWidth;
       ctx.fillStyle = prof.thick?.[i] ? p.profileThick : p.profile;
-      ctx.fillRect(Math.round(size.width - w), Math.round(Math.min(yTop, yBot) * vr), Math.round(w), Math.max(1, Math.round(Math.abs(yBot - yTop) * vr) - 1));
+      ctx.fillRect(Math.round(size.width - w), Math.round(yTop * vr), Math.round(w), Math.max(1, Math.round((yBot - yTop) * vr) - 1));
     }
     const yp = this._y(prof.poc);
     if (yp != null) {

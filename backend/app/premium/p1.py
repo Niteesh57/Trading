@@ -86,11 +86,9 @@ def run_p1(df: pd.DataFrame, interval: str = "1d", params: Optional[SmzParams] =
             kept.append(t)
             last_exit = t["exit_idx"]
     skipped = len(trades) - len(kept)
-    stats = size_and_stats(kept, df, p)
     kept_ids = {t["zone_id"] for t in kept}
+    stats = size_and_stats(kept, df, p)
     for z in zones:
-        if z.get("entry_idx") is not None and z["id"] not in kept_ids:
-            z.update({"entry_idx": None, "outcome": None, "state": "skipped_overlap"})
         z["levels"] = {k: level_price(z["low_price"], z["anchor_price"], r) if z["side"] == "short" else
                        z["anchor_price"] - r * (z["anchor_price"] - z["low_price"])
                        for k, r in (("target", 0.0), ("gp_618", p.gp_low), ("gp_786", p.gp_high), ("ote", p.ote), ("bos", 1.0))}
@@ -105,10 +103,7 @@ def size_and_stats(trades: List[Dict[str, Any]], df: pd.DataFrame, p: SmzParams)
     wins = losses = 0
     gross_win = gross_loss = 0.0
     held = 0
-    executed = []
     for t in trades:
-        if eq <= 0:
-            break  # no new position can be financed after account depletion
         risk_amt = eq * p.risk_pct / 100.0
         shares = min(risk_amt / t["risk_per_share"], eq / t["entry_px"])  # no leverage
         pnl = shares * t["risk_per_share"] * t["r_net"]
@@ -116,28 +111,22 @@ def size_and_stats(trades: List[Dict[str, Any]], df: pd.DataFrame, p: SmzParams)
         eq += pnl
         peak = max(peak, eq)
         max_dd = max(max_dd, (peak - eq) / peak * 100.0 if peak else 0.0)
-        if t.get("status") != "open":
-            if pnl > 0:
-                wins += 1
-                gross_win += pnl
-            elif pnl < 0:
-                losses += 1
-                gross_loss += -pnl
+        if pnl > 0:
+            wins += 1
+            gross_win += pnl
+        else:
+            losses += 1
+            gross_loss += -pnl
         held += t["exit_idx"] - t["entry_idx"] + 1
-        executed.append(t)
-    trades[:] = executed
-    closed = [t for t in trades if t.get("status") != "open"]
-    n = len(closed)
+    n = len(trades)
     c = df["Close"].values.astype(float)
-    r = np.array([t["r_net"] for t in closed]) if n else np.array([])
+    r = np.array([t["r_net"] for t in trades]) if n else np.array([])
     return {
         "trades": n, "win_rate": wins / n * 100.0 if n else None, "avg_r": float(r.mean()) if n else None,
         "median_r": float(np.median(r)) if n else None, "total_r": float(r.sum()) if n else 0.0,
         "profit_factor": (gross_win / gross_loss) if gross_loss > 0 else None,
         "final_equity": eq, "return_pct": (eq / p.initial_capital - 1.0) * 100.0, "max_drawdown_pct": max_dd,
-        "open_trades": len(trades) - n, "equity_basis": "Realized exits plus terminal liquidation estimate",
-        "drawdown_basis": "closed_and_terminal_mark",
         "exposure_pct": held / len(df) * 100.0 if len(df) else 0.0,
-        "avg_planned_rr": float(np.mean([t["planned_rr"] for t in closed])) if n else None,
+        "avg_planned_rr": float(np.mean([t["planned_rr"] for t in trades])) if n else None,
         "buy_hold_pct": (c[-1] / c[0] - 1.0) * 100.0 if len(c) > 1 else None, "bars": len(df),
     }

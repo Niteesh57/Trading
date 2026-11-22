@@ -43,7 +43,6 @@ export default function SymbolSearch({ value, onSelect, className }) {
     const timer = setTimeout(async () => {
       try {
         const found = (await searchStocks(q, 8, ctl.signal)) || [];
-        if (ctl.signal.aborted) return;
         setResults(found);
         setResultsFor(q);
         setActive(0);
@@ -53,7 +52,7 @@ export default function SymbolSearch({ value, onSelect, className }) {
           else if (SYMBOL_RE.test(q.toUpperCase())) chooseRef.current(q.toUpperCase());
         }
       } catch (err) {
-        if (!ctl.signal.aborted && err.name !== 'AbortError') {
+        if (err.name !== 'AbortError') {
           setResults([]);
           setResultsFor(q);
           setFailed(true);
@@ -81,8 +80,8 @@ export default function SymbolSearch({ value, onSelect, className }) {
         setText(value);
       }
     };
-    document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
   }, [open, value]);
 
   const choose = (symbol) => {
@@ -129,7 +128,6 @@ export default function SymbolSearch({ value, onSelect, className }) {
         aria-expanded={showList}
         aria-controls={listId}
         aria-autocomplete="list"
-        aria-activedescendant={showList && resultsAreCurrent && results[active] ? `${listId}-${active}` : undefined}
         aria-label="Search symbol"
         autoComplete="off"
         spellCheck={false}
@@ -146,17 +144,15 @@ export default function SymbolSearch({ value, onSelect, className }) {
           setOpen(true);
         }}
         onKeyDown={onKeyDown}
-        className="h-9 w-full min-w-0 rounded-md border bg-transparent pr-8 pl-8 font-mono text-base outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:w-60 sm:text-[13px]"
+        className="h-8 w-60 rounded-md border bg-transparent pr-8 pl-8 font-mono text-[13px] outline-none placeholder:font-sans placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
       />
       {loading && <Spinner className="absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2" />}
 
       {showList && (
-        <div id={listId} role="listbox" aria-label="Matching symbols" className="absolute top-full left-0 z-50 mt-1 max-h-72 w-full max-w-[calc(100vw-3rem)] overflow-y-auto overscroll-contain rounded-lg border bg-popover text-popover-foreground shadow-float sm:w-[22rem]">
-          {loading && <div role="status" className="flex items-center gap-2 px-3 py-3 text-xs text-muted-foreground"><Spinner className="size-3.5" /> Searching symbols…</div>}
+        <div id={listId} role="listbox" className="absolute top-full left-0 z-50 mt-1 w-[22rem] overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-float">
           {resultsAreCurrent && results.map((r, i) => (
             <button
               key={r.symbol}
-              id={`${listId}-${i}`}
               type="button"
               role="option"
               aria-selected={i === active}

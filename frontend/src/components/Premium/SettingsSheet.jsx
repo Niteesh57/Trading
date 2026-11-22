@@ -9,21 +9,10 @@ import { Hint } from '@/components/shared';
 
 const sameValue = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
-function relationships(values) {
-  if (Number(values.bx_short_l1) >= Number(values.bx_short_l2)) return 'B-Xtrender short L1 must be smaller than short L2.';
-  if (values.gp_low == null) return '';
-  const low = Number(values.gp_low), high = Number(values.gp_high), entry = Number(values.entry_level), deep = Number(values.ote);
-  if (low >= high) return 'Golden pocket start must be below its end.';
-  if (high >= deep) return 'Golden pocket end must be below the optimal entry boundary.';
-  if (entry < low || entry > deep) return 'Entry level must lie between the golden pocket start and optimal entry boundary.';
-  if (values.stop_mode === 'smz_close' && entry >= deep) return 'Close-based zone stops need an entry level below the optimal entry boundary.';
-  return '';
-}
-
 function validate(field, raw) {
   if (field.type !== 'int' && field.type !== 'number') return '';
   const v = Number(raw);
-  if (raw === '' || raw == null || !Number.isFinite(v)) return 'Enter a finite number.';
+  if (raw === '' || Number.isNaN(v)) return 'Enter a number.';
   if (field.type === 'int' && !Number.isInteger(v)) return 'Whole number only.';
   if (v < field.min || v > field.max) return `Between ${field.min} and ${field.max}.`;
   return '';
@@ -98,8 +87,7 @@ export default function SettingsSheet({ open, onOpenChange, strategy, interval, 
     return [...map.entries()];
   }, [strategy]);
 
-  const relationshipError = relationships({ ...defaults, ...draft });
-  const invalid = Boolean(relationshipError) || (strategy?.settings || []).some((f) => validate(f, draft[f.key] ?? defaults[f.key]));
+  const invalid = (strategy?.settings || []).some((f) => validate(f, draft[f.key] ?? defaults[f.key]));
   const changed = (strategy?.settings || []).filter((f) => !sameValue(f.type === 'int' || f.type === 'number' ? Number(draft[f.key]) : draft[f.key], defaults[f.key])).length;
 
   const apply = () => {
@@ -117,7 +105,7 @@ export default function SettingsSheet({ open, onOpenChange, strategy, interval, 
       <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
         <SheetHeader className="border-b p-4">
           <SheetTitle>{strategy?.name} settings</SheetTitle>
-          <SheetDescription>These are implementation defaults for this timeframe. Changing them changes the historical simulation and requires fresh validation.</SheetDescription>
+          <SheetDescription>Defaults are the values taught in the course, unless testing showed a better one (noted under the field).</SheetDescription>
         </SheetHeader>
         <ScrollArea className="min-h-0 flex-1">
           <div className="flex flex-col gap-6 p-4">
@@ -129,14 +117,13 @@ export default function SettingsSheet({ open, onOpenChange, strategy, interval, 
                 ))}
               </section>
             ))}
-            {relationshipError && <p role="alert" className="text-xs text-loss">{relationshipError}</p>}
           </div>
         </ScrollArea>
         <div className="flex items-center justify-between gap-2 border-t p-4">
-          <Hint label="Restore the implementation defaults for this timeframe" asChild>
+          <Hint label="Put every setting back to the value taught in the course" asChild>
             <span>
               <Button variant="ghost" size="sm" onClick={() => setDraft({ ...defaults })} disabled={!changed}>
-                <RotateCcw /> Reset to defaults
+                <RotateCcw /> Reset to course settings
               </Button>
             </span>
           </Hint>

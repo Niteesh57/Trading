@@ -17,6 +17,7 @@ export function premiumPalette() {
   };
 }
 
+/** Marker names on the chart. "Flip" = the trade closed because the trend structure reversed. */
 export const EXIT_LABELS = {
   t1: 'T1',
   t2: 'T2',

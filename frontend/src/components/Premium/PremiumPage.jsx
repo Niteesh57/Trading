@@ -1,23 +1,20 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, Crown, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import { EmptyState, ErrorState, Hint, PageHeader, SkeletonCards, ViewFallback } from '@/components/shared';
+import { ErrorState, Hint, PageHeader, SkeletonCards } from '@/components/shared';
 import { getDisplayLabel } from '@/lib/chartIntervals';
 import { cn } from '@/lib/utils';
 import { getPremiumStrategies } from '@/services/api';
-import { Tooltip, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
-import { fmtPct, fmtR } from './premiumFormat';
-const PremiumWorkspace = lazy(() => import('./PremiumWorkspace'));
-const RelativeStrengthWorkspace = lazy(() => import('./RelativeStrengthWorkspace'));
+import PremiumWorkspace from './PremiumWorkspace';
 
 function StrategyCard({ s, premium, onOpen }) {
   return (
-    <Card className={cn('flex min-w-0 flex-col transition-colors hover:border-foreground/20', !premium && 'border-dashed')}>
+    <Card className={cn('flex flex-col', !premium && 'border-dashed')}>
       <CardHeader>
         <div className="flex min-w-0 flex-col gap-1">
-          <CardTitle className="flex items-center gap-2 leading-snug">
+          <CardTitle className="flex items-center gap-2">
             {s.name}
             {!premium && <Lock className="size-3.5 text-muted-foreground" />}
           </CardTitle>
@@ -46,37 +43,14 @@ function StrategyCard({ s, premium, onOpen }) {
               </Hint>
             ))}
         </div>
-        {s.lessons.length > 0 && <div className="text-[11px] text-muted-foreground">
+        <div className="text-[11px] text-muted-foreground">
           From the course: {s.lessons.join(' · ')}
-        </div>}
-        {premium && (
-          <div className="flex flex-col gap-2">
-            <span className="text-xs font-medium">Positive historical matches</span>
-            <div className="flex flex-wrap gap-1.5">
-              {s.fits?.map((fit) => (
-                <Tooltip key={`${fit.symbol}-${fit.interval}`}>
-                  <TooltipTrigger asChild>
-                    <Button variant="outline" size="sm" className="font-mono" onClick={() => onOpen({ id: s.id, fit })}>
-                      {fit.symbol} · {getDisplayLabel(fit.interval)}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    <p>{fit.start} to {fit.end} · {fit.trades} completed {fit.unit === 'r' ? 'trades' : 'selections'}</p>
-                    <p>Average after costs {fit.unit === 'r' ? fmtR(fit.mean) : fmtPct(fit.mean * 100, 2)}</p>
-                    {fit.excess != null && <p>{(fit.excess * 100).toFixed(2)} points above the matched basket</p>}
-                    <p>{s.research_chart ? 'Monthly ranking · Six-month hold' : 'Daily study using strategy defaults'}</p>
-                  </TooltipContent>
-                </Tooltip>
-              ))}
-              {!s.fits?.length && <span className="text-xs text-muted-foreground">No symbol met the study criteria.</span>}
-            </div>
-          </div>
-        )}
+        </div>
       </CardContent>
       <CardFooter>
         {premium ? (
-          <Button size="sm" onClick={() => onOpen({ id: s.id, fit: s.fits?.[0] })}>
-            {s.research_chart ? 'Open research chart' : 'Open on chart'}
+          <Button size="sm" onClick={() => onOpen(s.id)}>
+            Open on chart
           </Button>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
@@ -94,13 +68,13 @@ function StrategyCard({ s, premium, onOpen }) {
 /** Premium strategies: the catalogue (locked for free users) and, for premium users, the analysis workspace. */
 export default function PremiumPage({ onBack }) {
   const [state, setState] = useState({ status: 'loading' });
-  const [selection, setSelection] = useState(null);
+  const [openId, setOpenId] = useState(null);
 
   const load = useCallback(async () => {
     setState({ status: 'loading' });
     try {
       const data = await getPremiumStrategies();
-      setState({ status: 'ok', premium: Boolean(data.premium), strategies: data.strategies || [], study: data.fit_study });
+      setState({ status: 'ok', premium: Boolean(data.premium), strategies: data.strategies || [] });
     } catch (err) {
       setState({ status: 'error', message: err?.message || 'Could not load premium strategies.' });
     }
@@ -110,20 +84,12 @@ export default function PremiumPage({ onBack }) {
     load();
   }, [load]);
 
-  if (state.status === 'ok' && state.premium && selection) {
-    const strategy = state.strategies.find((s) => s.id === selection.id);
-    const onClose = () => setSelection(null);
-    return (
-      <Suspense fallback={<ViewFallback />}>
-        {strategy.research_chart
-          ? <RelativeStrengthWorkspace strategy={strategy} symbol={selection.fit.symbol} onBack={onClose} />
-          : <PremiumWorkspace strategies={state.strategies.filter((s) => !s.research_chart)} initialId={selection.id} initialFit={selection.fit} onBack={onClose} />}
-      </Suspense>
-    );
+  if (state.status === 'ok' && state.premium && openId) {
+    return <PremiumWorkspace strategies={state.strategies} initialId={openId} onBack={() => setOpenId(null)} />;
   }
 
   return (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1800px] flex-col gap-6 p-3 sm:p-4 md:p-6">
+    <div className="flex flex-col gap-6 p-4 md:p-6">
       <div className="flex flex-col gap-3">
         {onBack && (
           <Button variant="ghost" size="sm" onClick={onBack} className="-ml-2 w-fit">
@@ -132,7 +98,7 @@ export default function PremiumPage({ onBack }) {
         )}
         <PageHeader
           title="Premium strategies"
-          description="Explore rule-based smart money zones, estimated volume profiles and confluence. Review each symbol’s indicators, entry rules and simulated results before evaluating a strategy."
+          description="Smart money zones, volume profile levels and confluence from the Traders Helping Traders course. Each one can show its win ratio on any stock before you use it."
           actions={
             state.status === 'ok' ? (
               <Hint id="premium_plan" asChild>
@@ -145,7 +111,7 @@ export default function PremiumPage({ onBack }) {
         />
       </div>
 
-      {state.status === 'loading' && <div role="status" aria-label="Loading premium strategies" aria-busy="true"><SkeletonCards count={3} className="grid-cols-1 md:grid-cols-2 xl:grid-cols-3 [&>div]:h-64" /></div>}
+      {state.status === 'loading' && <SkeletonCards count={3} className="md:grid-cols-2 xl:grid-cols-3" />}
       {state.status === 'error' && (
         <Card>
           <ErrorState description={state.message} onRetry={load} />
@@ -161,18 +127,11 @@ export default function PremiumPage({ onBack }) {
               </CardContent>
             </Card>
           )}
-          {state.study && (
-            <p className="text-xs text-muted-foreground">
-              Daily study from {state.study.start} · At least {state.study.minimum_trades} completed observations and positive results in both chronological halves.
-              Relative strength also had to beat the matched basket in both halves.
-            </p>
-          )}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             {state.strategies.map((s) => (
-              <StrategyCard key={s.id} s={s} premium={state.premium} onOpen={setSelection} />
+              <StrategyCard key={s.id} s={s} premium={state.premium} onOpen={setOpenId} />
             ))}
           </div>
-          {state.strategies.length === 0 && <Card><EmptyState title="No strategies available" description="The strategy catalogue is temporarily empty. Please try again." action={<Button variant="outline" size="sm" onClick={load}>Try again</Button>} /></Card>}
         </>
       )}
     </div>
