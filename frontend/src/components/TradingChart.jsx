@@ -3,7 +3,7 @@ import { ChevronDown, ChevronUp, FlaskConical, Maximize2, RotateCw, SlidersHoriz
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Hint, SkeletonChart } from '@/components/shared';
+import { ChartLoading, EmptyState, Hint } from '@/components/shared';
 import { PeriodSelector, IntervalSelector, CandleStyleSelector } from '@/components/shared/ChartControls';
 import { getPeriodRule } from '@/lib/chartIntervals';
 import { tradeFocusRange } from '@/lib/chartData';
@@ -105,40 +105,35 @@ export default function TradingChart({
 
   const { actions } = chart;
   const hasCandles = candles.length > 0;
-  const noData = historyData && !hasCandles && !session.liveOnly;
   const openModal = (tab) => onOpenIndicatorModal?.({ period: currentPeriod, interval: currentInterval, onChangeTimeframe: onPeriodChange, candles, symbol, tab });
 
   const overlay = !hasCandles ? (
     <div className="absolute inset-0 z-20 p-3">
       {session.liveOnly ? (
-        <div className="flex h-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-6 text-center">
-          <p className="text-sm font-medium">Building {currentInterval} candles from live ticks…</p>
-          <p className="max-w-sm text-[13px] text-muted-foreground">
-            {liveConnected ? 'The chart fills in as trades arrive.' : 'Waiting for the live feed. Seconds candles only exist while the market is open.'}
-          </p>
-        </div>
+        <ChartLoading
+          className="h-full"
+          title={`Waiting for ${currentInterval} candles`}
+          description={liveConnected ? 'The chart fills in as live trades arrive.' : 'Waiting for the live feed. Seconds candles build while the market is open.'}
+        />
+      ) : loading ? (
+        <ChartLoading className="h-full" title={`Loading ${symbol} chart`} description="Preparing price history and indicators…" />
       ) : (
-        <>
-          <SkeletonChart className="h-full" />
-          {noData && !loading && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center">
-              <p className="text-sm font-medium">No chart data</p>
-              <p className="max-w-xs text-[13px] text-muted-foreground">Couldn&apos;t load candles for {symbol}. Retrying automatically.</p>
-              {onPeriodChange && (
-                <Button variant="outline" size="sm" onClick={handleRetry} className="mt-1">
-                  <RotateCw />
-                  Retry
-                </Button>
-              )}
-            </div>
+        <EmptyState
+          className="h-full rounded-lg border border-dashed bg-muted/20"
+          title="No chart data available"
+          description={`Price history for ${symbol} is unavailable for this range. Try another interval or reload the chart.`}
+          action={onPeriodChange && (
+            <Button variant="outline" size="sm" onClick={handleRetry}>
+              <RotateCw /> Reload chart
+            </Button>
           )}
-        </>
+        />
       )}
     </div>
   ) : null;
 
   return (
-    <Card className="overflow-hidden">
+    <Card className="min-w-0 overflow-hidden">
       <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
         <PeriodSelector value={currentPeriod} onChange={handlePeriod} restrictions={restrictions} />
         <IntervalSelector
@@ -212,6 +207,7 @@ export default function TradingChart({
         highlightTrade={highlightTrade}
         focusRequest={focusRequest}
         compare={compare}
+        period={currentPeriod}
         loading={loading}
         overlay={overlay}
         onToggleIndicator={actions.toggleIndicatorVisible}

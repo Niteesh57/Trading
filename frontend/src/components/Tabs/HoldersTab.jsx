@@ -25,12 +25,16 @@ export default function HoldersTab({ holdersData, loading }) {
   const maxPct = useMemo(() => Math.max(0, ...institutional.map((i) => pctHeld(i) || 0)), [institutional]);
   const showChange = useMemo(() => institutional.some((i) => holderChange(i) != null), [institutional]);
 
-  if (loading || !holdersData) {
+  if (loading) {
     return (
-      <Card className="p-5">
+      <Card role="status" aria-label="Loading ownership data" aria-busy="true" className="p-5">
         <SkeletonRows rows={6} />
       </Card>
     );
+  }
+
+  if (!holdersData) {
+    return <Card><EmptyState title="Ownership data unavailable" description="Holdings could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   return (

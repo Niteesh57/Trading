@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+﻿import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { HistogramSeries, createSeriesMarkers, LineStyle } from 'lightweight-charts';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import { formatCurrency, formatVolume, formatLegendDate } from '@/utils/formatte
 import { buildMainData, hollowBar, mainSeriesColors, mainSeriesOptions, mainSeriesType } from './chartSeries';
 import { measurePanes, readCrosshairValues, syncIndicatorSeries } from './indicatorSeries';
 import { createCompareStore, syncCompareSeries } from './compareSeries';
+import RangeReturn from './RangeReturn';
 import { IndicatorLegendRow } from './IndicatorLegend';
 import { useLwChart } from './useLwChart';
 
@@ -52,6 +53,7 @@ const ChartCanvas = forwardRef(function ChartCanvas(
     highlightTrade = null,
     focusRequest = null,
     compare = null,
+    period = null,
     loading = false,
     overlay = null,
     className,
@@ -327,7 +329,6 @@ const ChartCanvas = forwardRef(function ChartCanvas(
       if (frame) cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         frame = null;
-        measure();
         const main = mainRef.current;
         if (!param.time || !param.seriesData || param.seriesData.size === 0 || !main) {
           setHover(null);
@@ -356,7 +357,7 @@ const ChartCanvas = forwardRef(function ChartCanvas(
         // chart removed
       }
     };
-  }, [chart, measure]);
+  }, [chart]);
 
   /* ── live bar → price series (called per tick by the parent) ─────── */
   useImperativeHandle(
@@ -427,11 +428,12 @@ const ChartCanvas = forwardRef(function ChartCanvas(
   );
 
   return (
-    <div ref={hostRef} className={cn('relative w-full', className)}>
-      <div ref={containerRef} className={cn('w-full', heightClass, !candles.length && 'invisible')} />
+    <div ref={hostRef} aria-busy={loading} className={cn('relative min-w-0 w-full overflow-hidden', className)}>
+      <div ref={containerRef} className={cn('min-w-0 w-full', heightClass, !candles.length && 'invisible')} />
 
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
         <div className="absolute top-2 left-3 flex max-w-[calc(100%-5rem)] flex-col items-start gap-1">
+          {period && !liveOnly && <RangeReturn candles={candles} period={period} />}
           {shown && (
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md bg-card/85 px-2 py-1 text-[11px]">
               <span className="font-mono text-muted-foreground tabular-nums">{formatLegendDate(shown.time)}</span>
@@ -472,7 +474,7 @@ const ChartCanvas = forwardRef(function ChartCanvas(
       </div>
 
       {loading && candles.length > 0 && (
-        <div className="absolute top-2 right-3 z-10 flex items-center gap-2 rounded-md border bg-popover px-2 py-1 text-[11px] text-muted-foreground shadow-float">
+        <div role="status" className="pointer-events-none absolute right-3 bottom-9 z-10 flex items-center gap-2 rounded-md border bg-popover px-2 py-1 text-[11px] text-muted-foreground shadow-float">
           <Spinner className="size-3" />
           Updating
         </div>

@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { BarChart2, Info, Layers, Table as TableIcon } from 'lucide-react';
 import { formatCurrency, formatVolume } from '@/utils/formatters';
-import { EmptyState, Hint, Metric, MetricGrid, SkeletonChart, SkeletonPanel, SkeletonRows } from '@/components/shared';
+import { ChartLoading, EmptyState, Hint, Metric, MetricGrid, SkeletonPanel, SkeletonRows } from '@/components/shared';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -112,9 +112,9 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
     return { filteredCalls: fc, filteredPuts: fp, sortedStrikes: buildStrikeRows(fc, fp) };
   }, [calls, puts, strikeFilter, effectiveSpotPrice]);
 
-  if (loading || !optionsData) {
+  if (loading) {
     return (
-      <div className="flex flex-col gap-4">
+      <div role="status" aria-label="Loading options data" aria-busy="true" className="flex flex-col gap-4">
         <SkeletonPanel />
         <Card>
           <CardContent className="pt-5">
@@ -123,6 +123,10 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
         </Card>
       </div>
     );
+  }
+
+  if (!optionsData) {
+    return <Card><EmptyState icon={Info} title="Options data unavailable" description="The option chain could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   if (!optionsData.has_options) {
@@ -227,7 +231,7 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
       </Card>
 
       {showGraphs && (
-        <Suspense fallback={<SkeletonChart />}>
+        <Suspense fallback={<ChartLoading title="Preparing options charts" description="Loading open interest, volume and volatility views…" className="h-[320px] sm:h-[450px]" />}>
           <OptionsGraphs
             calls={calls}
             puts={puts}

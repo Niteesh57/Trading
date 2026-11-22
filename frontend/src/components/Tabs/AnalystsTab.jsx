@@ -23,15 +23,19 @@ function actionVariant(action = '') {
 }
 
 export default function AnalystsTab({ analystData, currentPrice, loading }) {
-  if (loading || !analystData) {
+  if (loading) {
     return (
-      <div className="flex flex-col gap-4">
+      <div role="status" aria-label="Loading analyst data" aria-busy="true" className="flex flex-col gap-4">
         <SkeletonPanel />
         <Card className="p-5">
           <SkeletonRows rows={5} />
         </Card>
       </div>
     );
+  }
+
+  if (!analystData) {
+    return <Card><EmptyState title="Analyst data unavailable" description="Coverage could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   const { price_targets = {}, recommendations = [], upgrades_downgrades = [] } = analystData;

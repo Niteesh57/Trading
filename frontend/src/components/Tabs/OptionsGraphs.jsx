@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Activity, BarChart2, Layers, Target } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
+import { EmptyState } from '@/components/shared';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import {
   buildStrikeRows,
@@ -146,6 +147,10 @@ export default function OptionsGraphs({ calls = [], puts = [], currentPrice = 10
     strikeCountSlider,
     onStrikeCountChange: setStrikeCountSlider,
   };
+
+  if (!strikesData.length) {
+    return <Card><EmptyState title="No options chart data" description="There are no contracts available for this expiration. Choose another expiration to view its charts." /></Card>;
+  }
 
   return (
     <Tabs value={activeGraph} onValueChange={setActiveGraph} className="gap-4">

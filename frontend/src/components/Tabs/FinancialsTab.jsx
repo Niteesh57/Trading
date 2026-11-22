@@ -163,11 +163,11 @@ export default function FinancialsTab({ financials, loading }) {
     }
   }, [statementType, timeframe, comparisonMode]);
 
-  if (loading || !financials) {
+  if (loading) {
     return (
-      <div className="flex flex-col gap-4">
+      <div role="status" aria-label="Loading financial statements" aria-busy="true" className="flex flex-col gap-4">
         <div className="flex flex-wrap justify-between gap-3">
-          <Skeleton className="h-8 w-80" />
+          <Skeleton className="h-8 w-80 max-w-full" />
           <Skeleton className="h-8 w-48" />
         </div>
         <Card className="p-5">
@@ -175,6 +175,10 @@ export default function FinancialsTab({ financials, loading }) {
         </Card>
       </div>
     );
+  }
+
+  if (!financials) {
+    return <Card><EmptyState title="Financial statements unavailable" description="Statements could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   const currentStatement = financials[statementType]?.[timeframe] || { periods: [], metrics: [] };

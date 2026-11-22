@@ -61,4 +61,6 @@ export default {
   insights_thesis: { title: 'Bull and bear case', body: 'Main reasons the stock could do well (bull) or badly (bear), written by a Morningstar analyst.' },
   insights_reports: { title: 'Research reports', body: 'Recent analyst reports from research providers, with title, type and date.' },
   insights_developments: { title: 'Significant developments', body: 'Recent company news that Yahoo flags as potentially important.' },
+
+  week52_change: { title: '52-week change', body: 'Price change over the last 52 weeks, with the S&P 500\u2019s change over the same period for comparison. Source: Yahoo Finance.' },
 };
