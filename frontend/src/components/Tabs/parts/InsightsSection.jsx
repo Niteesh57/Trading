@@ -442,7 +442,7 @@ export default function InsightsSection({ symbol, currentPrice }) {
   const data = ready ? state.data : null;
 
   return (
-    <Card>
+    <Card data-assistant-target="insights" aria-busy={!ready}>
       <CardHeader>
         <CardTitle>
           <span className="inline-flex items-center gap-2">

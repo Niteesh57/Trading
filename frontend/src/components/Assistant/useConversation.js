@@ -2,6 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { getAssistantHistory, sendAssistantTurn, finishAssistantTurn, saveAssistantVoice } from '@/services/api';
 import { executeAction, loadCatalog, snapshot } from './workspace';
 import { currentSurface, useAssistantSurfaces } from './surfaces';
+import { inspectWorkspace } from './inspection';
+import { pageLocation } from './page';
 
 function locationKey(ws, includeFilters = true) {
   const filters = includeFilters ? ws.controls.filter(c => c.id.startsWith(ws.view + '.') && !c.id.includes('.controls'))
@@ -39,6 +41,9 @@ export function useConversation(app) {
   const [backendVoice, setBackendVoice] = useState({});
   const voiceRevision = useRef(0);
   const structuredReadings = useRef(false);
+  const guidedReadings = useRef(false);
+  const chartKnowledge = useRef(false);
+  const stockReports = useRef(false);
   const [status, setStatus] = useState('');
   const [error, setError] = useState('');
   const [retryStage, setRetryStage] = useState('');
@@ -59,6 +64,9 @@ export function useConversation(app) {
       controller.signal.throwIfAborted();
       setConfigured(data.configured);
       structuredReadings.current = data.structured_readings === true;
+      guidedReadings.current = data.guided_readings === true;
+      chartKnowledge.current = data.chart_knowledge === true;
+      stockReports.current = data.stock_reports === true;
       if (!before && revision === voiceRevision.current) setBackendVoice(data.voice || {});
       setTurns(current => before ? [...data.turns, ...current] : data.turns);
       setOlder(data.older);
@@ -99,7 +107,13 @@ export function useConversation(app) {
         }
         setStatus('Reviewing your request');
         const context = { ...job.context, page: { ...job.context.page } };
+        if (guidedReadings.current) {
+          context.guided = true;
+          context.stock_list = Boolean(currentSurface(registry, context.view).stocks);
+        }
         if (!structuredReadings.current) delete context.page.quote;
+        if (chartKnowledge.current) context.chart_knowledge = true;
+        if (stockReports.current) context.stock_reports = true;
         const response = await sendAssistantTurn({ request_id: job.id, message: job.message, workspace: context }, signal);
         signal.throwIfAborted();
         show(response.turn);
@@ -115,8 +129,8 @@ export function useConversation(app) {
             results.push({ ok: false, text: 'Skipped this step because the preceding workspace change did not complete.' });
             continue;
           }
-          const changesPage = ['chart', 'navigate', 'set_control', 'show_section'].includes(action.kind) || ['apply', 'remove'].includes(action.mode);
-          setStatus(action.kind === 'strategy' ? 'Checking the strategy' : action.kind === 'read_workspace' ? 'Reading the page' : 'Updating the workspace');
+          const changesPage = ['chart', 'navigate', 'set_control', 'show_section'].includes(action.kind) || action.topic === 'events' || ['apply', 'remove'].includes(action.mode);
+          setStatus(action.kind === 'chart_knowledge' ? 'Reading the chart rules' : action.kind === 'strategy' ? 'Checking the strategy' : action.kind === 'read_workspace' ? 'Reading the page' : 'Updating the workspace');
           try {
             const context = workspace();
             if (expected !== locationKey(context, includeFilters)) throw new Error('The workspace changed while I was working. Please repeat the request in the current view.');
@@ -126,7 +140,9 @@ export function useConversation(app) {
               if (!ready) throw new Error('The ' + context.view + ' page is still loading its data.');
               if (latest.current.view !== context.view || latest.current.symbol !== context.chart_symbol) throw new Error('The page changed before I could read it.');
             }
-            const outcome = await executeAction(action, latest.current, context, job.catalog, registry, signal);
+            const outcome = ['inspect', 'chart_knowledge'].includes(action.kind)
+              ? await inspectWorkspace(action, () => latest.current, registry, signal, waitFor)
+              : await executeAction(action, latest.current, context, job.catalog, registry, signal);
             if (action.kind === 'navigate') {
               const arrived = await waitFor(() => latest.current.view === action.view &&
                 (!action.symbol || latest.current.symbol === action.symbol) &&
@@ -134,6 +150,7 @@ export function useConversation(app) {
               if (!arrived) throw new Error('The dashboard did not reach the requested page.');
             }
             const result = typeof outcome === 'string' ? { text: outcome } : outcome;
+            if (guidedReadings.current && ['navigate', 'show_section'].includes(action.kind)) result.page = pageLocation(latest.current);
             if (!structuredReadings.current) delete result.page;
             if (changesPage) {
               await new Promise(resolve => setTimeout(resolve, 0));

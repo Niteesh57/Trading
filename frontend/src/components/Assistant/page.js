@@ -27,6 +27,23 @@ function sections(root) {
   return found;
 }
 
+export function targetNode(view, id) {
+  const root = researchRoot(view);
+  if (!root || !id) return null;
+  const node = [...root.querySelectorAll('[data-assistant-target]')].find(el => el.dataset.assistantTarget === id && el.getClientRects().length);
+  if (node) return node;
+  if (id.startsWith('heading_')) {
+    const heading = sections(root).get(id)?.node;
+    return heading?.closest('[data-slot="card"],section') || heading;
+  }
+  return null;
+}
+
+export function pageLocation(app) {
+  return { view: app.view, tab: app.tab || null, title: titles[app.view] || app.view,
+    symbol: ['chart', 'ticker'].includes(app.view) ? app.symbol : null };
+}
+
 export function revealSection(view, id) {
   const found = sections(researchRoot(view)).get(id);
   if (!found) throw new Error('That section is no longer on this page.');
@@ -34,11 +51,16 @@ export function revealSection(view, id) {
   return 'Scrolled to ' + found.name + '.';
 }
 
-export function calendarDay(day, rows) {
+export function eventTarget(event) {
+  return event.event_id == null ? undefined : 'event_' + String(event.event_id).slice(0, 110);
+}
+
+export function calendarDay(day, rows, guided = false) {
   return { day, count: rows.length, events: rows.slice(0, 24).map(row => {
     const d = row.details || {};
     return {
       title: clean(row.title || row.company_name || row.event_type, 320), kind: clean(row.event_type, 180),
+      ...(guided && { target: eventTarget(row) }),
       symbol: clean(row.ticker, 180), time: clean(row.event_time, 180),
       impact: clean(row.impact ?? row.importance ?? d.impact ?? d.importance, 180),
       actual: clean(d.actual ?? d.reported_eps, 180), forecast: clean(d.expected ?? d.eps_estimate, 180),

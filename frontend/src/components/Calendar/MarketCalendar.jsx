@@ -68,6 +68,7 @@ export default function MarketCalendar({ onSelectStock }) {
   useEffect(() => {
     if (!loading && viewMode === 'day' && !hasAutoScrolledRef.current) {
       const t = setTimeout(() => {
+        if (hasAutoScrolledRef.current) return;
         scrollToCurrentUSTime(true);
         hasAutoScrolledRef.current = true;
       }, 300);
@@ -162,8 +163,16 @@ export default function MarketCalendar({ onSelectStock }) {
       search: field(searchQuery, null, setSearchQuery),
       category: field(activeCategories.join(',') || 'all', Object.keys(categoryCounts), c => setActiveCategories(c === 'all' ? [] : [c])),
     },
-    pageData: () => ({ calendar: !loading && !loadError && calendarData?.days?.[selectedDate]
-      ? calendarDay(selectedDate, dayEvents) : null }),
+    pageData: (guided = false) => {
+      if (guided) {
+        // A narrated event owns the timeline position, including while its initial clock scroll is pending.
+        hasAutoScrolledRef.current = true;
+        const timeline = scheduleContainerRef.current;
+        timeline?.scrollTo({ top: timeline.scrollTop, behavior: 'instant' });
+      }
+      return { calendar: !loading && !loadError && calendarData?.days?.[selectedDate]
+        ? calendarDay(selectedDate, dayEvents, guided) : null };
+    },
     read: () => {
       if (loading || loadError) return 'Calendar events are currently unavailable.';
       const events = viewMode === 'day' ? dayEvents : applyFilters(calendarData?.all_events || []);
@@ -326,7 +335,7 @@ export default function MarketCalendar({ onSelectStock }) {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Card className="min-w-0 overflow-hidden">
+        <Card data-assistant-target="events" aria-busy={loading} className="min-w-0 overflow-hidden">
           {loading ? (
             <SkeletonRows rows={8} className="p-5" />
           ) : loadError && !calendarData ? (

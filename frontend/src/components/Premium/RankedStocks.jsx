@@ -15,6 +15,7 @@ export default function RankedStocks({ strategy, result, onBack, onRetry, onOpen
   const { run, rows = [], interval = '1d' } = result?.data || {};
   const openSymbol = (symbol) => onOpenSymbol(symbol, interval);
   useAssistantSurface('premium.rankings', {
+    stocks: () => !result?.data && !result?.error ? null : rows,
     context: { active_strategy: 'premium_' + strategy.id },
     controls: { stock: field('', rows.map(r => r.symbol), openSymbol) },
     read: () => run ? `${strategy.name}, ${run.window_start} to ${run.as_of}. ` +
@@ -22,7 +23,7 @@ export default function RankedStocks({ strategy, result, onBack, onRetry, onOpen
       'A published ranking is unavailable.',
   });
   return (
-    <div className="flex flex-col gap-4 p-4 md:p-6">
+    <div data-assistant-target="stocks" className="flex flex-col gap-4 p-4 md:p-6">
       <Button variant="ghost" size="sm" className="w-fit" onClick={onBack}><ArrowLeft /> All Premium strategies</Button>
       <PageHeader title={strategy.name} description="Top 50 stocks by simulated daily net return after costs. Choose a ticker to open its chart." />
       {!result?.data && !result?.error && <SkeletonCards count={1} />}
@@ -55,7 +56,7 @@ export default function RankedStocks({ strategy, result, onBack, onRetry, onOpen
                   </TableHeader>
                   <TableBody>
                     {rows.map((row) => (
-                      <TableRow key={row.symbol}>
+                      <TableRow key={row.symbol} data-assistant-target={'stock_' + row.symbol}>
                         <TableCell>
                           <Button variant="link" size="sm" className="h-auto p-0 font-mono font-semibold" onClick={() => openSymbol(row.symbol)}>
                             {row.rank}. {row.symbol}

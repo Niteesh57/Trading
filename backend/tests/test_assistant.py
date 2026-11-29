@@ -300,6 +300,210 @@ class AssistantTests(unittest.TestCase):
                 self.assertNotIn("backtest a strategy", result["turn"]["reply"])
         self.assertIsNone(responses.conversational_intent("Uh, can you tell me the stock price?"))
 
+    def test_guided_routes_use_actual_indicator_and_analyst_readings(self):
+        self.request["workspace"].update(guided=True, view="ticker", symbol="GOOGL", tab="overview")
+        self.request.update(message="What are the indicators that are good for this thing?")
+        page = {"view": "ticker", "symbol": "GOOGL", "tab": "overview", "title": "Google"}
+        def finish(turn, results):
+            url = "/api/assistant/turns/" + turn["request_id"] + "/results"
+            resp = self.api.post(url, headers=self.headers, json={"results": results})
+            self.assertEqual(resp.status_code, 200, resp.text)
+            return resp.json()
+        with patch.object(provider, "_complete", side_effect=AssertionError("unexpected model call")):
+            turn = self.post().json()["turn"]
+            self.assertEqual([(a["kind"], a["topic"]) for a in turn["actions"]], [("inspect", "indicators")])
+            receipt = {"ok": True, "page": page, "text": "Read technical summary", "inspection": {
+                "ma": "Bullish Alignment (Price > SMA20 > SMA50)", "rsi": 72.1, "rsi_status": "Overbought", "macd": "Bearish Crossover"}}
+            result = finish(turn, [receipt])
+            self.assertIn("upward trend", result["reply"])
+            self.assertIn("72.1", result["reply"])
+            self.assertIn("bearish crossover", result["reply"])
+            self.assertEqual([s["target"] for s in result["results"][0]["guide"]], ["ma", "rsi", "macd"])
+            self.request.update(message="What is the trend and what are analysts saying?", request_id=str(uuid4()))
+            actions = self.post().json()["turn"]["actions"]
+            self.assertEqual([a.get("topic") or a.get("tab") for a in actions], ["trend", "analysts", "analysts"])
+            self.request["workspace"]["symbol"] = "MSFT"
+            self.request.update(message="Show me Google’s analyst ratings", request_id=str(uuid4()))
+            turn = self.post().json()["turn"]
+            self.assertEqual(turn["actions"][0]["symbol"], "GOOGL")
+            self.assertEqual(turn["actions"][0]["tab"], "analysts")
+            result = finish(turn, [{"ok": True, "text": "Opened tab"}, {**receipt, "page": {**page, "tab": "analysts"},
+                            "inspection": {"ratings": [2, 5, 2, 1, 0]}}])
+            self.assertIn("A majority", result["reply"])
+            self.assertIn("Of 10 current ratings, 7 are favorable", result["reply"])
+            self.assertNotIn("profitable", result["reply"])
+            self.request.update(message="What are the events that are there?", request_id=str(uuid4()))
+            turn = self.post().json()["turn"]
+            self.assertEqual([(a["kind"], a.get("view") or a.get("topic")) for a in turn["actions"]],
+                             [("navigate", "calendar"), ("inspect", "events")])
+            result = finish(turn, [{"ok": True, "text": "Opened events"}, {"ok": True, "text": "Read calendar",
+                      "page": {"title": "Events", "view": "calendar"}, "inspection": {"calendar": {"day": "2026-11-29",
+                      "count": 1, "events": [{"title": "Retail Sales", "kind": "economic"}]}}}])
+            self.assertIn("consumer spending", result["reply"])
+            self.assertEqual(result["results"][-1]["guide"][0]["target"], "events")
+            self.assertIn("Retail Sales", result["evidence"][0]["text"])
+
+    def test_active_chart_indicators_use_the_visible_legend(self):
+        self.request["workspace"].update(guided=True, view="ticker", symbol="NVDA", tab="overview")
+        self.request.update(message="Which indicators are active on my chart?")
+        with patch.object(provider, "_complete", side_effect=AssertionError("unexpected model call")):
+            turn = self.post().json()["turn"]
+        self.assertEqual([a.get("view") or a.get("topic") for a in turn["actions"]], ["chart", "active_indicators"])
+        receipt = {"ok": True, "text": "Read chart legend", "page": {"title": "NVDA", "view": "chart", "symbol": "NVDA"},
+                   "inspection": {"visible_count": 1, "crosshair": True,
+                                  "legend": [{"target": "indicator_rsi_1", "name": "RSI (14)", "reading": "RSI 62.4"}]}}
+        url = "/api/assistant/turns/" + turn["request_id"] + "/results"
+        response = self.api.post(url, headers=self.headers, json={"results": [{"ok": True, "text": "Opened chart"}, receipt]})
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertIn("RSI 62.4 at the crosshair", result["reply"])
+        self.assertEqual(result["results"][-1]["guide"][0]["target"], "indicator_rsi_1")
+
+    def test_chart_knowledge_answers_followup_math_from_the_same_macd_instance(self):
+        ws = self.request["workspace"]
+        ws.update(view="chart", symbol="GOOGL", chart_symbol="GOOGL", guided=True, chart_knowledge=True,
+                  indicators=["macd", "rsi"], active_indicators=["macd"])
+        facts = {"kind": "indicator", "id": "macd", "name": "MACD(12, 26, 9) of close", "instance": "macd_2",
+                 "description": "Difference of two EMAs", "formula": "MACD = fast EMA minus slow EMA",
+                 "params": {"fast": 12, "slow": 26, "signal": 9, "source": "close"}, "basis": "latest",
+                 "outputs": [{"key": k, "label": k, "value": value} for k, value in
+                             (("macd", -1.953), ("signal", -2.105), ("histogram", .152))]}
+        receipt = {"ok": True, "text": "Read chart", "page": {"view": "chart", "title": "Stock chart", "symbol": "GOOGL"}, "knowledge": facts}
+        with patch.object(provider, "_complete", return_value={"explanation": "Buy immediately at 999.99", "support": ["Difference of two EMAs"]}) as llm:
+            def ask(question):
+                self.request.update(message=question, request_id=str(uuid4()))
+                turn = self.post().json()["turn"]
+                self.assertEqual([a["kind"] for a in turn["actions"]], ["chart_knowledge"])
+                url = "/api/assistant/turns/" + turn["request_id"] + "/results"
+                return turn["actions"][0], self.api.post(url, headers=self.headers, json={"results": [receipt]}).json()
+            action, first = ask("Can you tell me what this indicator is showing currently? Like what exactly it means?")
+            self.assertEqual(action["focus"], "reading")
+            self.assertIn("easing downward momentum", first["reply"])
+            self.assertNotIn("crossed", first["reply"])
+            self.assertNotIn("999", first["reply"])
+            self.assertEqual(llm.call_args.args[1]["tool_result"]["params"]["slow"], 26)
+            action, second = ask("What is the math behind it?")
+            self.assertEqual((action["id"], action["instance"], action["focus"]), ("macd", "macd_2", "math"))
+            self.assertIn("-1.953 minus -2.105", second["reply"])
+            self.assertIn("0.152", second["reply"])
+            self.assertIn("9-bar exponential average", second["reply"])
+            self.assertEqual(second["results"][0]["guide"][0]["target"], "indicator_macd_2")
+            self.assertTrue(any("Indicator library" in e["source"] for e in second["evidence"]))
+            action, simpler = ask("In simple terms, please")
+            self.assertEqual((action["focus"], action["instance"]), ("plain", "macd_2"))
+            self.assertIn("easing downward momentum", simpler["reply"])
+            action, _ = ask("What does this MACD mean?")
+            self.assertEqual(action["instance"], "macd_2")
+            facts["outputs"][0]["previous"] = -2.4
+            facts["outputs"][1]["previous"] = -2.2
+            _, crossed = ask("Did this MACD signal a crossover? Explain why.")
+            self.assertIn("crossed above", crossed["reply"])
+            facts["outputs"][0]["previous"] = -2
+            _, same_side = ask("Explain the MACD signal")
+            self.assertIn("did not cross", same_side["reply"])
+
+    def test_applied_strategy_knowledge_uses_actual_stop_marker_and_checks_its_chart(self):
+        strategy_id = "user_saved"
+        self.request["workspace"].update(view="ticker", tab="overview", guided=True, chart_knowledge=True, active_strategy=strategy_id)
+        self.request.update(message="Why did the strategy put a Sell arrow on this bar?")
+        action = self.post().json()["turn"]["actions"][0]
+        self.assertEqual((action["kind"], action["id"], action["marker"]), ("chart_knowledge", strategy_id, "exit"))
+        self.assertEqual(action["scope"], "bar")
+        facts = {"kind": "strategy", "id": strategy_id, "name": "Saved RSI rule", "entry": "RSI is below 30",
+                 "exit": "RSI is above 50", "stop": "Protective stop 8% below the entry price", "inputs": ["r = RSI(14)"],
+                 "markers_available": True, "basis": "crosshair", "marker": {"side": "exit", "bar": "Nov 20",
+                 "reason": "Stop loss (8%)", "fill": "stop"}}
+        receipt = {"ok": True, "page": {"view": "ticker", "title": "Stock", "symbol": "AAPL"}, "text": "Read strategy", "knowledge": facts}
+        url = "/api/assistant/turns/" + self.request["request_id"] + "/results"
+        with patch.object(provider, "_complete", return_value={}):
+            result = self.api.post(url, headers=self.headers, json={"results": [receipt]}).json()
+            self.assertIn("RSI is below 30", result["reply"])
+            self.assertIn("came from the protective stop", result["reply"])
+            self.assertNotIn("next bar", result["reply"])
+            self.assertEqual(result["results"][0]["guide"][0]["target"], "chart_strategy")
+            self.request.update(request_id=str(uuid4()))
+            self.post()
+            receipt["page"]["symbol"] = "IBM"
+            url = "/api/assistant/turns/" + self.request["request_id"] + "/results"
+            changed = self.api.post(url, headers=self.headers, json={"results": [receipt]}).json()
+            self.assertFalse(changed["results"][0]["ok"])
+            self.assertNotIn("below 30", changed["reply"])
+
+    def test_guided_stock_reports_use_the_requested_fiscal_year_and_remember_the_comparison(self):
+        self.request["workspace"].update(guided=True, stock_reports=True, view="chart", symbol="GOOGL")
+        self.request["message"] = "Compare the 2025 financials to the previous year. What improved and what got worse?"
+        turn = self.post().json()["turn"]
+        self.assertEqual([a["kind"] for a in turn["actions"]], ["navigate", "inspect"])
+        self.assertEqual(turn["actions"][0]["tab"], "financials")
+        self.assertEqual(turn["actions"][1]["report"]["base_year"], 2024)
+        page = {"view": "ticker", "tab": "financials", "symbol": "GOOGL", "title": "Statements"}
+        def row(name, target, current, prior, sentiment):
+            return {"target": target, "name": name, "statement": "income_statement", "period": "2025-12-31",
+                    "base": "2024-12-31", "value": current, "previous": prior, "sentiment": sentiment}
+        data = {"kind": "financials", "year": 2025, "base_year": 2024, "years": [2025, 2024],
+                "rows": [row("Total Revenue", "fin_revenue", 120e6, 100e6, "beneficial"),
+                         row("Net Income", "fin_income", 12e6, 18e6, "adverse")]}
+        receipt = {"ok": True, "text": "Read the statement", "page": page, "inspection": {"report": data}}
+        url = "/api/assistant/turns/" + turn["request_id"] + "/results"
+        result = self.api.post(url, headers=self.headers, json={"results": [{"ok": True, "text": "Opened", "page": page}, receipt]}).json()
+        self.assertIn("18% to 10%", result["reply"])
+        self.assertEqual([s["target"] for s in result["results"][-1]["guide"]], ["fin_revenue", "fin_income"])
+        self.request["workspace"].update(view="ticker", tab="financials")
+        self.request.update(request_id=str(uuid4()), message="What could improve?")
+        follow_turn = self.post().json()["turn"]
+        follow = follow_turn["actions"]
+        self.assertEqual([(a["topic"], a["report"]["focus"], a["report"]["year"]) for a in follow], [("financials", "watch", 2025)])
+        self.request.update(request_id=str(uuid4()), message="What about the previous year?")
+        self.api.post("/api/assistant/turns/" + follow_turn["request_id"] + "/results", headers=self.headers, json={"results": [receipt]})
+        self.assertEqual(self.post().json()["turn"]["actions"][0]["report"]["year"], 2024)
+        from backend.app.assistant import stock_planning
+        from backend.app.assistant.models import Workspace
+        ws = Workspace.model_validate(self.request["workspace"])
+        saved = {"actions": [{"topic": "financials", "report": {"metric": "net margin", "year": 2025}}],
+                 "results": [{"ok": True, "page": page, "report_context": {"year": 2025, "base_year": 2024}}]}
+        plan = stock_planning.direct("What about cash flow?", "what about cash flow", ws, saved, lambda _: None)
+        self.assertEqual((plan.actions[-1].report.metric, plan.actions[-1].report.statement), ("", "cash_flow"))
+        self.assertIsNone(stock_planning.direct("What about MACD?", "what about macd", ws, saved, lambda _: None))
+
+    def test_stock_report_routing_and_voice_rsi_alias(self):
+        self.request["workspace"].update(guided=True, stock_reports=True, chart_knowledge=True, view="chart", symbol="GOOGL",
+                                         indicators=["rsi"], active_indicators=["rsi"])
+        for message, tab in [("Any holdings data that you can tell us in the Google?", "holders"),
+                             ("What are analysts saying about this stock?", "analysts"), ("What are the EPS estimates?", "estimates"),
+                             ("Where is extreme volume in the options?", "options"), ("Show the key statistics", "overview")]:
+            self.request.update(request_id=str(uuid4()), message=message)
+            actions = self.post().json()["turn"]["actions"]
+            self.assertEqual(actions[0]["tab"], tab)
+            self.assertEqual(actions[1]["kind"], "inspect")
+        self.request.update(request_id=str(uuid4()), message="What exactly this RSA means?")
+        action = self.post().json()["turn"]["actions"][0]
+        self.assertEqual((action["kind"], action["id"]), ("chart_knowledge", "rsi"))
+        facts = {"kind":"indicator", "id":"rsi", "instance":"r1", "basis":"latest", "name":"RSI(14)",
+                 "formula":"RSI = 100 * avgGain / (avgGain + avgLoss)", "description":"Relative Strength Index",
+                 "params":{"period":14}, "levels":{"Overbought":70,"Oversold":30}, "outputs":[{"key":"value","label":"RSI","value":47.443}]}
+        receipt = {"ok":True, "text":"Read the chart", "page":{"view":"chart","symbol":"GOOGL","title":"Chart"}, "knowledge":facts}
+        with patch.object(provider, "_complete", return_value={}):
+            turn = self.api.post("/api/assistant/turns/" + self.request["request_id"] + "/results", headers=self.headers, json={"results":[receipt]}).json()
+        self.assertIn("Recent losses have slightly outweighed gains", turn["reply"])
+        self.assertIn("Relative Strength Index", turn["reply"])
+        self.assertEqual(turn["results"][0]["guide"][0]["target"], "indicator_r1")
+
+    def test_stock_tour_preserves_order_and_next_stock_reference(self):
+        self.request["workspace"].update(guided=True, view="scanner", symbol=None)
+        self.request.update(message="Walk me through the top two stocks")
+        turn = self.post().json()["turn"]
+        self.assertEqual(turn["actions"][0]["limit"], 2)
+        receipt = {"ok": True, "text": "Read rows", "page": {"view": "scanner", "title": "Morning scanner"},
+                   "inspection": {"stocks": [{"symbol": "GOOGL", "change": 1.5}, {"symbol": "IBM", "change": -2},
+                                             {"symbol": "MSFT", "change": 0}]}}
+        url = "/api/assistant/turns/" + turn["request_id"] + "/results"
+        result = self.api.post(url, headers=self.headers, json={"results": [receipt]}).json()
+        self.assertEqual([s["target"] for s in result["results"][0]["guide"]], ["stock_GOOGL", "stock_IBM"])
+        self.assertIn("down 2.00%", result["reply"])
+        self.request.update(message="Next stock please", request_id=str(uuid4()))
+        action = self.post().json()["turn"]["actions"][0]
+        self.assertEqual((action["after"], action["limit"]), ("IBM", 1))
+
     def test_page_answer_checks_evidence_and_falls_back_to_a_short_stock_explanation(self):
         page = {"title": "NVDA", "symbol": "NVDA", "view": "ticker", "tab": "overview", "quote": {"symbol": "NVDA",
                 "name": "NVIDIA Corporation", "currency": "USD", "price": 150.49, "change_pct": -.02,

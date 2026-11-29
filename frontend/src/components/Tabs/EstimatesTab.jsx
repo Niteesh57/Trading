@@ -9,6 +9,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { EmptyState, Hint, Metric, MetricGrid, SkeletonPanel, SkeletonRows } from '@/components/shared';
 import { isNum } from './parts/format';
 
+import { useStockReport } from '../Assistant/surfaces';
+import { estimateTarget, estimatesReport } from '../Assistant/stockReports';
+
 // Human-friendly labels for yfinance period codes
 const PERIOD_LABELS = {
   '0q': { title: 'Current quarter', tag: '0Q' },
@@ -75,7 +78,7 @@ function EstimateTable({ rows, kind }) {
         {rows.map((row, idx) => {
           const g = growthPct(row.growth);
           return (
-            <TableRow key={idx}>
+            <TableRow key={idx} data-assistant-target={estimateTarget(kind, row.period)}>
               <PeriodCell period={row.period} />
               <TableCell numeric className="font-semibold">
                 {kind === 'eps' ? usd(row.avg) : big(row.avg)}
@@ -121,7 +124,7 @@ function TrendTable({ rows }) {
           // Positive when the estimate has risen over 90 days.
           const delta90 = isNum(row.current) && isNum(ago90) ? row.current - ago90 : null;
           return (
-            <TableRow key={idx}>
+            <TableRow key={idx} data-assistant-target={estimateTarget("trend", row.period)}>
               <PeriodCell period={row.period} />
               <TableCell numeric className="font-semibold">
                 {usd(row.current)}
@@ -157,7 +160,7 @@ function RevisionsTable({ rows }) {
       </TableHeader>
       <TableBody>
         {rows.map((row, idx) => (
-          <TableRow key={idx}>
+          <TableRow key={idx} data-assistant-target={estimateTarget("revisions", row.period)}>
             <PeriodCell period={row.period} />
             <TableCell numeric className={row.upLast7days ? 'text-gain' : 'text-muted-foreground'}>
               {row.upLast7days || 0}
@@ -197,7 +200,7 @@ function GrowthTable({ rows }) {
           const indexVal = growthPct(item.indexTrend);
           const outperforming = stockVal != null && indexVal != null ? stockVal >= indexVal : null;
           return (
-            <TableRow key={idx}>
+            <TableRow key={idx} data-assistant-target={estimateTarget("growth", item.period)}>
               <PeriodCell period={item.period} />
               <TableCell numeric className={cn('font-semibold', toneClass(stockVal))}>
                 {stockVal != null ? signedPct(stockVal) : 'N/A'}
@@ -241,6 +244,12 @@ function GrowthSub({ growth, suffix }) {
 export default function EstimatesTab({ estimatesData, loading }) {
   const [activeSubView, setActiveSubView] = useState('all');
 
+  const estimateView = q => ['eps','revenue','growth','revisions','trend'].includes(q.metric)
+    ? (q.metric === 'trend' ? 'revisions' : q.metric) : 'all';
+  useStockReport('estimates', estimatesData, loading, () => estimatesReport(estimatesData),
+    target => { if (!target.startsWith('est_')) return false; setActiveSubView('all'); return true; },
+    q => setActiveSubView(estimateView(q)), q => activeSubView === estimateView(q));
+
   if (loading) {
     return (
       <div className="flex flex-col gap-4">
@@ -254,7 +263,7 @@ export default function EstimatesTab({ estimatesData, loading }) {
 
   if (!estimatesData || !estimatesData.has_estimates) {
     return (
-      <Card>
+      <Card data-assistant-target="estimates">
         <EmptyState
           icon={LineChart}
           title="No analyst estimates"
@@ -279,7 +288,7 @@ export default function EstimatesTab({ estimatesData, loading }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card data-assistant-target="estimates">
         <CardContent className="pt-5">
           <MetricGrid cols={4}>
             <Metric

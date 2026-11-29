@@ -1132,7 +1132,7 @@ export default function App() {
       <MarketAssistant key={user.id} app={{
         view: currentView, symbol: activeSymbol, period: currentPeriod, interval: currentInterval,
         tab: currentView === 'ticker' ? activeTab : currentView === 'indices' ? indexStudioTab : null,
-        chart, isAdmin: user.role === 'admin',
+        chart, overview, historyData, analystData, loadingHistory, isAdmin: user.role === 'admin',
         loading: currentView === 'chart' ? loadingHistory : currentView === 'ticker' && (
           { overview: loadingOverview, options: loadingOptions, financials: loadingFinancials, analysts: loadingAnalysts,
             estimates: loadingEstimates, news: loadingNews, holders: loadingHolders }[activeTab]),

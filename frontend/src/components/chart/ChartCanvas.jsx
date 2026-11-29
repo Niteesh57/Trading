@@ -1,4 +1,4 @@
-﻿import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+﻿import { forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { HistogramSeries, createSeriesMarkers, LineStyle } from 'lightweight-charts';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -7,13 +7,15 @@ import { Hint } from '@/components/shared';
 import { cn } from '@/lib/utils';
 import { useTheme } from '@/theme/ThemeProvider';
 import { chartPalette } from '@/theme/chartTheme';
-import { buildStrategyMarkers, hasVolumeData, timeKey, timeToSec } from '@/lib/chartData';
+import { buildStrategyMarkers, formatIndicatorValue, hasVolumeData, timeKey, timeToSec } from '@/lib/chartData';
 import { formatCurrency, formatVolume, formatLegendDate } from '@/utils/formatters';
 import { buildMainData, hollowBar, mainSeriesColors, mainSeriesOptions, mainSeriesType } from './chartSeries';
 import { measurePanes, readCrosshairValues, syncIndicatorSeries } from './indicatorSeries';
 import { createCompareStore, syncCompareSeries } from './compareSeries';
 import RangeReturn from './RangeReturn';
-import { IndicatorLegendRow } from './IndicatorLegend';
+import { IndicatorLegendRow, instanceLabel, legendValues } from './IndicatorLegend';
+import { AssistantView, useAssistantSurface } from '@/components/Assistant/surfaces';
+import { readIndicatorKnowledge, readStrategyKnowledge } from '@/components/Assistant/chartKnowledge';
 import { useLwChart } from './useLwChart';
 
 /** Volume histogram rows; colour follows the candle direction (close >= open = up). */
@@ -49,11 +51,13 @@ const ChartCanvas = forwardRef(function ChartCanvas(
     candleStyle = 'candles',
     showVolume = true,
     results = [],
+    strategyDef = null,
     strategyResult = null,
     highlightTrade = null,
     focusRequest = null,
     compare = null,
     period = null,
+    interval,
     loading = false,
     overlay = null,
     className,
@@ -84,6 +88,22 @@ const ChartCanvas = forwardRef(function ChartCanvas(
   const [hover, setHover] = useState(null);
   const [paneBoxes, setPaneBoxes] = useState([]);
   const [legendOpen, setLegendOpen] = useState(null); // null = automatic: open for up to 3 rows
+  const assistantView = useContext(AssistantView);
+  useAssistantSurface(assistantView + '.legend', { readChartKnowledge: action => {
+    const knowledge = action.subject === 'strategy' ? readStrategyKnowledge(action, strategyDef, strategyResult, hover, highlightTrade, candles)
+      : readIndicatorKnowledge(action, results, candles, hover);
+    if (knowledge.instance) setLegendOpen(true);
+    return knowledge.kind === 'selection' ? knowledge : { ...knowledge, interval };
+  }, readIndicators: (limit, indicator) => {
+    setLegendOpen(true);
+    const visible = results.filter(item => item.inst.visible !== false);
+    const matching = visible.filter(item => !indicator || (indicator === 'ma' ? ['sma', 'ema'].includes(item.inst.id) : item.inst.id === indicator));
+    return { visible_count: visible.length, crosshair: Boolean(hover), legend: matching.slice(0, limit).map(item => {
+      const values = item.error ? [] : legendValues(item, hover ? hover.values[item.inst.uid] || {} : null);
+      return { target: 'indicator_' + item.inst.uid, name: instanceLabel(item).slice(0, 180),
+        reading: values.filter(v => Number.isFinite(v.value)).slice(0, 3).map(v => v.label + ' ' + formatIndicatorValue(v.value)).join(', ').slice(0, 180) };
+    }) };
+  } });
 
   const { resolvedTheme } = useTheme();
   const { chart } = useLwChart(containerRef, { height: 400, timeVisible: true, scaleMargins: { top: 0.08, bottom: 0.08 } });
@@ -428,7 +448,7 @@ const ChartCanvas = forwardRef(function ChartCanvas(
   );
 
   return (
-    <div ref={hostRef} aria-busy={loading} className={cn('relative min-w-0 w-full overflow-hidden', className)}>
+    <div ref={hostRef} aria-busy={loading} data-assistant-target="chart_indicators" className={cn('relative min-w-0 w-full overflow-hidden', className)}>
       <div ref={containerRef} className={cn('min-w-0 w-full', heightClass, !candles.length && 'invisible')} />
 
       <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">

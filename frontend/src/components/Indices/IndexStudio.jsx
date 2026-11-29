@@ -305,6 +305,7 @@ export default function IndexStudio({
 
   const chartSymbol = indexMeta?.symbol || `^${indexId}`;
   useAssistantSurface('indices', {
+    stocks: activeTab === 'constituents' ? () => loadingConstituents ? null : constituentsList : undefined,
     context: { symbol: indexMeta?.symbol || null, period, interval },
     controls: {
       index_tab: field(activeTab, ['overview', 'options', 'constituents'], onChangeTab),

@@ -203,6 +203,8 @@ export default function TradingChart({
         candleStyle={chart.candleStyle}
         showVolume={chart.showVolume}
         results={session.results}
+        strategyDef={strategyDef}
+        interval={session.effectiveInterval}
         strategyResult={strategyResult}
         highlightTrade={highlightTrade}
         focusRequest={focusRequest}

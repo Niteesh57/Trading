@@ -147,6 +147,7 @@ export default function MorningScanner({ onSelectStock }) {
   const isOpen = marketStatus?.is_open;
   const updatedAt = formatClock(scannerData?.timestamp);
   useAssistantSurface('scanner', {
+    stocks: () => loading && !scannerData ? null : sortedStocks,
     controls: {
       filter: field(activeFilter, ['all', 'orb', 'rvol', 'gappers', 'vwap'], setActiveFilter),
       sort: field(sortBy, ['score', 'gap', 'rvol', 'change'], setSortBy),
@@ -199,7 +200,7 @@ export default function MorningScanner({ onSelectStock }) {
   );
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
+    <div data-assistant-target="stocks" className="flex flex-col gap-6 p-4 md:p-6">
       <PageHeader
         title="Morning scanner"
         description={summary.market_session_date ? `Intraday momentum · session ${summary.market_session_date}` : 'Intraday momentum'}

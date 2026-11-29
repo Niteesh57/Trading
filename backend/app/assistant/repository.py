@@ -52,11 +52,12 @@ def record(user_id, request, reply, actions, evidence):
         return find(user_id, request.request_id, conn), False
 
 
-def finish(user_id, request_id, results, reply):
+def finish(user_id, request_id, results, reply, evidence):
     # A retry, or a second tab, cannot overwrite an acknowledged outcome.
     with get_db() as conn:
         row = query_one(f"""
-            UPDATE assistant_turns SET results = :results, reply = :reply
+            UPDATE assistant_turns SET results = :results, reply = :reply, evidence = :evidence
             WHERE user_id = :uid AND request_id = :rid AND results IS NULL RETURNING {_COLUMNS}
-        """, {"uid": user_id, "rid": str(request_id), "results": json.dumps(results), "reply": reply}, conn=conn)
+        """, {"uid": user_id, "rid": str(request_id), "results": json.dumps(results), "reply": reply,
+              "evidence": json.dumps(evidence)}, conn=conn)
         return _decode(row) if row else find(user_id, request_id, conn)

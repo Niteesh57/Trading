@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { automaticVoice, browserChoice, playbackVoice, speechChunks, voiceKey } from '../src/components/Assistant/voices.js';
 import { dividendYieldRatio, fmtRatioPct } from '../src/components/Tabs/parts/format.js';
+import { recognize, SPEECH_PAUSE_MS } from '../src/components/Assistant/recognition.js';
 
 function speechDevice(t, voices) {
   const synth = new EventTarget();
@@ -56,4 +57,81 @@ test('the displayed annual dividend and quote give a yield of 0.66 percent', () 
   assert.equal(fmtRatioPct(dividendYieldRatio({ currentPrice: 140, dividendRate: 0 })), '0.00%');
   assert.equal(dividendYieldRatio({ dividendYield: .003 }), .003);
   assert.equal(dividendYieldRatio({}), null);
+});
+test('Christopher Online Natural is the default ahead of provider and generic Christopher voices', async t => {
+  const local = { name: 'Microsoft Christopher', voiceURI: 'other', lang: 'en-US' };
+  const preferred = { name: 'Microsoft Christopher Online (Natural) - English (United States)', voiceURI: 'christopher', lang: 'en-US' };
+  speechDevice(t, [local, preferred]);
+  const config = { speech: true, voices: ['alloy', 'en-US-ChristopherNeural'] };
+  const signal = new AbortController().signal;
+  assert.equal((await playbackVoice(config, automaticVoice, signal)).voice, preferred);
+  assert.equal((await playbackVoice(config, browserChoice(local), signal)).voice, local);
+  window.speechSynthesis.getVoices = () => [local];
+  assert.equal((await playbackVoice(config, automaticVoice, signal)).voice, 'en-US-ChristopherNeural');
+});
+
+test('two seconds of silence combine revisions and resumed speech across recognition sessions', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let mic, stopped = 0, partial = '';
+  class Mic {
+    start() { mic = this; }
+    stop() { stopped++; this.onend(); }
+    abort() {}
+  }
+  const controller = new AbortController();
+  const answer = recognize(Mic, 'en-US', controller.signal, text => { partial = text; }, {}, () => {});
+  const result = (text, final) => Object.assign([{ transcript: text }], { isFinal: final });
+  mic.onspeechstart();
+  mic.onresult({ results: [result('Open go', false)] });
+  mic.onresult({ results: [result('Open Google', true)] });
+  mic.onend();
+  t.mock.timers.tick(1300);
+  mic.onspeechstart();
+  t.mock.timers.tick(1200);
+  assert.equal(stopped, 0);
+  mic.onresult({ results: [result('and show', false)] });
+  mic.onspeechend();
+  mic.onresult({ results: [result('and show analysts', true)] });
+  assert.equal(partial, 'Open Google and show analysts');
+  t.mock.timers.tick(SPEECH_PAUSE_MS - 1);
+  assert.equal(stopped, 0);
+  t.mock.timers.tick(1);
+  assert.equal(await answer, partial);
+  assert.equal(stopped, 1);
+});
+
+test('cancelling during the grace period drops the pending turn', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let mic;
+  class Mic { start() { mic = this; } stop() { assert.fail('cancelled speech was submitted'); } abort() {} }
+  const controller = new AbortController();
+  const answer = recognize(Mic, 'en-US', controller.signal, () => {}, {}, () => {});
+  mic.onresult({ results: [Object.assign([{ transcript: 'open' }], { isFinal: true })] });
+  controller.abort();
+  t.mock.timers.tick(3000);
+  await assert.rejects(answer, { name: 'AbortError' });
+});
+
+test('finishing waits for silence and accepts another phrase in the same continuous result list', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let mic, stopped = 0;
+  class Mic { start() { mic = this; } stop() { stopped++; this.onend(); } abort() {} }
+  const finish = {};
+  const answer = recognize(Mic, 'en-US', new AbortController().signal, () => {}, finish, () => {});
+  const result = (text, final) => Object.assign([{ transcript: text }], { isFinal: final });
+  const first = result('Show the trend', true);
+  mic.onresult({ results: [first] });
+  finish.current();
+  t.mock.timers.tick(1950);
+  mic.onsoundstart();
+  mic.onresult({ results: [first, result('for G', false)] });
+  t.mock.timers.tick(300);
+  assert.equal(stopped, 0);
+  mic.onspeechend();
+  mic.onresult({ results: [first, result('for Google', true)] });
+  t.mock.timers.tick(SPEECH_PAUSE_MS - 1);
+  assert.equal(stopped, 0);
+  t.mock.timers.tick(1);
+  assert.equal(await answer, 'Show the trend for Google');
+  assert.equal(stopped, 1);
 });

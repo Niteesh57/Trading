@@ -1,4 +1,6 @@
 import { useMemo } from 'react';
+import { useStockReport } from '../Assistant/surfaces';
+import { holderTarget, holdingsReport } from '../Assistant/stockReports';
 import { formatDate, formatLargeNumber, formatVolume } from '@/utils/formatters';
 import { toneClass } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -19,6 +21,7 @@ function holderChange(inst) {
 }
 
 export default function HoldersTab({ holdersData, loading }) {
+  useStockReport('holders', holdersData, loading, q => holdingsReport(holdersData, q));
   const institutional = useMemo(() => holdersData?.institutional_holders || [], [holdersData]);
   const insiders = holdersData?.insider_transactions || [];
 
@@ -34,12 +37,12 @@ export default function HoldersTab({ holdersData, loading }) {
   }
 
   if (!holdersData) {
-    return <Card><EmptyState title="Ownership data unavailable" description="Holdings could not be loaded. Reopen this tab to try again." /></Card>;
+    return <Card data-assistant-target="holders"><EmptyState title="Ownership data unavailable" description="Holdings could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   return (
     <div className="flex flex-col gap-4">
-      <Card>
+      <Card data-assistant-target="holders">
         <CardHeader>
           <CardTitle>
             <Hint id="institutional">Institutional holders</Hint>
@@ -70,12 +73,12 @@ export default function HoldersTab({ holdersData, loading }) {
                   const chg = holderChange(inst);
                   const name = inst.Holder || inst.holder || inst.name;
                   return (
-                    <TableRow key={idx}>
+                    <TableRow key={idx} data-assistant-target={holderTarget(inst, idx)}>
                       <TableCell className="max-w-72 truncate pl-5 font-medium" title={name}>
                         {name}
                       </TableCell>
-                      <TableCell numeric>{formatVolume(inst.Shares || inst.shares)}</TableCell>
-                      <TableCell numeric>{formatLargeNumber(inst.Value || inst.value)}</TableCell>
+                      <TableCell numeric>{formatVolume(inst.Shares ?? inst.shares)}</TableCell>
+                      <TableCell numeric>{formatLargeNumber(inst.Value ?? inst.value)}</TableCell>
                       <TableCell>
                         {pct != null ? (
                           <div className="flex items-center gap-2">
@@ -129,7 +132,7 @@ export default function HoldersTab({ holdersData, loading }) {
                   const isBuy = text.includes('buy') || text.includes('purchase') || (shares && shares > 0 && !text.includes('sale'));
                   const label = tx.Text || (isBuy ? 'Purchase' : 'Sale');
                   return (
-                    <TableRow key={idx}>
+                    <TableRow key={idx} data-assistant-target={holderTarget(tx, idx, true)}>
                       <TableCell className="pl-5 font-medium">{tx.Insider || tx.insider || tx.name}</TableCell>
                       <TableCell className="text-muted-foreground">{tx.Position || tx.position || tx.relationship || 'Officer / Director'}</TableCell>
                       <TableCell className="text-muted-foreground">{formatDate(tx['Start Date'] || tx.startDate || tx.date)}</TableCell>

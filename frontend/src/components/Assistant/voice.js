@@ -1,5 +1,6 @@
 import { authService } from '@/services/authService';
 import { playbackVoice, speechChunks } from './voices';
+import { recognize, SPEECH_PAUSE_MS } from './recognition';
 
 const API = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '') + '/assistant';
 const recognitionClass = () => window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -25,48 +26,9 @@ async function audioRequest(path, body, type, signal) {
   return res;
 }
 
-function recognize(signal, onPartial, finish, activity) {
-  return new Promise((resolve, reject) => {
-    const Recognition = recognitionClass();
-    const recognition = new Recognition();
-    recognition.lang = navigator.language || 'en-US';
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    let transcript = '';
-    const abort = () => { recognition.abort(); settle(reject, signal.reason); };
-    function settle(callback, value) {
-      recognition.onend = recognition.onerror = recognition.onresult = null;
-      recognition.onspeechstart = recognition.onspeechend = null;
-      signal.removeEventListener('abort', abort);
-      finish.current = null;
-      callback(value);
-    }
-    recognition.onspeechstart = () => activity(true);
-    recognition.onspeechend = () => activity(false);
-    recognition.onresult = event => {
-      const results = Array.from(event.results);
-      transcript = results.filter(r => r.isFinal).map(r => r[0].transcript).join(' ').trim();
-      onPartial(results.map(r => r[0].transcript).join(' '));
-      activity(results.some(r => !r.isFinal));
-    };
-    recognition.onerror = event => {
-      const reasons = {
-        'not-allowed': 'Microphone permission was denied. Allow microphone access in your browser to use voice.',
-        'audio-capture': 'No microphone is available.', 'no-speech': 'No speech was detected. Try again.',
-        network: 'The browser speech service is unavailable. You can type or configure backend transcription.',
-      };
-      settle(reject, new Error(reasons[event.error] || 'Speech recognition stopped.'));
-    };
-    recognition.onend = () => settle(resolve, transcript);
-    finish.current = () => recognition.stop();
-    signal.addEventListener('abort', abort, { once: true });
-    try { signal.throwIfAborted(); recognition.start(); } catch (err) { settle(reject, err); }
-  });
-}
-
 async function record(signal, finish, activity) {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  let audioContext, timer, timeout, recorder;
+  let audioContext, timer, finishTimer, recorder;
   try {
     signal.throwIfAborted();
     const mimeType = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus'].find(type => MediaRecorder.isTypeSupported(type));
@@ -75,36 +37,43 @@ async function record(signal, finish, activity) {
     const chunks = [];
     const blob = await new Promise((resolve, reject) => {
       const stop = () => { if (recorder.state !== 'inactive') recorder.stop(); };
-      finish.current = stop;
+      finish.current = () => { clearTimeout(finishTimer); finishTimer = setTimeout(stop, SPEECH_PAUSE_MS); };
       const abort = () => { stop(); reject(signal.reason); };
-      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      let bytes = 0;
+      recorder.ondataavailable = e => {
+        bytes += e.data.size;
+        if (bytes > 8_000_000) { stop(); reject(new Error('The recording reached the 8 MB limit. Try a shorter question.')); }
+        else if (e.data.size) chunks.push(e.data);
+      };
       recorder.onstop = () => {
         signal.removeEventListener('abort', abort);
         resolve(new Blob(chunks, { type: mimeType }));
       };
       recorder.onerror = () => { signal.removeEventListener('abort', abort); reject(new Error('Microphone recording failed.')); };
-      recorder.start();
+      recorder.start(1000);
       signal.addEventListener('abort', abort, { once: true });
-      timeout = setTimeout(stop, 45000);
       // End the utterance after speech followed by silence. The finish button also works
       // when Web Audio is suspended or unavailable.
       const Audio = window.AudioContext || window.webkitAudioContext;
       if (Audio) {
         audioContext = new Audio();
+        if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
         const meter = audioContext.createAnalyser();
         audioContext.createMediaStreamSource(stream).connect(meter);
         const samples = new Uint8Array(meter.fftSize);
         const started = Date.now();
-        let lastVoice = 0;
+        let heard = false, quietSince = 0;
         timer = setInterval(() => {
           meter.getByteTimeDomainData(samples);
           let energy = 0;
           for (const v of samples) energy += ((v - 128) / 128) ** 2;
           const talking = Math.sqrt(energy / samples.length) > 0.018;
           activity(talking);
-          if (talking) lastVoice = Date.now();
-          else if (lastVoice && Date.now() - lastVoice > 1200) stop();
-          else if (!lastVoice && audioContext.state === 'running' && Date.now() - started > 10000) {
+          if (talking) { clearTimeout(finishTimer); heard = true; quietSince = 0; }
+          else if (heard) {
+            quietSince ||= Date.now();
+            if (Date.now() - quietSince >= SPEECH_PAUSE_MS) stop();
+          } else if (audioContext.state === 'running' && Date.now() - started > 10000) {
             stop();
             reject(new Error('No speech was detected. Try again.'));
           }
@@ -115,7 +84,7 @@ async function record(signal, finish, activity) {
     return blob;
   } finally {
     clearInterval(timer);
-    clearTimeout(timeout);
+    clearTimeout(finishTimer);
     if (recorder?.state === 'recording') recorder.stop();
     stream.getTracks().forEach(track => track.stop());
     audioContext?.close().catch(() => {});
@@ -125,24 +94,25 @@ async function record(signal, finish, activity) {
 
 export async function listen(backend, signal, partial, finish, transcribing, activity) {
   signal.throwIfAborted();
-  if (!backend.transcription) return recognize(signal, partial, finish, activity);
+  if (!backend.transcription) return recognize(recognitionClass(), navigator.language || 'en-US', signal, partial, finish, activity);
   const audio = await record(signal, finish, activity);
   transcribing();
   const res = await audioRequest('transcribe', audio, audio.type, signal);
   return (await res.json()).text;
 }
 
-function playNative(text, signal, voice) {
+function playNative(text, signal, voice, onStart) {
   return new Promise((resolve, reject) => {
     const utterance = new SpeechSynthesisUtterance(text);
     if (voice) utterance.voice = voice;
     utterance.lang = voice?.lang || navigator.language || 'en-US';
     function done(callback, value) {
-      utterance.onend = utterance.onerror = null;
+      utterance.onstart = utterance.onend = utterance.onerror = null;
       signal.removeEventListener('abort', abort);
       callback(value);
     }
     const abort = () => { done(reject, signal.reason); window.speechSynthesis.cancel(); };
+    utterance.onstart = onStart;
     utterance.onend = () => done(resolve);
     utterance.onerror = () => done(reject, new Error('Speech playback stopped. The written reply is available.'));
     signal.addEventListener('abort', abort, { once: true });
@@ -150,7 +120,9 @@ function playNative(text, signal, voice) {
   });
 }
 
-export async function speak(text, backend, signal, preference) {
+export async function speak(text, backend, signal, preference, onStart) {
+  let started = false;
+  const playing = () => { if (!started && !signal.aborted) { started = true; onStart?.(); } };
   signal.throwIfAborted();
   const { engine, voice } = await playbackVoice(backend, preference, signal);
   signal.throwIfAborted();
@@ -158,7 +130,7 @@ export async function speak(text, backend, signal, preference) {
     if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) throw new Error('This device has no speech playback available.');
     for (const part of speechChunks(text, 180)) {
       signal.throwIfAborted();
-      await playNative(part, signal, voice);
+      await playNative(part, signal, voice, playing);
     }
     return;
   }
@@ -172,6 +144,7 @@ export async function speak(text, backend, signal, preference) {
       await new Promise((resolve, reject) => {
         const abort = () => { audio.pause(); reject(signal.reason); };
         const cleanup = () => signal.removeEventListener('abort', abort);
+        audio.onplaying = playing;
         audio.onended = () => { cleanup(); resolve(); };
         audio.onerror = () => { cleanup(); reject(new Error('Audio playback is unavailable.')); };
         signal.addEventListener('abort', abort, { once: true });

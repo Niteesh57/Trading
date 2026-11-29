@@ -34,19 +34,32 @@ export function field(value, choices, set) {
   return { value: String(value ?? ''), choices, set };
 }
 
+export function useStockReport(topic, data, loading, read, reveal, prepare, ready) {
+  const view = useContext(AssistantView);
+  useAssistantSurface('ticker.' + topic, view === 'ticker' ? {
+    report: { topic, symbol: data?.symbol, loading, read, reveal, prepare, ready },
+  } : null);
+}
+
 export function currentSurface(registry, view) {
   const controls = new Map();
   const context = {};
   const readings = [];
   const pageData = [];
+  let stocks, revealStock, readIndicators, readChartKnowledge, report;
   for (const { scope, surface } of registry.values()) {
     if (scope.split('.')[0] !== view) continue;
     Object.assign(context, surface.context);
     if (surface.read) readings.push(surface.read);
     if (surface.pageData) pageData.push(surface.pageData);
+    if (surface.stocks) stocks = surface.stocks;
+    if (surface.revealStock) revealStock = surface.revealStock;
+    if (surface.report) report = surface.report;
+    if (surface.readIndicators) readIndicators = surface.readIndicators;
+    if (surface.readChartKnowledge) readChartKnowledge = surface.readChartKnowledge;
     for (const [name, control] of Object.entries(surface.controls || {})) controls.set(scope + '.' + name, control);
   }
-  return { controls, context, readings, pageData };
+  return { controls, context, readings, pageData, stocks, revealStock, readIndicators, readChartKnowledge, report };
 }
 
 // Shared selectors expose only values offered by their React items, including disabled-state

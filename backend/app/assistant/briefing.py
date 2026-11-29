@@ -184,6 +184,32 @@ def legacy_calendar_reply(reply, evidence, question):
     return _event_summary(events, day, question) + (separator + tail if tail else "")
 
 
+def ranked_events(rows, question):
+    ranked = sorted(rows, key=_priority)
+    named_topic, _ = _macro_topic(question)
+    if named_topic < len(_RELEASES):
+        return [e for e in ranked if _release(e)[0] == named_topic] or ranked
+    return ranked
+
+
+def event_passages(calendar, day, question, summary):
+    if not calendar or calendar.day != day or calendar.count != len(calendar.events):
+        return []
+    events = ranked_events(calendar.events, question)[:2]
+    if not events or not all(e.target and e.target.startswith("event_") for e in events):
+        return []
+    if len(events) == 1:
+        return [(events[0].target, summary)]
+    first, second = [_spoken_title(e) for e in events]
+    date_label = f"On {day:%B} {day.day}"
+    rest = summary.removeprefix(f"{date_label}, watch {first} and {second}. ")
+    if rest == summary:
+        return []
+    topic = _release(events[0])[1]
+    lead = f"{date_label}, start with {first}." + (f" It tracks {topic}." if topic else "")
+    return [(events[0].target, lead), (events[1].target, f"Next, look at {second}. {rest}")]
+
+
 def _events(ws, day, question):
     try:
         rows, count = _event_rows(ws, day)
@@ -193,12 +219,7 @@ def _events(ws, day, question):
     if not rows:
         message = f"The calendar lists no matching releases for {day} ET."
         return [Evidence(source="Events & news · calendar", text=message)], message
-    ranked = sorted(rows, key=_priority)
-    named_topic, _ = _macro_topic(question)
-    if named_topic < len(_RELEASES):
-        named = [e for e in ranked if _release(e)[0] == named_topic]
-        if named:
-            ranked = named
+    ranked = ranked_events(rows, question)
     intro = f"The calendar lists {count} matching event{'s' if count != 1 else ''} for {day} ET."
     findings = []
     for event in ranked[:3]:

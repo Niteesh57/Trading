@@ -3,7 +3,7 @@
  * Everything is derived from the candles passed in.
  */
 import { combineSupports, isIntervalAllowed } from '../timeframes.js';
-import { describeRule, evaluate, resolveLib, validateStrategy } from './rules.js';
+import { describeRule, evaluate, resolveLib, signalConditions, validateStrategy } from './rules.js';
 
 export const FALLBACK_DEFAULTS = { initialCapital: 10000, positionPct: 100, feePct: 0.05, slippagePct: 0.05 };
 const MIN_TRADES_WARNING = 10;
@@ -240,5 +240,10 @@ export function runStrategy(strategy, candles, options = {}, ctx = {}) {
   if (stats.trades === 0) warnings.push('No trades were generated on this data');
   else if (stats.trades < MIN_TRADES_WARNING) warnings.push(`Only ${stats.trades} trade${stats.trades === 1 ? '' : 's'}: not statistically meaningful`);
 
-  return { signals, trades, equity, stats, assumptions, warnings };
+  const result = { signals, trades, equity, stats, assumptions, warnings };
+  if (ctx.inspectSignals) {
+    result.readSignalConditions = signal => signal.fillIndex === signal.index ? [] :
+      signalConditions(signal.type === 'entry' ? strategy.entry : strategy.exit, strategy, env, signal.index, ctx);
+  }
+  return result;
 }

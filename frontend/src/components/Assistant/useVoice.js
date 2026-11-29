@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { listen, speak, speechSupport } from './voice';
+import { deviceVoices } from './voices';
 
-export function useVoice({ backend, submit, onDictation }) {
+export function useVoice({ backend, submit, onDictation, guide }) {
   const [phase, setPhase] = useState('');
   const [partial, setPartial] = useState('');
   const [error, setError] = useState('');
@@ -9,8 +10,10 @@ export function useVoice({ backend, submit, onDictation }) {
   const active = useRef(null);
   const finish = useRef(null);
   const playback = useRef(null);
+  const clearGuide = guide.clear;
 
   const stop = useCallback(() => {
+    clearGuide();
     active.current?.abort();
     active.current = null;
     finish.current = null;
@@ -19,13 +22,14 @@ export function useVoice({ backend, submit, onDictation }) {
     setHearing(false);
     setPhase('');
     setPartial('');
-  }, []);
+  }, [clearGuide]);
   useEffect(() => {
+    deviceVoices();
     window.addEventListener('pagehide', stop);
     return () => { window.removeEventListener('pagehide', stop); active.current?.abort(); };
   }, [stop]);
 
-  async function start(mode, text, preference) {
+  async function start(mode, text, preference, live = false) {
     stop();
     const controller = new AbortController();
     const { signal } = controller;
@@ -36,7 +40,7 @@ export function useVoice({ backend, submit, onDictation }) {
     try {
       if (mode === 'play') {
         setPhase('Speaking');
-        await speak(text, backend, signal, preference);
+        await guide.narrate(text, (passage, started) => speak(passage, backend, signal, preference, started), signal, live);
         return;
       }
       do {
@@ -72,7 +76,8 @@ export function useVoice({ backend, submit, onDictation }) {
         const cancelReply = () => reply.abort();
         signal.addEventListener('abort', cancelReply, { once: true });
         try {
-          await speak(failure?.message || turn?.spoken_reply || turn?.reply || 'I could not confirm the workspace action.', backend, reply.signal);
+          await guide.narrate(failure?.message || (turn?.reply && turn) || 'I could not confirm the workspace action.',
+            (passage, started) => speak(passage, backend, reply.signal, undefined, started), reply.signal);
         } catch (err) {
           if (!reply.signal.aborted) throw err;
         } finally {

@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from .report_models import Report, ReportQuery
 
 
 class Model(BaseModel):
@@ -32,6 +33,7 @@ ShortText = Annotated[str, StringConstraints(max_length=180)]
 
 class CalendarEvent(Model):
     title: str = Field(min_length=1, max_length=320)
+    target: Name | None = None
     kind: ShortText = ""
     symbol: ShortText = ""
     time: ShortText = ""
@@ -95,6 +97,10 @@ class Page(Model):
 
 class Workspace(Model):
     view: View
+    guided: bool = False
+    chart_knowledge: bool = False
+    stock_reports: bool = False
+    stock_list: bool = False
     symbol: Symbol | None = None
     chart_symbol: Symbol
     tab: Name | None = None
@@ -166,13 +172,40 @@ class ShowSection(Model):
     id: Name
 
 
-Action = Annotated[Navigate | Strategy | Chart | SetControl | ReadWorkspace | ShowSection, Field(discriminator="kind")]
-
-
 class MarketBrief(Model):
     topics: list[Literal["events", "headlines"]] = Field(min_length=1, max_length=2)
     when: Literal["today", "selected", "latest"] = "selected"
     day: date | None = None
+
+
+class Inspect(Model):
+    kind: Literal["inspect"]
+    topic: Literal["trend", "indicators", "active_indicators", "opening", "analysts", "insights", "stocks", "events", "stock_events",
+                   "holders", "financials", "estimates", "options", "statistics"]
+    report: ReportQuery | None = None
+    symbol: Symbol | None = None
+    indicator: Literal["rsi", "ma", "macd"] | None = None
+    limit: int = Field(default=3, ge=1, le=5)
+    after: Symbol | None = None
+    brief: MarketBrief | None = None
+
+
+class ChartKnowledge(Model):
+    """Read an indicator definition or an applied strategy's rules and simulated markers from the displayed chart."""
+    kind: Literal["chart_knowledge"]
+    subject: Literal["indicator", "strategy"]
+    id: Name | None = None
+    instance: Name | None = None
+    ordinal: int | None = Field(default=None, ge=1, le=150)
+    period: int | None = Field(default=None, ge=1, le=10000)
+    focus: Literal["meaning", "reading", "plain", "math", "signal"] = "meaning"
+    marker: Literal["entry", "exit"] | None = None
+    scope: Literal["bar", "trade"] | None = None
+    latest: bool = False
+    symbol: Symbol | None = None
+
+
+Action = Annotated[Navigate | Strategy | Chart | SetControl | ReadWorkspace | ShowSection | Inspect | ChartKnowledge, Field(discriminator="kind")]
 
 
 class Plan(Model):
@@ -215,11 +248,114 @@ class BacktestSample(Model):
     stale: bool = False
 
 
+class DisplayedStock(Model):
+    symbol: Symbol
+    name: ShortText = ""
+    change: Finite | None = None
+    net: Finite | None = None
+    score: Finite | None = None
+
+
+class LegendReading(Model):
+    target: Name
+    name: ShortText
+    reading: ShortText
+
+
+class InspectionData(Model):
+    report: Report | None = None
+    ma: ShortText = ""
+    macd: ShortText = ""
+    rsi: Finite | None = Field(default=None, ge=0, le=100)
+    rsi_status: ShortText = ""
+    interval: Interval | None = None
+    stale: bool = False
+    opening: Finite | None = None
+    previous: Finite | None = None
+    last_price: Finite | None = None
+    currency: ShortText = ""
+    ratings: list[int] | None = Field(default=None, min_length=5, max_length=5)
+    stocks: list[DisplayedStock] = Field(default_factory=list, max_length=5)
+    legend: list[LegendReading] = Field(default_factory=list, max_length=5)
+    visible_count: int = Field(default=0, ge=0)
+    crosshair: bool = False
+    excerpt: str = Field(default="", max_length=2400)
+    calendar: CalendarDay | None = None
+    news: NewsPage | None = None
+    controls: list[Control] = Field(default_factory=list, max_length=12)
+
+
+class PlotReading(Model):
+    key: Name
+    label: ShortText
+    value: Finite | None = None
+    previous: Finite | None = None
+
+
+class IndicatorKnowledge(Model):
+    kind: Literal["indicator"]
+    id: Name
+    name: ShortText
+    instance: Name | None = None
+    description: str = Field(max_length=1000)
+    formula: str = Field(max_length=1600)
+    params: dict[Name, Finite | ShortText] = Field(default_factory=dict, max_length=32)
+    outputs: list[PlotReading] = Field(default_factory=list, max_length=32)
+    source_value: Finite | None = None
+    levels: dict[Name, Finite] = Field(default_factory=dict, max_length=16)
+    basis: Literal["latest", "crosshair", "catalog"]
+    bar: ShortText = ""
+    interval: ShortText = ""
+
+
+class RuleCondition(Model):
+    op: Literal["gt", "gte", "lt", "lte", "crossover", "crossunder"]
+    left: ShortText
+    right: ShortText
+    left_value: Finite
+    right_value: Finite
+    previous_left: Finite | None = None
+    previous_right: Finite | None = None
+
+
+class MarkerReading(Model):
+    side: Literal["entry", "exit"]
+    bar: ShortText
+    reason: str = Field(max_length=1600)
+    fill: Literal["next_open", "stop", "pending"]
+    price: Finite | None = None
+    fill_price: Finite | None = None
+    conditions: list[RuleCondition] = Field(default_factory=list, max_length=6)
+
+
+class StrategyKnowledge(Model):
+    kind: Literal["strategy"]
+    id: Name
+    name: ShortText
+    entry: str = Field(max_length=1800)
+    exit: str = Field(max_length=1800)
+    stop: str = Field(max_length=500)
+    inputs: list[ShortText] = Field(max_length=32)
+    formulas: dict[Name, Annotated[str, StringConstraints(max_length=1600)]] = Field(default_factory=dict, max_length=32)
+    markers_available: bool
+    interval: ShortText = ""
+    basis: Literal["latest", "latest_bar", "crosshair", "selected"]
+    marker: MarkerReading | None = None
+
+
+class KnowledgeSelection(Model):
+    kind: Literal["selection"]
+    choices: list[ShortText] = Field(default_factory=list, max_length=12)
+    message: str = Field(min_length=1, max_length=1200)
+
+
 class ActionResult(Model):
     ok: bool
     text: str = Field(min_length=1, max_length=6000)
     sample: BacktestSample | None = None
     page: ReadingContext | None = None
+    inspection: InspectionData | None = None
+    knowledge: Annotated[IndicatorKnowledge | StrategyKnowledge | KnowledgeSelection, Field(discriminator="kind")] | None = None
 
 
 class FinishRequest(Model):

@@ -157,6 +157,13 @@ function UniverseGrid({
     overscan: 4,
     scrollMargin,
   });
+  useAssistantSurface('universe.rows', {
+    stocks: () => loading ? null : filteredStocks,
+    revealStock: symbol => {
+      const index = filteredStocks.findIndex(s => s.symbol === symbol);
+      if (index >= 0) virtualizer.scrollToIndex(Math.floor(index / cols), { align: 'center' });
+    },
+  });
 
   useEffect(() => {
     virtualizer.measure();
@@ -172,7 +179,7 @@ function UniverseGrid({
       : `${stocks.length} constituents`;
 
   return (
-    <div ref={pageRef} className="flex flex-col gap-6 p-4 md:p-6">
+    <div ref={pageRef} data-assistant-target="stocks" className="flex flex-col gap-6 p-4 md:p-6">
       <PageHeader title={title} description={description} />
 
       {/* Toolbar */}

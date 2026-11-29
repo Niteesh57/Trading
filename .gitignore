@@ -81,3 +81,5 @@ video
 !/frontend/tests/
 /frontend/tests/*
 !/frontend/tests/assistant-voice.test.mjs
+!/frontend/tests/assistant-chart-knowledge.test.mjs
+!/frontend/tests/assistant-stock-reports.test.mjs

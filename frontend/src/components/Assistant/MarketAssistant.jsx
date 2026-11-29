@@ -8,6 +8,8 @@ import { useConversation } from './useConversation';
 import { useVoice } from './useVoice';
 import VoiceOrb from './VoiceOrb';
 import VoiceSettings from './VoiceSettings';
+import { WorkspaceGuide } from './WorkspaceGuide';
+import { useWorkspaceGuide } from './useWorkspaceGuide';
 
 function Reply({ turn, onPlay, canPlay, busy }) {
   const [expanded, setExpanded] = useState(false);
@@ -39,7 +41,7 @@ function Reply({ turn, onPlay, canPlay, busy }) {
           </ul>}
         </details>
       )}
-      {canPlay && turn.reply && <Button type="button" size="xs" variant="ghost" disabled={busy} onClick={() => onPlay(turn.spoken_reply || turn.reply)}><Volume2 /> Read reply</Button>}
+      {canPlay && turn.reply && <Button type="button" size="xs" variant="ghost" disabled={busy} onClick={() => onPlay(turn)}><Volume2 /> Read reply</Button>}
     </li>
   );
 }
@@ -55,9 +57,10 @@ export default function MarketAssistant({ app }) {
   const input = useRef(null);
   const transcriptVisible = useRef(false);
   const chat = useConversation(app);
+  const guide = useWorkspaceGuide(app, uncoverTarget);
   const loadHistory = chat.load;
   const voice = useVoice({
-    backend: chat.backendVoice, submit: chat.submit,
+    backend: chat.backendVoice, submit: chat.submit, guide,
     onDictation: words => { setDraft(old => (old + ' ' + words).trim().slice(0, 3000)); input.current?.focus(); },
   });
   const busy = Boolean(chat.status);
@@ -107,6 +110,23 @@ export default function MarketAssistant({ app }) {
     voice.stop();
     setVoiceDock(false);
   }
+  function revealMobilePage(turn) {
+    if (!desktop && turn.results?.some(r => r.ok && r.page && r.guide?.length)) {
+      transcriptVisible.current = false;
+      setOpen(false);
+    }
+  }
+  function uncoverTarget(node) {
+    if (!transcriptVisible.current) return;
+    const drawer = document.querySelector('[data-assistant-transcript][data-state="open"]');
+    if (!drawer) return;
+    const bounds = node.getBoundingClientRect();
+    const visibleWidth = Math.min(bounds.right, drawer.getBoundingClientRect().left) - Math.max(0, bounds.left);
+    if (visibleWidth < Math.min(100, bounds.width * .5)) {
+      transcriptVisible.current = false;
+      setOpen(false);
+    }
+  }
   const latestTurn = chat.turns.at(-1);
   useEffect(() => {
     if (open) end.current?.scrollIntoView({ block: 'nearest' });
@@ -115,10 +135,15 @@ export default function MarketAssistant({ app }) {
   async function send() {
     if (!canSend) return;
     const words = draft.trim();
+    guide.clear();
     setDraft('');
     try {
       const turn = await chat.submit(words);
-      if (transcriptVisible.current && readAloud && turn.reply) voice.start('play', turn.spoken_reply || turn.reply);
+      if (transcriptVisible.current && turn.reply) {
+        revealMobilePage(turn);
+        if (readAloud) voice.start('play', turn, undefined, true);
+        else guide.present(turn);
+      }
     } catch { /* The conversation controller keeps the message and retry action. */ }
   }
 
@@ -126,6 +151,7 @@ export default function MarketAssistant({ app }) {
     ['ticker', 'chart'].includes(app.view) ? ['Which strategy should I apply?', 'Review the case for ' + app.symbol] : ['What is on this page?', 'Open NVIDIA stock'];
   return (
     <Sheet open={open} onOpenChange={changeOpen} modal={!desktop}>
+      <WorkspaceGuide target={guide.target} />
       {voiceDock && <VoiceOrb hidden={open} voice={voice} busy={busy} error={voice.error || chat.error} status={chat.status}
         onRestart={startTalk} onTranscript={() => changeOpen(true)} onSettings={openSettings} onEnd={endTalk} />}
       {!voiceDock && <SheetTrigger asChild>
@@ -133,7 +159,7 @@ export default function MarketAssistant({ app }) {
           <AudioLines /><span>Assistant</span>
         </Button>
       </SheetTrigger>}
-      <SheetContent className="h-dvh w-full gap-0 data-[state=closed]:pointer-events-none sm:w-[28rem]" onInteractOutside={e => { if (desktop) e.preventDefault(); }}>
+      <SheetContent data-assistant-transcript className="h-dvh w-full gap-0 data-[state=closed]:pointer-events-none sm:w-[28rem]" onInteractOutside={e => { if (desktop) e.preventDefault(); }}>
         <SheetHeader className="shrink-0 border-b pb-4 pr-12">
           <div className="flex items-center justify-between gap-2">
             <SheetTitle>Market assistant</SheetTitle>
@@ -161,7 +187,7 @@ export default function MarketAssistant({ app }) {
           )}
           {chat.older && <Button size="xs" variant="ghost" disabled={busy} onClick={() => chat.load(chat.older)}>Earlier messages</Button>}
           <ol aria-label="Conversation" className="space-y-6">{chat.turns.map(t =>
-            <Reply key={t.request_id} turn={t} onPlay={text => voice.start('play', text)}
+            <Reply key={t.request_id} turn={t} onPlay={turn => { revealMobilePage(turn); voice.start('play', turn); }}
               canPlay={voice.support.output} busy={busy || Boolean(voice.phase)} />)}</ol>
           <div ref={end} />
         </div>

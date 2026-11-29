@@ -9,9 +9,9 @@ export { Hint, InfoHint } from './Hint';
 export { ChartLoading } from './ChartLoading';
 
 /** Label + value stat tile. `hint` is a tooltips.js id. */
-export function Metric({ label, value, hint, sub, tone, className, valueClassName, size = 'default' }) {
+export function Metric({ label, value, hint, sub, tone, className, valueClassName, size = 'default', ...props }) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-1', className)} {...props}>
       <span className="truncate text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
         {hint ? <Hint id={hint}>{label}</Hint> : label}
       </span>

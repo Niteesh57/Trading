@@ -11,6 +11,9 @@ import { atmImpliedVol, buildStrikeRows, computeMaxPain, daysToExpiration, dteLa
 import { ControlLabel } from './options/chartParts';
 import { SideBySideChain, SingleTypeChain } from './options/OptionsChainTable';
 
+import { useStockReport } from '../Assistant/surfaces';
+import { optionsReport } from '../Assistant/stockReports';
+
 const OptionsGraphs = lazy(() => import('./OptionsGraphs'));
 
 function readPref(key, fallback) {
@@ -112,6 +115,22 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
     return { filteredCalls: fc, filteredPuts: fp, sortedStrikes: buildStrikeRows(fc, fp) };
   }, [calls, puts, strikeFilter, effectiveSpotPrice]);
 
+  function prepareChain(q) {
+    if (activeViewMode === 'graphs') setActiveViewMode('table');
+    setStrikeFilter('all');
+    setOptionTypeView(q.side || 'both');
+    if (q.expiration && q.expiration !== selected_expiration && expirationOptions.some(e => e.value === q.expiration)) {
+      onSelectExpiration?.(q.expiration);
+    }
+  }
+  const chainReady = q => activeViewMode !== 'graphs' && strikeFilter === 'all' && optionTypeView === (q.side || 'both') &&
+    (!q.expiration || selected_expiration === q.expiration || !expirationOptions.some(e => e.value === q.expiration));
+  useStockReport('options', optionsData, loading, q => optionsReport(optionsData, currentPrice, q), target => {
+    if (!target.startsWith('strike_')) return false;
+    setActiveViewMode('table'); setStrikeFilter('all'); setOptionTypeView('both');
+    return true;
+  }, prepareChain, chainReady);
+
   if (loading) {
     return (
       <div role="status" aria-label="Loading options data" aria-busy="true" className="flex flex-col gap-4">
@@ -126,12 +145,12 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
   }
 
   if (!optionsData) {
-    return <Card><EmptyState icon={Info} title="Options data unavailable" description="The option chain could not be loaded. Reopen this tab to try again." /></Card>;
+    return <Card data-assistant-target="options"><EmptyState icon={Info} title="Options data unavailable" description="The option chain could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   if (!optionsData.has_options) {
     return (
-      <Card>
+      <Card data-assistant-target="options">
         <EmptyState icon={Info} title="No listed options" description={`${symbol} does not trade standard equity options on US exchanges.`} />
       </Card>
     );
@@ -145,7 +164,7 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
   return (
     <div className="flex flex-col gap-4">
       {/* Expiration, key stats, view switch */}
-      <Card>
+      <Card data-assistant-target="options">
         <CardHeader className="flex-wrap items-end">
           <div className="flex flex-col gap-1.5">
             <ControlLabel>

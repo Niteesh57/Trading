@@ -5,6 +5,8 @@ import { EmptyState, Hint } from '@/components/shared';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
+import { strikeTarget } from '../../Assistant/stockReports';
+
 const dash = '—';
 const ivText = (c) => (c?.impliedVolatility ? `${(c.impliedVolatility * 100).toFixed(1)}%` : dash);
 const num = (v, digits = 3) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(digits) : dash);
@@ -95,7 +97,7 @@ export const SideBySideChain = memo(function SideBySideChain({ rows, spot }) {
               <TableCell numeric className={cn('border-r', row.call?.inTheMoney && 'bg-gain-soft')}>
                 {ivText(row.call)}
               </TableCell>
-              <TableCell className={cn('bg-muted/60 text-center font-mono text-[13px] font-semibold tabular-nums', isATM && 'bg-accent')}>
+              <TableCell data-assistant-target={strikeTarget(row.strike)} className={cn('bg-muted/60 text-center font-mono text-[13px] font-semibold tabular-nums', isATM && 'bg-accent')}>
                 {formatCurrency(row.strike)}
                 {isATM && (
                   <Badge variant="outline" className="ml-1.5 align-middle">
@@ -179,7 +181,7 @@ export const SingleTypeChain = memo(function SingleTypeChain({ contracts, type }
         {contracts.map((c) => (
           <TableRow key={c.contractSymbol} className={cn(c.inTheMoney && itm)}>
             <TableCell className="font-mono text-xs text-muted-foreground">{c.contractSymbol}</TableCell>
-            <TableCell numeric className="font-semibold">
+            <TableCell data-assistant-target={strikeTarget(c.strike)} numeric className="font-semibold">
               {formatCurrency(c.strike)}
             </TableCell>
             <TableCell numeric className="font-medium">

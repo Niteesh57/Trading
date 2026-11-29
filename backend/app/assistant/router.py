@@ -23,12 +23,19 @@ def active_user(claims=Depends(get_current_user)):
 
 router = APIRouter(prefix="/api/assistant", tags=["Market assistant"], dependencies=[Depends(private_response)])
 
+_CAPABILITIES = {"structured_readings": True, "guided_readings": True, "chart_knowledge": True, "stock_reports": True}
+
+
+@router.get("/capabilities")
+def capabilities():
+    return _CAPABILITIES
+
 
 @router.get("/history")
 def get_history(before: UUID | None = None, user=Depends(active_user)):
     rows = repository.history(user["id"], limit=41, before=before)
     voice = {**provider.voice_capabilities(), "preference": repository.voice_preference(user["id"])}
-    return {"configured": provider.configured(), "voice": voice, "structured_readings": True,
+    return {"configured": provider.configured(), "voice": voice, **_CAPABILITIES,
             "turns": rows[-40:], "older": rows[-40]["request_id"] if len(rows) > 40 else None}
 
 

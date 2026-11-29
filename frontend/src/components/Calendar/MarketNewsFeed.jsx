@@ -204,7 +204,7 @@ export default function MarketNewsFeed({ onSelectStock }) {
   });
 
   return (
-    <Card id="market-news-feed" className="scroll-mt-4">
+    <Card data-assistant-target="market_news" aria-busy={loading || loadedCategory !== activeCategory && !error} id="market-news-feed" className="scroll-mt-4">
       <CardHeader className="flex-wrap">
         <div>
           <CardTitle>Market news</CardTitle>

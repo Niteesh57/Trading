@@ -2,8 +2,8 @@ from typing import get_args
 
 from fastapi import HTTPException
 
-from . import briefing, planning, provider, repository, research, strategy_review
-from .models import Chart, Navigate, ReadWorkspace, Research, SetControl, ShowSection, Strategy, View
+from . import briefing, chart_knowledge, guidance, planning, provider, repository, research, stock_planning, strategy_review
+from .models import Chart, ChartKnowledge, Inspect, Navigate, ReadWorkspace, Research, SetControl, ShowSection, Strategy, View
 from .responses import GREETING, clarification
 
 _TABS = {
@@ -65,15 +65,40 @@ def start(user, request):
         history = [{"user": t["message"][:600], "reply": t["reply"][:1400], "actions": t["actions"],
                     "results": [{"ok": r["ok"], "text": r["text"][:240]} for r in t["results"] or []]} for t in recent]
         plan = provider.make_plan(request.message, ws, history, views)
+        if ws.guided and ws.stock_reports:
+            stock_planning.guide_plan(plan, ws, request.message)
     if planning.assessment_question(request.message):
         for action in plan.actions:
             if isinstance(action, Strategy) and action.mode == "apply":
                 action.mode = "backtest"
     if plan.intent == "answer" and not (plan.brief or plan.research or plan.actions):
         plan.actions = [ReadWorkspace(kind="read_workspace")]
+    if ws.guided and plan.brief and not plan.research and all(isinstance(a, Navigate) and a.view == "calendar" for a in plan.actions):
+        brief = plan.brief
+        if brief.when == "today" and not brief.day:
+            brief.day = briefing.calendar_service.get_washington_dc_date()
+        plan = planning.inspection_plan(ws, "events", brief=brief)
     try:
+        view, tab, symbol = ws.view, ws.tab, ws.symbol
         for action in plan.actions:
             _validate(action, ws, views)
+            if isinstance(action, Navigate):
+                view, tab, symbol = action.view, action.tab or "overview", action.symbol or symbol
+            if isinstance(action, Chart) or (isinstance(action, Strategy) and action.mode == "apply"):
+                view = "premium" if isinstance(action, Strategy) and action.id.startswith("premium_") else "chart"
+                tab, symbol = None, action.symbol or symbol or ws.chart_symbol
+            if isinstance(action, Inspect):
+                if action.report is not None and (not ws.stock_reports or action.topic not in stock_planning.TABS):
+                    raise ValueError("This workspace does not support that stock report.")
+                destinations, expected_tab = guidance.targets(action.topic)
+                if not ws.guided or view not in destinations or (expected_tab and tab != expected_tab) or (action.symbol and action.symbol != symbol):
+                    raise ValueError("That reading needs its corresponding dashboard page.")
+            if isinstance(action, ChartKnowledge):
+                if not ws.chart_knowledge or view not in {"ticker", "chart"} or not symbol or (action.symbol and action.symbol != symbol):
+                    raise ValueError("This lookup needs an open stock chart.")
+                action.symbol = symbol
+                if action.subject == "indicator" and action.id and action.id not in {*ws.indicators, *ws.active_indicators}:
+                    raise ValueError("That indicator is absent from the chart library.")
     except ValueError as err:
         raise HTTPException(422, str(err)) from None
 
@@ -115,12 +140,41 @@ def finish(user, request_id, payload):
     if turn["results"] is not None:
         return turn
     results = [r.model_dump(exclude_none=True) for r in payload.results]
-    reply = _compose(turn["message"], turn["evidence"], results, turn["reply"], turn["actions"])
-    return repository.finish(uid, request_id, results, reply)
+    evidence = list(turn["evidence"])
+    for action, outcome, result in zip(turn["actions"], payload.results, results):
+        if action["kind"] in {"inspect", "chart_knowledge"} and result["ok"]:
+            try:
+                if action["kind"] == "chart_knowledge":
+                    steps, sources, result["subject"] = chart_knowledge.explain(action, outcome, turn["message"])
+                else:
+                    steps, sources = guidance.inspect(action, outcome, turn["message"])
+                    if action.get("report") is not None:
+                        report = outcome.inspection.report
+                        if report.kind == "financials":
+                            result["report_context"] = {"year": report.year, "base_year": report.base_year}
+                        elif report.kind == "options" and report.rows:
+                            result["report_context"] = {"strike": report.rows[0].strike}
+                result.update(guide=steps, text=" ".join(s["text"] for s in steps))
+                evidence.extend(sources)
+            except ValueError as error:
+                result.update(ok=False, text=str(error))
+        elif result["ok"] and result.get("page") and action["kind"] in {"navigate", "show_section"}:
+            target = action.get("id") or {"ticker": "quote", "calendar": "events"}.get(action.get("view"))
+            if target:
+                result["guide"] = [{"target": target, "text": result["text"]}]
+        result.pop("inspection", None)
+        result.pop("knowledge", None)
+    reply = _compose(turn["message"], evidence, results, turn["reply"], turn["actions"])
+    return repository.finish(uid, request_id, results, reply, evidence)
 
 
 def _compose(message, evidence, results, closing, actions=()):
-    evidence = [e for e in evidence if not (closing and e.get("in_brief")) and e["text"] not in closing]
+    readers = {"inspect", "chart_knowledge"}
+    if any(a["kind"] in readers for a in actions) and all(a["kind"] in readers | {"navigate", "show_section"} for a in actions):
+        inspected = [r["text"] for a, r in zip(actions, results) if a["kind"] in readers or not r["ok"]]
+        return "\n\n".join(filter(None, [*inspected, *[e["text"] for e in evidence if not e.get("in_brief")], closing]))
+    already_explained = closing or any(a["kind"] in readers for a in actions)
+    evidence = [e for e in evidence if not (already_explained and e.get("in_brief")) and e["text"] not in closing]
     readings = [r for a, r in zip(actions, results) if a["kind"] == "read_workspace" and r["ok"]]
     page_answer = provider.answer_page(message, "\n".join(r["text"] for r in readings), readings[-1].get("page")) if readings else ""
     comparison, _ = strategy_review.compare(actions, results)
@@ -136,7 +190,7 @@ def _compose(message, evidence, results, closing, actions=()):
     paragraphs = [observations[i] for i in selected]
     # Always acknowledge changes to the workspace, even when market findings lead the answer.
     for action, result in zip(actions, results):
-        changed = action["kind"] in {"chart", "navigate", "set_control", "show_section"} or action.get("mode") in {"apply", "remove"}
+        changed = action["kind"] in {"chart", "navigate", "set_control", "show_section", "chart_knowledge"} or action.get("mode") in {"apply", "remove"}
         if (changed or not result["ok"]) and result["text"] not in paragraphs:
             paragraphs.append(result["text"])
     if closing:

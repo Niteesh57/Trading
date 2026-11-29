@@ -12,6 +12,9 @@ import { EmptyState, Hint, InfoHint, Metric, MetricGrid, SkeletonRows } from '@/
 import { lineItemHint } from './parts/lineItemHints';
 import { isNum } from './parts/format';
 
+import { useStockReport } from '../Assistant/surfaces';
+import { financialReport, financialTarget } from '../Assistant/stockReports';
+
 const STATEMENTS = [
   { value: 'income_statement', label: 'Income statement' },
   { value: 'balance_sheet', label: 'Balance sheet' },
@@ -132,7 +135,7 @@ function StatementTable({ statementType, timeframe, comparisonMode, periods, met
                 const prevVal = prevPeriod ? m.values?.[prevPeriod] : undefined;
                 const trend = getFinancialMetricTrend(m.name, val, prevVal, statementType);
                 return (
-                  <TableCell key={p} numeric className="last:pr-5">
+                  <TableCell key={p} data-assistant-target={financialTarget(statementType, m.name, p)} numeric className="last:pr-5">
                     <span className="inline-flex items-center justify-end gap-1.5">
                       {val !== null && val !== undefined ? formatLargeNumber(val) : '—'}
                       {trend ? <TrendArrow trend={trend} prevPeriod={prevPeriod} /> : <span className="size-4 shrink-0" />}
@@ -152,6 +155,20 @@ export default function FinancialsTab({ financials, loading }) {
   const [statementType, setStatementType] = useState(() => readPref('quantpulse_financials_statement', 'income_statement'));
   const [timeframe, setTimeframe] = useState(() => readPref('quantpulse_financials_timeframe', 'quarterly'));
   const [comparisonMode, setComparisonMode] = useState(() => readPref('quantpulse_financials_comparison', 'sequential'));
+
+  function revealReport(target) {
+    const statement = STATEMENTS.find(s => target.startsWith('fin_' + s.value + '_'));
+    if (!statement) return false;
+    setTimeframe('annual');
+    setStatementType(statement.value);
+    return true;
+  }
+  function prepareReport(q) {
+    setTimeframe('annual');
+    if (q.statement) setStatementType(q.statement);
+  }
+  useStockReport('financials', financials, loading, q => financialReport(financials, q), revealReport, prepareReport,
+    q => timeframe === 'annual' && (!q.statement || q.statement === statementType));
 
   useEffect(() => {
     try {
@@ -178,7 +195,7 @@ export default function FinancialsTab({ financials, loading }) {
   }
 
   if (!financials) {
-    return <Card><EmptyState title="Financial statements unavailable" description="Statements could not be loaded. Reopen this tab to try again." /></Card>;
+    return <Card data-assistant-target="financials"><EmptyState title="Financial statements unavailable" description="Statements could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   const currentStatement = financials[statementType]?.[timeframe] || { periods: [], metrics: [] };
@@ -214,7 +231,7 @@ export default function FinancialsTab({ financials, loading }) {
 
       <KeyStats financials={financials} timeframe={timeframe} />
 
-      <Card className="overflow-hidden">
+      <Card data-assistant-target="financials" className="overflow-hidden">
         <CardHeader>
           <CardTitle className="flex items-center gap-1.5">
             <Hint id={statementType}>{statementLabel}</Hint>

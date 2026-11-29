@@ -160,7 +160,7 @@ export function IndicatorLegendRow({ item, hover = null, onToggle, onRemove, onC
   const isLegacy = !item.def;
   const label = instanceLabel(item);
   return (
-    <div
+    <div data-assistant-target={'indicator_' + inst.uid}
       className={cn(
         'pointer-events-auto flex max-w-full items-center gap-1.5 rounded-md bg-card/85 px-1.5 py-0.5 text-[11px]',
         hidden && 'opacity-60',

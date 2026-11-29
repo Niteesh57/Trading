@@ -65,7 +65,7 @@ function SortHead({ label, hint, keys, sortBy, onSort, numeric }) {
 
 const ConstituentRow = memo(function ConstituentRow({ stock, onSelectStock }) {
   return (
-    <TableRow className="cursor-pointer" onClick={() => onSelectStock?.(stock.symbol)}>
+    <TableRow data-assistant-target={'stock_' + stock.symbol} className="cursor-pointer" onClick={() => onSelectStock?.(stock.symbol)}>
       <TableCell>
         <div className="flex min-w-0 items-center gap-2.5">
           <StockLogo symbol={stock.symbol} name={stock.name} logoUrl={stock.logo_url} size="sm" />

@@ -215,7 +215,7 @@ function StockHero({ overview, loading }) {
   ].filter(Boolean);
 
   return (
-    <Card data-assistant-reading="quote" className="flex flex-col gap-5 p-5">
+    <Card data-assistant-target="quote" data-assistant-reading="quote" className="flex flex-col gap-5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="flex min-w-0 items-center gap-3">
           <StockLogo symbol={symbol} name={overview.name} src={overview.logo_url} size="lg" />

@@ -7,6 +7,7 @@ from urllib.parse import quote, urlsplit
 
 from ..services import yfinance_service as market
 from .models import Evidence
+from .stock_reports import amount, spoken_date
 
 logger = logging.getLogger(__name__)
 _workers = ThreadPoolExecutor(max_workers=6, thread_name_prefix="assistant-research")
@@ -153,8 +154,9 @@ def _holders(symbol, _period):
         name = row.get("Holder") or row.get("holder")
         shares = number(row.get("Shares", row.get("shares")))
         if name and shares is not None:
-            date = _date(row.get("Date Reported") or row.get("dateReported"))
-            items.append(f"{str(name)[:150]} reported {shares:,.0f} shares ({date}).")
+            date = spoken_date(row.get("Date Reported") or row.get("dateReported"))
+            when = f" as of {date}" if date else ""
+            items.append(f"{str(name)[:150]} reported {amount(shares)} shares{when}.")
     return [Evidence(source="Yahoo Finance · institutional holdings", text=symbol + ". " + " ".join(items))] if items else []
 
 
