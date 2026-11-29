@@ -8,7 +8,7 @@ Voice chat, guided stock reports and chart explanations are now available throug
 
 ## Docker configuration
 
-Set the assistant variables in `backend/.env` using `backend/.env.example` as the template, then run `docker compose up --build -d`. Open `http://localhost:8080`. Compose passes the file into the container at runtime, including the new assistant settings. After changing values, run `docker compose up -d --force-recreate`.
+Set the assistant variables in `backend/.env` using `backend/.env.example` as the template, then run `docker compose up --build -d`. Open `http://localhost:8080`. The Dockerfile includes the assistant defaults mirrored from `backend/.env` for this private repository. Compose passes the current file into the container at runtime, overriding those image defaults. After changing values, run `docker compose up -d --force-recreate`.
 
 | Variable | Purpose |
 | --- | --- |
