@@ -1,5 +1,6 @@
 import { ToggleGroup as P } from 'radix-ui';
 import { cn } from '@/lib/utils';
+import { useAssistantChoice } from '@/components/Assistant/surfaces';
 
 /**
  * Segmented control. Use type="single" with value/onValueChange.
@@ -7,6 +8,7 @@ import { cn } from '@/lib/utils';
  */
 export function ToggleGroup({ className, size = 'sm', onValueChange, type = 'single', ...props }) {
   const handle = type === 'single' && onValueChange ? (v) => v && onValueChange(v) : onValueChange;
+  useAssistantChoice(props['aria-label'] || 'mode', props.value, !props.disabled && type === 'single' && handle, props.children, ToggleGroupItem);
   return (
     <P.Root
       type={type}

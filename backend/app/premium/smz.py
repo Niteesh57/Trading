@@ -126,7 +126,7 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
                     zone["state"] = state
             zone = None
 
-        for i in range(s + 1, e_end):
+        for i in range(s + 1, min(e_end + 1, n)):
             k = i - 1 - s  # leg state after bar i-1
             a, H, lidx, L = int(per["a"][k]), float(per["H"][k]), int(per["lidx"][k]), float(per["L"][k])
             # ---- zone bookkeeping: a new (anchor, low) pair is a new fib ----
@@ -134,10 +134,10 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
                 if zone is not None:
                     end_zone("replaced", i - 1)
                 key, used = (a, lidx), False
-                kk = atr[lidx] if np.isfinite(atr[lidx]) else 0.0
-                if H > L and (H - L) >= p.min_leg_atr * kk:
+                kk = atr[i - 1]
+                if i < e_end and H > L and (p.min_leg_atr == 0 or (np.isfinite(kk) and (H - L) >= p.min_leg_atr * kk)):
                     zone = {"id": f"{side}-{s}-{len(zones)}", "side": side, "bos_idx": int(s), "anchor_idx": a,
-                            "anchor_price": conv(H), "low_idx": lidx, "low_price": conv(L), "start_idx": lidx, "end_idx": None,
+                            "anchor_price": conv(H), "low_idx": lidx, "low_price": conv(L), "start_idx": i, "end_idx": None,
                             "state": "armed", "entry_idx": None, "outcome": None}
                     zones.append(zone)
             # ---- manage an open position with bar i ----
@@ -182,7 +182,9 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
                     pos, used, last_bx_low = None, True, None
             # ---- pending "close inside the zone" entry fills at this open ----
             if pend is not None and pos is None:
-                if o[i] < pend["stop"]:
+                risk = pend["stop"] - o[i]
+                if (zone is pend["zone"] and pend["zone_floor"] <= o[i] <= pend["smz_top"]
+                        and risk > 0 and (o[i] - pend["L"]) / risk >= p.min_rr):
                     pos = _open(pend, i, o[i])
                     pend["zone"]["entry_idx"], pend["zone"]["state"] = int(i), "entered"
                     if h[i] >= pos["stop"]:
@@ -195,16 +197,19 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
             # ---- look for an entry using the leg known before bar i ----
             if pos is None and pend is None and zone is not None and not used and i > lidx and i < e_end:
                 entry_px = level_price(L, H, p.entry_level)
-                stop_px = H * (1.0 + p.stop_buffer_pct / 100.0)
+                stop_px = H + abs(H) * p.stop_buffer_pct / 100.0
+                zone_floor = level_price(L, H, p.gp_high)
+                zone_top = level_price(L, H, p.ote)
                 rr = (entry_px - L) / (stop_px - entry_px) if stop_px > entry_px else 0.0
                 ok = rr >= p.min_rr and not (block is not None and block[i])
                 if ok and entry_check is not None:
                     # entry_check(bar, side, zone_low, zone_high, target) works in ORIGINAL prices
-                    zl, zh = sorted((conv(entry_px), conv(level_price(L, H, p.ote))))
+                    zl, zh = sorted((conv(zone_floor), conv(zone_top)))
                     ok = bool(entry_check(i, side, zl, zh, conv(L)))
-                setup = {"side": side, "H": H, "L": L, "entry": entry_px, "stop": stop_px, "smz_top": level_price(L, H, p.ote),
+                setup = {"side": side, "H": H, "L": L, "entry": entry_px, "stop": stop_px,
+                         "zone_floor": zone_floor, "smz_top": zone_top,
                          "anchor_idx": a, "low_idx": lidx, "bos_idx": s, "zone": zone}
-                if ok and p.fill_mode == "touch" and h[i] >= entry_px and o[i] < stop_px:
+                if ok and p.fill_mode == "touch" and h[i] >= entry_px and o[i] <= zone_top:
                     pos = _open(setup, i, max(entry_px, o[i]))
                     zone["entry_idx"], zone["state"] = int(i), "entered"
                     if h[i] >= pos["stop"]:  # the same bar reaches the stop: assume the stop
@@ -217,12 +222,14 @@ def simulate_side(side: str, o: np.ndarray, h: np.ndarray, l: np.ndarray, c: np.
                     pend = setup
 
         if pos is not None:  # regime ended or data ended with the position still open
-            j = e_end if e_end < n else n - 1
-            pos["exits"].append({"idx": j, "px": o[j] if e_end < n else c[j], "frac": pos["remaining"],
-                                 "reason": "regime_end" if e_end < n else "open_at_end"})
+            can_exit = e_end + 1 < n
+            j = e_end + 1 if can_exit else n - 1
+            reason = (pos.get("pending_exit") or "regime_end") if can_exit else "open_at_end"
+            pos["exits"].append({"idx": j, "px": o[j] if can_exit else c[j], "frac": pos["remaining"],
+                                 "reason": reason})
             pos["remaining"], pos["closed"] = 0.0, True
             trades.append(pos)
-            pos["zone"]["outcome"] = "open" if e_end >= n else "regime_end"
+            pos["zone"]["outcome"] = "open" if not can_exit else reason
         if zone is not None:
             if e_end < n:
                 if zone["entry_idx"] is None:

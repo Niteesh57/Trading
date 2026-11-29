@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Crown, Lock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -6,10 +6,13 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { ErrorState, Hint, PageHeader, SkeletonCards } from '@/components/shared';
 import { getDisplayLabel } from '@/lib/chartIntervals';
 import { cn } from '@/lib/utils';
-import { getPremiumStrategies } from '@/services/api';
+import { getPremiumRankings, getPremiumStrategies } from '@/services/api';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import PremiumWorkspace from './PremiumWorkspace';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
+import RankedStocks, { formatRankingPercent } from './RankedStocks';
 
-function StrategyCard({ s, premium, onOpen }) {
+function StrategyCard({ s, premium, onOpen, onPreview, result }) {
   return (
     <Card className={cn('flex flex-col', !premium && 'border-dashed')}>
       <CardHeader>
@@ -49,9 +52,21 @@ function StrategyCard({ s, premium, onOpen }) {
       </CardContent>
       <CardFooter>
         {premium ? (
-          <Button size="sm" onClick={() => onOpen(s.id)}>
-            Open on chart
-          </Button>
+          <Tooltip onOpenChange={(open) => { if (open) onPreview(s.id); }}>
+            <TooltipTrigger asChild>
+              <Button size="sm" onClick={() => onOpen(s.id)}>Stock rankings</Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p className="font-semibold">Daily backtest · Top matches</p>
+              {result?.data?.rows.length ? (
+                <ul>
+                  {result.data.rows.slice(0, 5).map((row) => (
+                    <li key={row.symbol}>{row.symbol} · {formatRankingPercent(row.net_return_pct)} net return · {row.trade_count} trades</li>
+                  ))}
+                </ul>
+              ) : <p>{result?.error ? 'Rankings unavailable' : result?.data ? 'No qualifying results published' : 'Loading rankings…'}</p>}
+            </TooltipContent>
+          </Tooltip>
         ) : (
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" variant="secondary" disabled>
@@ -66,9 +81,21 @@ function StrategyCard({ s, premium, onOpen }) {
 }
 
 /** Premium strategies: the catalogue (locked for free users) and, for premium users, the analysis workspace. */
-export default function PremiumPage({ onBack }) {
+export default function PremiumPage({ onBack, initialSelection }) {
   const [state, setState] = useState({ status: 'loading' });
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(initialSelection?.id || null);
+  const [openedStock, setOpenedStock] = useState(initialSelection || null);
+  const [rankings, setRankings] = useState({});
+  const requestedRankings = useRef(new Set());
+
+  const loadRankings = useCallback((id, retry = false) => {
+    if (!retry && requestedRankings.current.has(id)) return;
+    requestedRankings.current.add(id);
+    setRankings((current) => ({ ...current, [id]: {} }));
+    getPremiumRankings(id)
+      .then((data) => setRankings((current) => ({ ...current, [id]: { data } })))
+      .catch((err) => setRankings((current) => ({ ...current, [id]: { error: err.message || 'Could not load rankings.' } })));
+  }, []);
 
   const load = useCallback(async () => {
     setState({ status: 'loading' });
@@ -84,8 +111,27 @@ export default function PremiumPage({ onBack }) {
     load();
   }, [load]);
 
+  const catalog = state.strategies || [];
+  useAssistantSurface('premium.catalog', openId ? {} : {
+    controls: state.premium ? { rankings: field('', catalog.map(s => s.name), name => {
+      const strategy = catalog.find(s => s.name === name);
+      loadRankings(strategy.id);
+      setOpenId(strategy.id);
+    }) } : {},
+    read: () => state.status === 'ok' ? 'Premium strategy catalog: ' + catalog.map(s => s.name).join(', ') +
+      (state.premium ? '.' : '. A premium plan is required to run these strategies.') : 'The premium catalog is currently unavailable.',
+  });
+
   if (state.status === 'ok' && state.premium && openId) {
-    return <PremiumWorkspace strategies={state.strategies} initialId={openId} onBack={() => setOpenId(null)} />;
+    const strategy = state.strategies.find((item) => item.id === openId);
+    if (openedStock) {
+      return <PremiumWorkspace strategies={state.strategies} initialId={openId}
+        initialSymbol={openedStock.symbol} initialInterval={openedStock.interval} initialPeriod={openedStock.period}
+        onBack={() => { setOpenedStock(null); loadRankings(openId); }} />;
+    }
+    return <RankedStocks key={openId} strategy={strategy} result={rankings[openId]}
+      onBack={() => setOpenId(null)} onRetry={() => loadRankings(openId, true)}
+      onOpenSymbol={(symbol, interval) => setOpenedStock({ symbol, interval })} />;
   }
 
   return (
@@ -98,7 +144,7 @@ export default function PremiumPage({ onBack }) {
         )}
         <PageHeader
           title="Premium strategies"
-          description="Smart money zones, volume profile levels and confluence from the Traders Helping Traders course. Each one can show its win ratio on any stock before you use it."
+          description="Open Smart Money Zone or Volume Profile rankings, then choose a stock to view its chart."
           actions={
             state.status === 'ok' ? (
               <Hint id="premium_plan" asChild>
@@ -127,9 +173,10 @@ export default function PremiumPage({ onBack }) {
               </CardContent>
             </Card>
           )}
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {state.strategies.map((s) => (
-              <StrategyCard key={s.id} s={s} premium={state.premium} onOpen={setOpenId} />
+              <StrategyCard key={s.id} s={s} premium={state.premium} result={rankings[s.id]} onPreview={loadRankings}
+                onOpen={(id) => { loadRankings(id); setOpenId(id); }} />
             ))}
           </div>
         </>

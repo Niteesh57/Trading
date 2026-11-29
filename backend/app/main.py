@@ -19,6 +19,7 @@ from .routers.watchlist_router import router as watchlist_router
 from .routers.strategy_router import router as strategy_router
 from .routers.admin_router import router as admin_router
 from .routers.premium_router import router as premium_router
+from .assistant.router import router as assistant_router
 
 from contextlib import asynccontextmanager
 import threading
@@ -58,6 +59,7 @@ app.add_middleware(
 
 # Include Routers
 app.include_router(auth_router)
+app.include_router(assistant_router)
 app.include_router(indicator_router)
 app.include_router(strategy_router)
 app.include_router(admin_router)

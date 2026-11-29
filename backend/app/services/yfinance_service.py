@@ -198,16 +198,21 @@ def get_ticker_history(
         yf_sym = to_yf_symbol(sym)
         t = yf.Ticker(yf_sym)
         df = t.history(period=period_clean, interval=fetch_interval, auto_adjust=adjusted)
+        source_symbol = sym
 
         # 1. Fallback to index ETF proxy if direct index (^GSPC, ^IXIC) is empty
         if df.empty and sym in INDEX_PROXY_MAP:
             proxy_sym = INDEX_PROXY_MAP[sym]
             logger.info(f"Direct ticker history for {sym} empty. Trying proxy {proxy_sym}...")
             df = yf.Ticker(to_yf_symbol(proxy_sym)).history(period=period_clean, interval=fetch_interval, auto_adjust=adjusted)
+            if not df.empty:
+                source_symbol = proxy_sym
 
         # 2. Fallback to 1y daily if requested timeframe was empty
         if df.empty and (period_clean != "1y" or fetch_interval != "1d"):
             df = t.history(period="1y", interval="1d", auto_adjust=adjusted)
+            if not df.empty:
+                period_clean, fetch_interval = "1y", "1d"
 
         # 3. Retry once after 0.5s pause in case of momentary connection / DNS hiccup
         if df.empty:
@@ -215,7 +220,7 @@ def get_ticker_history(
             df = yf.Ticker(yf_sym).history(period=period_clean, interval=fetch_interval, auto_adjust=adjusted)
 
         # 4. Resample 1m -> 3m if 3-minute candles were requested
-        if not df.empty and requested_interval == "3m":
+        if not df.empty and requested_interval == "3m" and fetch_interval == "1m":
             try:
                 resampled = df.resample("3min").agg({
                     "Open": "first",
@@ -226,6 +231,7 @@ def get_ticker_history(
                 }).dropna()
                 if not resampled.empty:
                     df = resampled
+                    fetch_interval = "3m"
             except Exception as e:
                 logger.debug(f"3m resampling error: {e}")
 
@@ -254,6 +260,7 @@ def get_ticker_history(
             if data["candles"] and len(data["candles"]) > 0:
                 result = {
                     "symbol": sym,
+                    "source_symbol": source_symbol,
                     "period": period_clean,
                     "interval": effective_interval,
                     "requested_interval": requested_interval,

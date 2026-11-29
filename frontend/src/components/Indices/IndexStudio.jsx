@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -303,11 +304,22 @@ export default function IndexStudio({
   };
 
   const chartSymbol = indexMeta?.symbol || `^${indexId}`;
+  useAssistantSurface('indices', {
+    context: { symbol: indexMeta?.symbol || null, period, interval },
+    controls: {
+      index_tab: field(activeTab, ['overview', 'options', 'constituents'], onChangeTab),
+      underlying: field(underlyingType, ['index', 'etf'], setUnderlyingType),
+      constituent_search: field(constituentSearch, null, setConstituentSearch),
+      constituent_filter: field(constituentStatusFilter, ['all', 'gainers', 'losers'], setConstituentStatusFilter),
+    },
+    read: () => activeTab === 'constituents' ? `${indexId}: ${totalConstituentsCount} matching constituents. ${constituentsList.slice(0, 8).map(c => c.symbol).join(', ')}.` :
+      (document.querySelector('[data-assistant-index] [role="tabpanel"][data-state="active"]')?.innerText || `${indexId} · ${activeTab}`).slice(0, 1500),
+  });
   const isMarketLive = Boolean(analysisData?.is_market_live);
   const optionsSymbol = underlyingType === 'etf' ? indexMeta?.etf_proxy || 'SPY' : indexMeta?.options_symbol || '^SPX';
 
   return (
-    <div className="flex flex-col gap-6 p-4 md:p-6">
+    <div data-assistant-index className="flex flex-col gap-6 p-4 md:p-6">
       <IndexHeader
         indexId={indexId}
         indexMeta={indexMeta}

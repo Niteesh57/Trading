@@ -7,12 +7,13 @@ import { TooltipProvider } from './components/ui/tooltip';
 import { Toaster } from './components/ui/sonner';
 import { AuthProvider } from './context/AuthContext';
 import App from './App.jsx';
+import { AssistantSurfaces } from './components/Assistant/AssistantSurfaces';
 
 createRoot(document.getElementById('root')).render(
   <ThemeProvider>
     <TooltipProvider>
       <AuthProvider>
-        <App />
+        <AssistantSurfaces><App /></AssistantSurfaces>
       </AuthProvider>
       <Toaster />
     </TooltipProvider>

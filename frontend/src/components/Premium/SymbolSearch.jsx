@@ -117,7 +117,7 @@ export default function SymbolSearch({ value, onSelect, className }) {
     }
   };
 
-  const showList = open && typed && typed !== value;
+  const showList = open && Boolean(typed) && typed !== value;
 
   return (
     <div ref={boxRef} className={cn('relative', className)}>

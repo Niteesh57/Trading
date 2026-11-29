@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense, memo } from 'react';
 import Header from './components/Header';
 import MobileNav from './components/MobileNav';
+import { AssistantView } from './components/Assistant/surfaces';
+const MarketAssistant = lazy(() => import('./components/Assistant/MarketAssistant'));
 import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
@@ -356,6 +358,8 @@ export default function App() {
   const [isUserPlatformOpen, setIsUserPlatformOpen] = useState(false);
   const [userPlatformTab, setUserPlatformTab] = useState('watchlists');
   const [accountTab, setAccountTab] = useState('watchlists');
+  const [assistantPremium, setAssistantPremium] = useState(null);
+  if (assistantPremium && currentView !== 'premium') setAssistantPremium(null);
 
   const handleNavigateAccount = useCallback((tab = 'watchlists') => {
     setAccountTab(tab);
@@ -474,6 +478,8 @@ export default function App() {
     const isDifferent =
       nextView !== currentView ||
       ((nextView === 'ticker' || nextView === 'chart') && nextSymbol !== activeSymbol) ||
+      (nextView === 'ticker' && nextActiveTab !== activeTab) ||
+      (nextView === 'indices' && nextIndexTab !== indexStudioTab) ||
       (nextView === 'indices' && nextIndex !== selectedIndex) ||
       (nextView === 'investors' && nextInvestorId !== selectedInvestorId) ||
       (nextView === 'universe' && (nextIndex !== selectedIndex || nextTier !== selectedTier || nextSector !== selectedSector || nextNavSection !== navSection));
@@ -1121,6 +1127,39 @@ export default function App() {
   const handleIntervalChange = useCallback((newI) => handlePeriodChange(currentPeriod, newI), [handlePeriodChange, currentPeriod]);
   const goHome = useCallback(() => setCurrentView('indices'), []);
 
+  const assistant = isAuthenticated && (
+    <Suspense fallback={null}>
+      <MarketAssistant key={user.id} app={{
+        view: currentView, symbol: activeSymbol, period: currentPeriod, interval: currentInterval,
+        tab: currentView === 'ticker' ? activeTab : currentView === 'indices' ? indexStudioTab : null,
+        chart, isAdmin: user.role === 'admin',
+        loading: currentView === 'chart' ? loadingHistory : currentView === 'ticker' && (
+          { overview: loadingOverview, options: loadingOptions, financials: loadingFinancials, analysts: loadingAnalysts,
+            estimates: loadingEstimates, news: loadingNews, holders: loadingHolders }[activeTab]),
+        navigate(action) {
+          const next = { view: action.view };
+          if (action.symbol) next.symbol = action.symbol;
+          if (action.view === 'account' && action.tab) setAccountTab(action.tab);
+          if (action.view === 'ticker' && action.tab) next.activeTab = action.tab;
+          if (action.view === 'indices' && action.tab) next.indexStudioTab = action.tab;
+          if (action.index) Object.assign(next, { selectedIndex: action.index, navSection: 'indices' });
+          if (action.tier) Object.assign(next, { selectedTier: action.tier, navSection: 'tiers' });
+          navigateTo(next);
+        },
+        showChart(symbol, combo) {
+          if (symbol === activeSymbol && (combo.period !== currentPeriod || combo.interval !== currentInterval)) {
+            handlePeriodChange(combo.period, combo.interval);
+          }
+          navigateTo({ view: 'chart', symbol, ...combo });
+        },
+        openPremium(selection) {
+          setAssistantPremium(previous => ({ ...selection, key: (previous?.key || 0) + 1 }));
+          navigateTo({ view: 'premium' });
+        },
+      }} />
+    </Suspense>
+  );
+
   const showIndicesBar = currentView === 'indices' || currentView === 'universe' || currentView === 'ticker';
   const viewKey = currentView === 'ticker' ? `ticker-${activeSymbol}` : currentView === 'investors' ? `investors-${selectedInvestorId || 'hub'}` : currentView;
 
@@ -1147,7 +1186,8 @@ export default function App() {
   // Full-screen chart: its own page, no header / sidebar / mobile nav.
   if (isAuthenticated && currentView === 'chart') {
     return (
-      <>
+      <AssistantView.Provider value={currentView}>
+        {assistant}
         <Suspense fallback={<ViewFallback />}>
           <ChartWorkspace
             symbol={activeSymbol}
@@ -1166,11 +1206,13 @@ export default function App() {
           />
         </Suspense>
         {indicatorModal}
-      </>
+      </AssistantView.Provider>
     );
   }
 
   return (
+    <AssistantView.Provider value={isAuthenticated ? currentView : null}>
+    {assistant}
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <Header
         activeSymbol={activeSymbol}
@@ -1222,7 +1264,7 @@ export default function App() {
             onChangeView={handleChangeView}
           />
 
-          <main ref={mainContentRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]">
+          <main ref={mainContentRef} data-assistant-view={currentView} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]">
             {showIndicesBar && (
               <TopIndicesBar
                 indices={indicesSummary}
@@ -1269,7 +1311,7 @@ export default function App() {
 
                 {currentView === 'users' && <UsersPage user={user} onBack={goHome} />}
 
-                {currentView === 'premium' && <PremiumPage onBack={goHome} />}
+                {currentView === 'premium' && <PremiumPage key={assistantPremium?.key} initialSelection={assistantPremium} onBack={goHome} />}
 
                 {currentView === 'calendar' && <MarketCalendar onSelectStock={handleSelectStock} />}
 
@@ -1338,7 +1380,7 @@ export default function App() {
                     </Tabs>
 
                     <Suspense fallback={<TabFallback />}>
-                      <div key={activeTab} className={cn('animate-in fade-in-0 duration-200')}>
+                      <div key={activeTab} data-assistant-reading className={cn('animate-in fade-in-0 duration-200')}>
                         {activeTab === 'overview' && <OverviewTab overview={overview} historyData={historyData} />}
                         {activeTab === 'options' && (
                           <OptionsTab
@@ -1388,5 +1430,6 @@ export default function App() {
         )}
       </Suspense>
     </div>
+    </AssistantView.Provider>
   );
 }

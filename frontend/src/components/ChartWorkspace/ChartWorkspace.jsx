@@ -1,4 +1,6 @@
 ﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
+import { quoteReading } from '@/components/Assistant/page';
 import { ArrowLeft, FlaskConical, Maximize, Minimize, PanelRightClose, PanelRightOpen, Search, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -17,7 +19,7 @@ import { useChartCommands, useLiveStreamStatus, useTimeframeGuard } from '@/hook
 import { useChartCompare } from '@/hooks/useCompare';
 import CompareControl from '@/components/chart/CompareControl';
 import { mergeQuote, useLiveQuote } from '@/services/liveQuotes';
-import { formatCurrency, formatPercent } from '@/utils/formatters';
+import { formatCurrency, formatLegendDate, formatPercent } from '@/utils/formatters';
 import ChartSidePanel, { createCrosshairStore } from './ChartSidePanel';
 
 function useBrowserFullscreen() {
@@ -119,6 +121,26 @@ export default function ChartWorkspace({
 
   const openModal = (tab) => onOpenIndicatorModal?.({ period, interval, onChangeTimeframe, candles, symbol, tab });
   const hasCandles = candles.length > 0;
+  useAssistantSurface('chart', {
+    pageData: () => ({ quote: quoteReading(quote) }),
+    controls: { panel: field(panelTab, ['indicators', 'strategy', 'data'], tab => {
+      setPanelTab(tab);
+      if (window.innerWidth < 1024) setSheetOpen(true);
+      else setPanelOpen(true);
+    }) },
+    read: () => {
+      const hover = crosshairStore.get();
+      const bar = hover?.ohlc || candles.at(-1);
+      const stats = strategyResult?.stats;
+      return [
+        `${symbol}, ${period} / ${interval}. ${candles.length} bars.`,
+        bar && `${hover?.ohlc ? 'Candle at the crosshair' : 'Last candle'} (${formatLegendDate(hover?.ohlc ? hover.time : bar.time)}). Open ${bar.open}, high ${bar.high}, low ${bar.low}, close ${bar.close}.`,
+        'Visible indicators (' + (chart.instances.filter(i => i.visible !== false).map(i => i.id).join(', ') || 'none') + ').',
+        strategyDef && 'The active strategy is ' + strategyDef.name + '.',
+        stats && `Simulated return ${formatPercent(stats.netProfitPct)}, maximum drawdown ${formatPercent(stats.maxDrawdownPct, false)} across ${stats.trades} trades.`,
+      ].filter(Boolean).join(' ');
+    },
+  });
 
   const panel = (
     <ChartSidePanel
@@ -142,7 +164,7 @@ export default function ChartWorkspace({
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+    <div data-assistant-view="chart" className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
       <header className="flex h-12 min-w-0 shrink-0 items-center gap-2 border-b px-2 sm:px-3">
         <Hint id="chart_back" asChild>
           <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back">
@@ -272,7 +294,7 @@ export default function ChartWorkspace({
       </footer>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="bottom" className="h-[75dvh] gap-0 p-0 lg:hidden">
+        <SheetContent data-assistant-overlay="Chart details" side="bottom" className="h-[75dvh] gap-0 p-0 lg:hidden">
           <SheetHeader className="p-4 pb-2">
             <SheetTitle>{symbol} chart</SheetTitle>
             <SheetDescription className="sr-only">Indicators, strategy report and chart data</SheetDescription>

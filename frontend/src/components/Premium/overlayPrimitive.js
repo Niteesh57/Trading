@@ -11,9 +11,9 @@
  */
 const LEVELS = [
   ['bos', 'BOS - Stop Loss'],
-  ['ote', 'Optimal Trade Entry'],
-  ['gp_786', 'Golden Pocket .786'],
-  ['gp_618', 'Golden Pocket .618'],
+  ['ote', 'Optimal Trade Entry', 'ote'],
+  ['gp_786', 'Golden Pocket', 'gp_high'],
+  ['gp_618', 'Golden Pocket', 'gp_low'],
   ['target', 'Target'],
 ];
 export class OverlayPrimitive {
@@ -70,10 +70,15 @@ export class OverlayPrimitive {
     const p = this._palette;
     if (!p || !this._chart || !this._series) return;
     target.useBitmapCoordinateSpace(({ context: ctx, bitmapSize, horizontalPixelRatio: hr, verticalPixelRatio: vr }) => {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, bitmapSize.width, bitmapSize.height);
+      ctx.clip();
       this._drawProfile(ctx, bitmapSize, hr, vr, p);
       const labels = [];
       for (const z of this._data.zones) this._drawZone(ctx, bitmapSize, hr, vr, p, z, labels);
       for (const group of labels) this._drawLabels(ctx, bitmapSize, hr, vr, p, group);
+      ctx.restore();
     });
   }
 
@@ -109,17 +114,17 @@ export class OverlayPrimitive {
     if (!z.labelled) return;
     ctx.lineWidth = Math.max(1, Math.round(hr));
     const group = [];
-    for (const [k, name] of LEVELS) {
-      const stop = k === 'bos';
-      const goal = k === 'target';
-      ctx.strokeStyle = stop ? p.down : goal ? p.up : p.levelLine;
-      ctx.setLineDash(stop || goal ? [] : [Math.round(5 * hr), Math.round(4 * hr)]);
+    const anchorT = this._x(z.anchorT ?? z.startT);
+    const fibLeft = Math.max(0, Math.min(left, Math.round((anchorT ?? x0) * hr)));
+    const fibRight = Math.min(size.width, right);
+    for (const [k, name, setting] of LEVELS) {
+      ctx.strokeStyle = p.foreground;
       ctx.beginPath();
-      ctx.moveTo(left, ys[k]);
-      ctx.lineTo(size.width, ys[k]); // the line runs to the right edge so its label sits on it
+      ctx.moveTo(fibLeft, ys[k]);
+      ctx.lineTo(fibRight, ys[k]);
       ctx.stroke();
-      ctx.setLineDash([]);
-      group.push({ y: ys[k], text: `${name}  ${L[k].toFixed(2)}`, color: stop ? p.down : goal ? p.up : p.foreground });
+      const ratio = setting ? this._data.settings?.[setting] : null;
+      group.push({ y: ys[k], end: fibRight, text: `${name}${ratio != null ? ` ${ratio}` : ''}  ${L[k].toFixed(2)}`, color: p.foreground });
     }
     labels.push(group);
   }
@@ -134,17 +139,17 @@ export class OverlayPrimitive {
     ctx.textAlign = 'left';
     const rowHeight = Math.round(13 * vr);
     const gap = Math.round(10 * hr);
-    const edge = size.width - Math.round(6 * hr);
     const placed = [];
     for (const it of [...group].sort((a, b) => a.y - b.y)) {
       const w = ctx.measureText(it.text).width;
-      let x = edge - w;
+      if (it.y < rowHeight || it.y >= size.height || w > size.width - 8 * hr) continue;
+      let x = Math.min(it.end, size.width - Math.round(6 * hr)) - w;
       for (let tries = 0; tries < group.length; tries++) {
         const clash = placed.find((q) => Math.abs(q.y - it.y) < rowHeight && x < q.x + q.w + gap && x + w + gap > q.x);
         if (!clash) break;
         x = clash.x - w - gap;
       }
-      x = Math.max(Math.round(4 * hr), x);
+      if (x < Math.round(4 * hr)) continue;
       placed.push({ x, w, y: it.y });
       const baseline = it.y - Math.round(2 * vr); // just above the line
       ctx.lineJoin = 'round';

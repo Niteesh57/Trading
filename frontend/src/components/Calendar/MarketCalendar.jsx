@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
+import { calendarDay } from '@/components/Assistant/page';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Newspaper, RotateCw, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getMarketCalendarEvents } from '@/services/api';
@@ -153,6 +155,22 @@ export default function MarketCalendar({ onSelectStock }) {
   }, [activeDateEvents]);
 
   const stocksToday = useMemo(() => calendarData?.stocks_by_date?.[selectedDate] || [], [calendarData, selectedDate]);
+  useAssistantSurface('calendar', {
+    controls: {
+      date: field(selectedDate, Object.keys(calendarData?.days || {}), d => { setSelectedDate(d); setCalendarMonth(monthStart(d)); }),
+      layout: field(viewMode, ['day', '15day'], setViewMode),
+      search: field(searchQuery, null, setSearchQuery),
+      category: field(activeCategories.join(',') || 'all', Object.keys(categoryCounts), c => setActiveCategories(c === 'all' ? [] : [c])),
+    },
+    pageData: () => ({ calendar: !loading && !loadError && calendarData?.days?.[selectedDate]
+      ? calendarDay(selectedDate, dayEvents) : null }),
+    read: () => {
+      if (loading || loadError) return 'Calendar events are currently unavailable.';
+      const events = viewMode === 'day' ? dayEvents : applyFilters(calendarData?.all_events || []);
+      return `Market calendar · ${viewMode === 'day' ? selectedDate : '15 days'} · ${events.length} matching events. ` +
+        events.slice(0, 8).map(e => [e.event_date, e.ticker, e.title || e.event_type, e.event_time].filter(Boolean).join(' ')).join('. ');
+    },
+  });
 
   // Falls back to the first event of the day when the stored id is not in the current list.
   const selectedEvent = useMemo(() => {

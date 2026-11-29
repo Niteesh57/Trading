@@ -24,6 +24,7 @@ import { EmptyState, Hint, SkeletonRows } from '@/components/shared';
 import { StockLogo } from '@/components/shared/StockLogo';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useWatchlists } from './useWatchlists';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 
 function toRows(wl) {
   if (!wl) return [];
@@ -131,6 +132,10 @@ export function WatchlistsSection({ onSelectStock, compact = false, className })
   const [symbolInput, setSymbolInput] = useState('');
 
   const rows = useMemo(() => toRows(active), [active]);
+  useAssistantSurface('account.watchlists', {
+    controls: { list: field(active?.name, watchlists.map(w => w.name), name => setActiveId(watchlists.find(w => w.name === name).id)) },
+    read: () => active ? `Watchlist ${active.name}. Symbols: ${rows.map(r => r.symbol).join(', ') || 'none'}.` : 'No watchlist is selected.',
+  });
 
   const handleAddSymbol = async (e) => {
     e.preventDefault();

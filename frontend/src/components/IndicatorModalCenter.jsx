@@ -374,7 +374,7 @@ export default function IndicatorModalCenter({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose?.()}>
-      <DialogContent className="flex h-[85dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:h-[80dvh]">
+      <DialogContent data-assistant-overlay="Indicators and strategies" className="flex h-[85dvh] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:h-[80dvh]">
         <div className="flex flex-col gap-3 border-b px-5 pt-4 pb-3">
           <div className="flex flex-wrap items-center gap-2 pr-8">
             <DialogTitle>Indicators &amp; strategies</DialogTitle>

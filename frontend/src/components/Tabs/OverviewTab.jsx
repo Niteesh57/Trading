@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress, Skeleton } from '@/components/ui/misc';
 import { Hint, Metric, MetricGrid } from '@/components/shared';
-import { fmtNum, fmtRatioPct } from './parts/format';
+import { dividendYieldRatio, fmtNum, fmtRatioPct } from './parts/format';
 import { verdictVariant } from './parts/ratings';
 import InsightsSection from './parts/InsightsSection';
 
@@ -105,7 +105,7 @@ export default function OverviewTab({ overview, historyData }) {
       title: 'Dividends & profitability',
       rows: [
         { label: 'Annual dividend', hint: 'dividend_rate', value: overview.dividendRate ? formatCurrency(overview.dividendRate) : '—' },
-        { label: 'Dividend yield', hint: 'dividend_yield', value: overview.dividendYield ? fmtRatioPct(overview.dividendYield) : '—' },
+        { label: 'Dividend yield', hint: 'dividend_yield', value: fmtRatioPct(dividendYieldRatio(overview)) },
         { label: 'Payout ratio', hint: 'payout_ratio', value: overview.payoutRatio ? fmtRatioPct(overview.payoutRatio) : '—' },
         { label: 'Profit margin', hint: 'net_margin', value: overview.profitMargins ? fmtRatioPct(overview.profitMargins) : '—' },
         {

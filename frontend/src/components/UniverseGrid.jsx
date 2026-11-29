@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { LayoutGrid, List, Search, X } from 'lucide-react';
 import StockSquareCard from './StockSquareCard';
@@ -100,6 +101,16 @@ function UniverseGrid({
   }, [stocks]);
 
   const handleSector = useCallback((value) => onSelectSector && onSelectSector(value), [onSelectSector]);
+  useAssistantSurface('universe', {
+    controls: {
+      search: field(searchQuery, null, setSearchQuery),
+      sort: field(sortBy, SORT_OPTIONS.map(o => o.value), setSortBy),
+      sector: field(sector, availableSectors.map(s => s.name), handleSector),
+      layout: field(view, ['grid', 'list'], setView),
+    },
+    read: () => loading ? 'The stock universe is loading.' :
+      `${title} · ${filteredStocks.length} stocks. First displayed: ${filteredStocks.slice(0, 8).map(s => s.symbol).join(', ') || 'none'}.`,
+  });
 
   const resetFilters = useCallback(() => {
     setSearchQuery('');

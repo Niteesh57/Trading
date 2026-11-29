@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { ArrowDown, ArrowUp, ArrowLeft, Circle, Gauge, Info, Settings2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -58,11 +59,11 @@ function ChartKey({ strategyId }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-2">
       <KeyItem id="premium_key_long">
-        <ArrowUp className="size-3.5 text-gain" /> Long entry
+        <ArrowUp className="size-3.5 text-gain" /> Simulated buy
       </KeyItem>
       {!volume && (
         <KeyItem id="premium_key_short">
-          <ArrowDown className="size-3.5 text-loss" /> Short entry
+          <ArrowDown className="size-3.5 text-loss" /> Simulated short
         </KeyItem>
       )}
       <KeyItem id="premium_key_exit">
@@ -81,10 +82,10 @@ function ChartKey({ strategyId }) {
       ) : (
         <>
           <KeyItem id="premium_zone_sell">
-            <span className="h-3 w-4 rounded-sm border border-loss/70 bg-loss-soft" /> Sell zone
+            <span className="h-3 w-4 rounded-sm border border-loss/70 bg-loss-soft" /> Potential sell zone
           </KeyItem>
           <KeyItem id="premium_zone_buy">
-            <span className="h-3 w-4 rounded-sm border border-info/70 bg-info-soft" /> Buy zone
+            <span className="h-3 w-4 rounded-sm border border-info/70 bg-info-soft" /> Potential buy zone
           </KeyItem>
           <KeyItem id="premium_zone_smz">Darker band = smart money zone</KeyItem>
           <KeyItem id="premium_levels">Labelled lines = course levels</KeyItem>
@@ -100,7 +101,17 @@ function notices(data, strategy, interval) {
   const s = data?.settings;
   if (s?.bos_mode === 'close') out.push('Break of structure needs a candle close beyond the level, as in the course ("push and hold over"). A wick alone does not count. Change this in Settings.');
   if (s?.bos_mode === 'wick') out.push('Break of structure counts any wick through the level. The course uses candle closes, so expect more early signals.');
-  if (s?.fill_mode === 'touch') out.push('Entries fill as soon as price touches the zone. Settings can wait for a close inside the zone and enter at the next open instead.');
+  if (s?.fill_mode === 'touch') out.push('Arrows show simulated fills at the configured Smart Money entry. A gap beyond the deep edge skips the setup on that candle.');
+  if (s?.fill_mode === 'close_next_open') out.push('A close in the entry band queues an entry. The next open must still be in the zone and meet the minimum reward to risk.');
+  if (data?.available && Array.isArray(data.zones)) {
+    const active = data.zones.filter((z) => z.state === 'armed' && z.entry == null &&
+      (z.end?.i ?? data.window.last) >= data.window.last);
+    for (const z of active) {
+      const [low, high] = [z.levels.gp_786, z.levels.ote].sort((a, b) => a - b);
+      out.push(`Waiting for a pullback · potential ${z.side} zone ${low.toFixed(2)}–${high.toFixed(2)} · available from ${z.start.d}.`);
+    }
+    if (!active.length) out.push('No unfilled Smart Money Zone is active on the latest candle.');
+  }
   if (strategy?.id === 'p2') out.push('Stops trigger on a candle close below the volume block and fill at the next open, so a gap can lose more than planned.');
   const tf = strategy?.timeframes?.find((t) => t.id === interval);
   if (tf?.supported && tf.note) out.push(tf.note);
@@ -113,11 +124,11 @@ const TH = ({ id, children, ...props }) => (
   </TableHead>
 );
 
-export default function PremiumWorkspace({ strategies, initialId, onBack }) {
+export default function PremiumWorkspace({ strategies, initialId, initialSymbol, initialInterval, initialPeriod, onBack }) {
   const [strategyId, setStrategyId] = useState(initialId);
-  const [symbol, setSymbol] = useState('AAPL');
-  const [interval, setIntervalValue] = useState('1d');
-  const [period, setPeriod] = useState('1y');
+  const [symbol, setSymbol] = useState(initialSymbol);
+  const [interval, setIntervalValue] = useState(initialInterval);
+  const [period, setPeriod] = useState(initialPeriod || '1y');
   const [overrides, setOverrides] = useState({});
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -161,6 +172,16 @@ export default function PremiumWorkspace({ strategies, initialId, onBack }) {
   const notes = notices(data, strategy, interval);
   const changedCount = Object.keys(settings || {}).length;
   const hasZones = strategyId !== 'p2';
+  useAssistantSurface('premium.chart', {
+    context: { symbol, period, interval, active_strategy: 'premium_' + strategyId },
+    controls: {
+      strategy: field(strategyId, strategies.map(s => s.id), setStrategyId),
+      interval: field(interval, strategy?.timeframes.filter(t => t.supported).map(t => t.id) || [], changeInterval),
+      period: field(period, PERIODS.map(([id]) => id), setPeriod),
+    },
+    read: () => status === 'ok' && stats ? `${strategy.name} on ${symbol} · ${data.bars} bars. Simulated return ${fmtPct(stats.return_pct, 2)}, maximum drawdown ${fmtPct(stats.max_drawdown_pct, 2)}, ${stats.trades} trades.` :
+      'Premium strategy statistics are currently unavailable.',
+  });
 
   if (!strategy) return null;
 

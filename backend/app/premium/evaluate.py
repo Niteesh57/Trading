@@ -94,7 +94,7 @@ def walk_forward(df: pd.DataFrame, symbol: str, interval: str, *, folds: int = 3
         "created_at": pd.Timestamp.now(tz="UTC").isoformat(), "data_fingerprint": frame_fingerprint(df),
         "data_quality": df.attrs.get("data_quality", {}), "source_hashes": source_hashes,
         "protocol": {"training": "Expanding prefix; first half reserved for initial training.",
-                     "candidates": "Only existing default P1/P2/P3 configurations; no parameter search.",
+                     "candidates": "Only existing default P1/P2 configurations; no parameter search.",
                      "selection": "Highest training expectancy among candidates meeting the declared sample and positive approximate CI screen.",
                      "minimum_training_trades": minimum_trades, "folds": folds,
                      "cost_stress": "Double fees and slippage on the selected candidate without reselection.",
@@ -105,7 +105,7 @@ def walk_forward(df: pd.DataFrame, symbol: str, interval: str, *, folds: int = 3
             "Legacy defaults were previously selected on historical data; this replay cannot erase that selection bias.",
             "The approximate trade-level confidence screen assumes independence and is not corrected for testing multiple candidates.",
             "Current adjusted Yahoo history is not a point-in-time, survivorship-free dataset.",
-            "P3 shares P1's core logic; candidates are correlated. Per-trade R is not portfolio return.",
+            "Per-trade R is not portfolio return.",
             "Crossing positions are purged; the ledger is a fold-level research comparison, not one continuous account simulation.",
         ],
     })

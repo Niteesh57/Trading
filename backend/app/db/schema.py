@@ -17,6 +17,7 @@ from sqlalchemy import (
     BigInteger,
     Boolean,
     Column,
+    Date,
     DateTime,
     Float,
     ForeignKey,
@@ -35,6 +36,36 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 
 metadata = MetaData()
+
+premium_ranking_runs = Table(
+    "premium_ranking_runs", metadata,
+    Column("id", String(36), primary_key=True),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    Column("as_of", Date, nullable=False),
+    Column("window_start", Date, nullable=False),
+    Column("split_date", Date, nullable=False),
+    Column("min_trades_per_period", Integer, nullable=False),
+    Column("universe_count", Integer, nullable=False),
+    Column("evaluated_count", Integer, nullable=False),
+    Column("universe", String(80), nullable=False, server_default="All eligible stocks"),
+    Column("no_history_count", Integer, nullable=False, server_default="0"),
+    Column("published_at", DateTime(timezone=True), server_default=func.now(), nullable=False),
+)
+
+premium_stock_rankings = Table(
+    "premium_stock_rankings", metadata,
+    Column("run_id", String(36), ForeignKey("premium_ranking_runs.id", ondelete="CASCADE"), primary_key=True),
+    Column("strategy", String(15), primary_key=True),
+    Column("rank", Integer, primary_key=True),
+    Column("symbol", String(50), nullable=False),
+    Column("trade_count", Integer, nullable=False),
+    Column("win_rate", Float, nullable=False),
+    Column("net_return_pct", Float, nullable=False),
+    Column("earlier_return_pct", Float, nullable=False),
+    Column("recent_return_pct", Float, nullable=False),
+    Column("data_through", Date, nullable=False),
+    UniqueConstraint("run_id", "strategy", "symbol", name="uq_premium_ranked_symbol"),
+)
 
 # Auto-increment integer primary key. SQLite only auto-increments plain INTEGER.
 AutoId = BigInteger().with_variant(Integer(), "sqlite")
@@ -254,6 +285,7 @@ users = Table(
     Column("password_hash", String(255), nullable=False),
     Column("full_name", String(100)),
     Column("avatar_url", Text),
+    Column("assistant_voice", JsonText),
     Column("role", String(20), server_default="user"),
     Column("plan", String(20), server_default="free"),
     Column("is_active", SmallInteger, server_default="1"),
@@ -291,6 +323,21 @@ user_strategy_presets = Table(
     _updated_at(),
     Index("idx_usp_user", "user_id"),
     Index("idx_usp_shared", "is_shared"),
+)
+
+assistant_turns = Table(
+    "assistant_turns", metadata,
+    Column("id", AutoId, primary_key=True, autoincrement=True),
+    Column("user_id", String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("request_id", String(36), nullable=False),
+    Column("message", Text, nullable=False),
+    Column("reply", Text, nullable=False),
+    Column("actions", JsonText, nullable=False),
+    Column("evidence", JsonText, nullable=False),
+    Column("results", JsonText),
+    _created_at(),
+    UniqueConstraint("user_id", "request_id", name="uq_assistant_request"),
+    Index("idx_assistant_user_history", "user_id", "id"),
 )
 
 admin_audit_log = Table(

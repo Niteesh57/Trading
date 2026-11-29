@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { Clock, Pause, Play, RefreshCw, SearchX } from 'lucide-react';
 import { getMarketStatus, getMorningScanner } from '@/services/api';
 import { Badge } from '@/components/ui/badge';
@@ -145,6 +146,18 @@ export default function MorningScanner({ onSelectStock }) {
   const refreshNow = useCallback(() => loadData(true), [loadData]);
   const isOpen = marketStatus?.is_open;
   const updatedAt = formatClock(scannerData?.timestamp);
+  useAssistantSurface('scanner', {
+    controls: {
+      filter: field(activeFilter, ['all', 'orb', 'rvol', 'gappers', 'vwap'], setActiveFilter),
+      sort: field(sortBy, ['score', 'gap', 'rvol', 'change'], setSortBy),
+      layout: field(viewMode, ['table', 'cards'], setViewMode),
+      search: field(searchQuery, null, setSearchQuery),
+      sector: field(sector, ['', ...sectors], setSector),
+    },
+    read: () => loading || error ? 'Scanner data is currently unavailable.' :
+      `Scanner · ${updatedAt || 'update time unavailable'} · ${sortedStocks.length} matches. ` +
+      sortedStocks.slice(0, 6).map(s => `${s.symbol}: gap ${s.gap_pct ?? 'unavailable'}%, relative volume ${s.rvol ?? 'unavailable'}.`).join(' '),
+  });
 
   const headerActions = (
     <>

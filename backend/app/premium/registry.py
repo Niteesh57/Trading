@@ -10,7 +10,6 @@ from dataclasses import fields
 from typing import Any, Dict, List, Optional
 
 from .p2 import P2Params
-from .p3 import P3Params
 from .smz import SmzParams
 
 INTERVAL_ORDER = ["1s", "2s", "3s", "5s", "15s", "30s", "1m", "2m", "3m", "5m", "15m", "30m", "1h", "4h", "1d", "1wk", "1mo"]
@@ -93,17 +92,6 @@ P2_SCHEMA: List[Dict[str, Any]] = [
     _f("max_hold_bars", "Time stop (bars, 0 = off)", "Exit", "int", None, min=0, max=500),
 ] + _bx_fields() + _risk_fields()
 
-P3_SCHEMA: List[Dict[str, Any]] = [s for s in P1_SCHEMA] + [
-    _f("htf_bars_back", "Higher-timeframe profile bars", "Confluence", "int", "Weekly profile for daily charts (lesson 02 @13:19).", min=30, max=500),
-    _f("thick_mult", "Thick block (x median)", "Confluence", "number", None, min=1.1, max=5, step=0.1),
-    _f("thin_mult", "Thin area (x median)", "Confluence", "number", None, min=0.05, max=1, step=0.05),
-    _f("air_rows", "Air-pocket rows", "Confluence", "int", None, min=1, max=10),
-    _f("require", "Require confirmations", "Confluence", "multiselect",
-       "Only take trades where ALL selected hold. Tested on 50 stocks: 'air' helps on daily charts; 'volume_block' and 'poc' did not help.",
-       options=["volume_block", "poc", "air", "bx"]),
-    _f("min_score", "Minimum score (0-4)", "Confluence", "int", "Count of confirmations that must hold. 0 = tag only.", min=0, max=4),
-]
-
 STRATEGIES: Dict[str, Dict[str, Any]] = {
     "p1": {
         "id": "p1", "name": "THT Smart Money Zone", "cls": SmzParams, "schema": P1_SCHEMA, "needs_volume": False,
@@ -115,22 +103,13 @@ STRATEGIES: Dict[str, Dict[str, Any]] = {
         "summary": "Buy the point of control after a pullback, or a close above a thick volume block into thin volume. Stop below the block, target the next thick block across the air pocket. Long only.",
         "lessons": ["02 Core Training: Volume Profile"],
     },
-    "p3": {
-        "id": "p3", "name": "THT Confluence", "cls": P3Params, "schema": P3_SCHEMA, "needs_volume": True,
-        "summary": "The Smart Money Zone strategy scored by higher-timeframe volume confluence: volume block, POC, thin air to the target, B-Xtrender. Choose which confirmations are required.",
-        "lessons": ["02 Core Training: Volume Profile", "09 Smart Money Zones", "11 Timeframes"],
-    },
 }
 
 
 def defaults_for(strategy: str, interval: str) -> Dict[str, Any]:
-    """Default settings. Research-based interval differences: P3's 'air' confirmation helped on daily bars, not weekly (intraday untested)."""
     cls = STRATEGIES[strategy]["cls"]
     base = cls()
-    out = {s["key"]: getattr(base, s["key"]) for s in STRATEGIES[strategy]["schema"]}
-    if strategy == "p3":
-        out["require"] = ["air"] if interval == "1d" else []  # only tested on daily bars
-    return {k: (list(v) if isinstance(v, tuple) else v) for k, v in out.items()}
+    return {s["key"]: getattr(base, s["key"]) for s in STRATEGIES[strategy]["schema"]}
 
 
 def timeframe_support(strategy: str) -> List[Dict[str, Any]]:
@@ -194,4 +173,6 @@ def build_params(strategy: str, interval: str, overrides: Optional[Dict[str, Any
     p = spec["cls"](**{k: v for k, v in values.items() if k in allowed})
     if getattr(p, "gp_low", 0) >= getattr(p, "gp_high", 1):
         raise SettingsError("Golden pocket start must be below its end.")
+    if hasattr(p, "ote") and not (p.gp_high <= p.entry_level < p.ote):
+        raise SettingsError("Entry must be inside the Smart Money Zone, from the golden pocket end up to the deep retracement.")
     return p

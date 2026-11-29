@@ -1,7 +1,9 @@
 import { Tabs as P } from 'radix-ui';
 import { cn } from '@/lib/utils';
+import { useAssistantChoice } from '@/components/Assistant/surfaces';
 
 export function Tabs({ className, ...props }) {
+  useAssistantChoice(props['aria-label'] || 'tabs', props.value, props.onValueChange, props.children, TabsTrigger, TabsContent);
   return <P.Root className={cn('flex flex-col gap-3', className)} {...props} />;
 }
 

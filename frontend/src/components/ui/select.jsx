@@ -1,8 +1,12 @@
 ﻿import { Select as P } from 'radix-ui';
 import { Check, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useAssistantChoice } from '@/components/Assistant/surfaces';
 
-export const Select = P.Root;
+export function Select(props) {
+  useAssistantChoice(props['aria-label'] || 'selection', props.value, !props.disabled && props.onValueChange, props.children, SelectItem);
+  return <P.Root {...props} />;
+}
 export const SelectGroup = P.Group;
 export const SelectValue = P.Value;
 

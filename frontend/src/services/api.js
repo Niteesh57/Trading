@@ -388,6 +388,12 @@ async function _authMutation(url, method = 'POST', body = null, signal = undefin
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 404 && url.endsWith('/assistant/voice')) throw new Error('Restart the backend to enable saving voice choices.');
+    if (res.status === 422 && Array.isArray(data.detail) && url.includes('/assistant/')) {
+      const oldWorkspace = data.detail.some(e => e.type === 'extra_forbidden' && e.loc?.slice(-2).join('.') === 'workspace.page');
+      if (oldWorkspace) throw new Error('The running backend needs a restart to load page-aware chat and voice.');
+      throw new Error('The assistant could not accept this request. ' + (data.detail[0]?.msg || 'Check the workspace data.'));
+    }
     throw new Error(data?.detail || data?.message || `HTTP ${res.status}`);
   }
   return data;
@@ -398,8 +404,8 @@ export async function getBuiltinStrategyTemplates() {
   return _fetch(`${API_BASE}/strategies/templates`, CACHE_TTL.default);
 }
 
-export async function getStrategyPresets() {
-  return _fetch(`${API_BASE}/strategies`, 0); // Always live
+export async function getStrategyPresets(signal) {
+  return _fetch(`${API_BASE}/strategies`, 0, signal); // Always live
 }
 
 export async function getStrategyPreset(id) {
@@ -462,13 +468,13 @@ export async function updateAdminUserPlan(userId, plan) {
 
 // ─── Premium strategies ──────────────────────────────────────────────────────
 // These read the server's `detail` message (e.g. "Premium plan required") instead of a bare HTTP status.
-async function _authGet(url) {
+async function _authGet(url, signal) {
   const headers = {};
   try {
     const token = localStorage.getItem('quantpulse_auth_token');
     if (token) headers['Authorization'] = `Bearer ${token}`;
   } catch {}
-  const res = await fetch(url, { headers });
+  const res = await fetch(url, { headers, signal });
   if (res.status === 401) {
     if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     throw new Error('Authentication required (401)');
@@ -482,8 +488,19 @@ export async function getPremiumAccess() {
   return _authGet(`${API_BASE}/premium/access`);
 }
 
-export async function getPremiumStrategies() {
-  return _authGet(`${API_BASE}/premium/strategies`);
+export async function getPremiumStrategies(signal) {
+  return _authGet(`${API_BASE}/premium/strategies`, signal);
+}
+
+export const getAssistantHistory = (signal, before) =>
+  _authGet(`${API_BASE}/assistant/history${before ? '?before=' + encodeURIComponent(before) : ''}`, signal);
+export const saveAssistantVoice = (choice, signal) => _authMutation(`${API_BASE}/assistant/voice`, 'PUT', choice, signal);
+export const sendAssistantTurn = (payload, signal) => _authMutation(`${API_BASE}/assistant/turns`, 'POST', payload, signal);
+export const finishAssistantTurn = (id, results, signal) =>
+  _authMutation(`${API_BASE}/assistant/turns/${encodeURIComponent(id)}/results`, 'POST', { results }, signal);
+
+export async function getPremiumRankings(strategy) {
+  return _authGet(`${API_BASE}/premium/strategies/${encodeURIComponent(strategy)}/rankings`);
 }
 
 /** payload = { strategy, symbol, interval, period, settings? } */

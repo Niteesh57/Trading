@@ -38,7 +38,6 @@ export default {
   premium_recent: { title: 'Most recent 30%', body: 'The last part of the history. If it is much worse than the full history, the edge may have faded.' },
   premium_first70: { title: 'First 70%', body: 'The older part of the history, used as the baseline to compare with the recent part.' },
   premium_verdict: { title: 'Verdict', body: 'A plain summary of the numbers: favourable, mixed, weakening, unfavourable, or not enough trades to judge.' },
-  premium_confirmations: { title: 'Confirmations', body: 'Extra checks scored on each trade: volume block, point of control, thin air to the target, and B-Xtrender direction. Shows how trades with and without each check performed.' },
 
   /* Trades table */
   premium_col_side: { title: 'Setup', body: 'Long or short, or for the volume strategy whether it was a bounce or a breakout.' },
