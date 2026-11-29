@@ -140,6 +140,26 @@ export function describeStop(stop) {
     : `Protective stop ${stop.value}% below the entry price`;
 }
 
+/** Read the operands that actually satisfied the rule on this signal bar, including both sides of a cross. */
+export function signalConditions(rule, strategy, env, index, ctx) {
+  const names = { lib: resolveLib(ctx), instances: Object.fromEntries(strategy.indicators.map(i => [i.alias, i])) };
+  const rows = [];
+  function visit(node) {
+    if (rows.length >= 6 || !evaluate(node, env, index)) return;
+    const children = node.all || node.any;
+    if (children) { children.forEach(visit); return; }
+    const row = { op: node.op, left: operandText(node.left, names).slice(0, 180), right: operandText(node.right, names).slice(0, 180),
+      left_value: operandAt(node.left, index, env), right_value: operandAt(node.right, index, env) };
+    if (node.op === 'crossover' || node.op === 'crossunder') {
+      row.previous_left = operandAt(node.left, index - 1, env);
+      row.previous_right = operandAt(node.right, index - 1, env);
+    }
+    rows.push(row);
+  }
+  visit(rule);
+  return rows;
+}
+
 /* ------------------------------------------------------------------ validation */
 
 function paramErrors(inst, def, prefix) {

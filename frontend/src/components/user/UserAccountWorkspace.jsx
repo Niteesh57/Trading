@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { ArrowLeft, KeyRound, LogOut, SlidersHorizontal, Star } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,10 @@ export default function UserAccountWorkspace({
   const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState(normalizeTab(initialTab));
   const [prevInitialTab, setPrevInitialTab] = useState(initialTab);
+  useAssistantSurface('account', {
+    context: { tab: activeTab },
+    controls: { tab: field(activeTab, TABS, setActiveTab) },
+  });
 
   // Follow initialTab when the parent changes it (e.g. menu → "My watchlists").
   if (initialTab !== prevInitialTab) {

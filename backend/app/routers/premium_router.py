@@ -7,8 +7,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 
 from ..core.security import get_current_user
-from ..db.database import query_one
-from ..premium import registry, service
+from ..db.database import get_engine, query_one
+from ..premium import rankings, registry, service
 from ..premium.registry import SettingsError
 
 router = APIRouter(prefix="/api/premium", tags=["Premium Strategies"])
@@ -36,7 +36,7 @@ def require_premium(current_user: Dict[str, Any] = Depends(get_current_user)) ->
 
 
 class AnalyzeRequest(BaseModel):
-    strategy: str = Field(..., description="p1, p2 or p3")
+    strategy: str = Field(..., description="p1 or p2")
     symbol: str = Field(..., min_length=1, max_length=15)
     interval: str = Field("1d", description="1h, 4h, 1d or 1wk")
     period: str = Field("1y", description="Visible range: 1mo, 3mo, 6mo, 1y, 2y, 5y, max")
@@ -87,6 +87,13 @@ def get_strategy(strategy_id: str, current_user: Dict[str, Any] = Depends(get_cu
     if strategy_id not in registry.STRATEGIES:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown strategy.")
     return registry.describe(strategy_id)
+
+
+@router.get("/strategies/{strategy_id}/rankings")
+def strategy_rankings(strategy_id: str, _user: Dict[str, Any] = Depends(require_premium)):
+    if strategy_id not in registry.STRATEGIES:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Unknown strategy.")
+    return rankings.read_rankings(get_engine(), strategy_id)
 
 
 @router.post("/analyze")

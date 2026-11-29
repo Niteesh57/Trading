@@ -18,7 +18,8 @@ function Brand({ onClick }) {
     <button
       type="button"
       onClick={onClick}
-      className="flex cursor-pointer items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      aria-label="Advanced Formula home"
+      className="flex shrink-0 cursor-pointer items-center gap-2 rounded-md px-1 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
     >
       <span className="flex size-7 items-center justify-center rounded-lg bg-foreground text-background">
         <svg viewBox="0 0 24 24" className="size-4" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -66,8 +67,8 @@ function Header({
   const showBack = crumb || (canGoBack && backTarget && !TOP_LEVEL.includes(currentView));
 
   return (
-    <header className="relative z-40 flex h-14 shrink-0 items-center gap-2 border-b bg-background/75 px-2 backdrop-blur-xl backdrop-saturate-150 sm:gap-3 sm:px-3 md:px-4">
-      <div className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+    <header className="relative z-40 flex h-14 min-w-0 shrink-0 items-center gap-2 border-b bg-background px-2 sm:gap-3 sm:px-3 md:px-4">
+      <div className="flex min-w-0 items-center gap-1 sm:gap-1.5">
         <Hint id="sidebar_toggle" asChild>
           <Button variant="ghost" size="icon-sm" onClick={onToggleSidebar} aria-label={isSidebarOpen ? 'Hide sidebar' : 'Show sidebar'} aria-pressed={isSidebarOpen}>
             <PanelLeft />
@@ -78,14 +79,14 @@ function Header({
         </div>
         {showBack && (
           <Hint label="Go back" asChild>
-            <Button variant="ghost" size="icon-sm" onClick={onGoBack} aria-label="Go back" className="sm:hidden">
+            <Button variant="ghost" size="icon-sm" onClick={onGoBack} aria-label="Go back" className="xl:hidden">
               <ArrowLeft />
             </Button>
           </Hint>
         )}
 
         {showBack && (
-          <nav aria-label="Breadcrumb" className="ml-2 hidden min-w-0 items-center gap-1 text-[13px] sm:flex">
+          <nav aria-label="Breadcrumb" className="ml-2 hidden min-w-0 items-center gap-1 text-[13px] xl:flex">
             <Hint label={backTarget?.label ? `Back to ${backTarget.label}` : 'Go back'} asChild>
               <Button variant="ghost" size="xs" onClick={onGoBack} className="text-muted-foreground">
                 <ArrowLeft />
@@ -95,7 +96,7 @@ function Header({
             {crumb && (
               <>
                 <ChevronRight className="size-3.5 text-muted-foreground/60" />
-                <span className={cn('truncate rounded-md bg-muted px-2 py-0.5 font-medium', currentView === 'ticker' ? 'font-mono text-xs' : 'capitalize')}>
+                <span className={cn('max-w-36 truncate rounded-md bg-muted px-2 py-0.5 font-medium', currentView === 'ticker' ? 'font-mono text-xs' : 'capitalize')}>
                   {crumb}
                 </span>
               </>
@@ -131,6 +132,7 @@ function Header({
                 <button
                   type="button"
                   onClick={() => onChangeView?.(value)}
+                  aria-label={label}
                   aria-current={active ? 'page' : undefined}
                   className={cn(
                     'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50',
@@ -138,7 +140,7 @@ function Header({
                   )}
                 >
                   <Icon className="size-3.5" />
-                  {label}
+                  <span className="hidden xl:inline">{label}</span>
                 </button>
               </Hint>
             );

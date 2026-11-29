@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { ArrowLeft, Layers, Plus, Search } from 'lucide-react';
 import { getStrategyPresets, createStrategyPreset, updateStrategyPreset, deleteStrategyPreset } from '@/services/api';
 import { STRATEGIES } from '@/lib/strategies';
@@ -62,6 +63,10 @@ export default function StrategyPresetsPage({ onBack, onApplyToChart, appliedStr
   );
   const visibleUser = useMemo(() => userPresets.filter(matches), [userPresets, matches]);
   const visibleTemplates = useMemo(() => STRATEGIES.filter(matches), [matches]);
+  useAssistantSurface('strategies', {
+    controls: { search: field(searchFilter, null, setSearchFilter) },
+    read: () => 'Matching strategies: ' + [...visibleTemplates, ...visibleUser].map(s => s.name).join(', '),
+  });
 
   const handleApply = useCallback(
     (item) => {

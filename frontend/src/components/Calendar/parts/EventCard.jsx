@@ -1,4 +1,5 @@
 import { memo } from 'react';
+import { eventTarget } from '@/components/Assistant/page';
 import { Globe } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { formatLargeNumber } from '@/utils/formatters';
@@ -85,7 +86,7 @@ export const EventCard = memo(function EventCard({ ev, selected, onSelect, onSel
 
   return (
     <div
-      role="button"
+      role="button" data-assistant-target={eventTarget(ev)}
       tabIndex={0}
       aria-pressed={selected}
       onClick={select}

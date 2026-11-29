@@ -7,7 +7,7 @@ import logging
 import math
 import threading
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 
 import numpy as np
@@ -17,7 +17,6 @@ import yfinance as yf
 from ..services.yfinance_service import to_yf_symbol
 from .p1 import run_p1
 from .p2 import run_p2
-from .p3 import run_p3
 from .registry import STRATEGIES, SUPPORTED, UNSUPPORTED_REASON, build_params
 from .stats import win_ratio_report
 
@@ -42,7 +41,7 @@ class DataError(Exception):
     pass
 
 
-def _fetch(symbol: str, interval: str) -> pd.DataFrame:
+def _fetch(symbol: str, interval: str, *, raise_history_errors: bool = False) -> pd.DataFrame:
     sym = to_yf_symbol(symbol)
     t = yf.Ticker(sym)
     if interval in ("1h", "4h"):
@@ -51,7 +50,8 @@ def _fetch(symbol: str, interval: str) -> pd.DataFrame:
             df = df.resample("4h", origin="start_day", offset="9h30min").agg(
                 {"Open": "first", "High": "max", "Low": "min", "Close": "last", "Volume": "sum"}).dropna(subset=["Open", "Close"])
     else:
-        df = t.history(period="max", interval=interval, auto_adjust=True)
+        options = {"raise_errors": True} if raise_history_errors else {}
+        df = t.history(period="max", interval=interval, auto_adjust=True, **options)
         if not df.empty:
             cutoff = pd.Timestamp.now(tz=df.index.tz) - pd.DateOffset(years=HISTORY_YEARS)
             df = df[df.index >= cutoff]
@@ -109,12 +109,12 @@ def _dates(index: pd.DatetimeIndex) -> List[str]:
     return [str(x) for x in (index.tz_localize(None) if index.tz is not None else index).strftime("%Y-%m-%d")]
 
 
-def _run(strategy: str, df: pd.DataFrame, interval: str, params) -> Dict[str, Any]:
+def _run(strategy: str, df: pd.DataFrame, interval: str, params, *, coverage_start: Optional[date] = None) -> Dict[str, Any]:
     if strategy == "p1":
         return run_p1(df, interval, params)
     if strategy == "p2":
-        return run_p2(df, interval, params)
-    return run_p3(df, interval, params)
+        return run_p2(df, interval, params, coverage_start=coverage_start)
+    raise ValueError(f"Unknown strategy '{strategy}'.")
 
 
 def _validate(strategy: str, symbol: str, interval: str) -> None:
@@ -165,8 +165,6 @@ def win_ratio(strategy: str, symbol: str, interval: str, settings: Optional[Dict
     report = win_ratio_report(res["trades"], len(df), times, 0.7, res["stats"]["buy_hold_pct"] if res.get("stats") else None)
     out = {"strategy": strategy, "name": STRATEGIES[strategy]["name"], "symbol": symbol.upper(), "interval": interval, "available": True,
            "settings": params.to_dict(), "report": report, "account": res.get("stats")}
-    if res.get("confluence"):
-        out["confluence"] = res["confluence"]
     return _clean(out)
 
 
@@ -174,6 +172,7 @@ def compare(symbol: str, interval: str, strategies: Optional[List[str]] = None) 
     """Headline numbers for each strategy at its default settings, so a user can pick the better fit for this symbol."""
     rows = []
     for sid in strategies or list(STRATEGIES):
+        _validate(sid, symbol, interval)
         try:
             w = win_ratio(sid, symbol, interval, None)
         except (ValueError, DataError) as e:
@@ -228,7 +227,7 @@ def analyze(strategy: str, symbol: str, interval: str, period: str = "1y", setti
         trades.append({**{k: v for k, v in t.items() if k not in ("exits", "info")}, "entry": tm(t["entry_idx"]), "exit": tm(t["exit_idx"]),
                        "exits": [{**x, **tm(x["idx"])} for x in t["exits"]], "info": t.get("info")})
     out["trades"] = trades
-    if strategy in ("p1", "p3"):
+    if strategy == "p1":
         zones = []
         for z in res["zones"]:
             if (z["end_idx"] if z["end_idx"] is not None else n - 1) < first:
@@ -245,8 +244,6 @@ def analyze(strategy: str, symbol: str, interval: str, period: str = "1y", setti
         bx = res["bx"]
         out["bx"] = {"times": [int(x) for x in epoch[first:]], "short": bx["short"][first:], "long": bx["long"][first:], "signal": bx["signal"][first:],
                      "turn_up": [int(i) for i in np.flatnonzero(bx["turn_up"][first:])], "turn_down": [int(i) for i in np.flatnonzero(bx["turn_down"][first:])]}
-        if res.get("confluence"):
-            out["confluence"] = res["confluence"]
     else:
         out["profile"] = res.get("latest")
     return _clean(out)

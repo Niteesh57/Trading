@@ -31,7 +31,7 @@ function computeLegacy(inst, candles) {
       lineStyle: plot.lineStyle,
     }))
     .filter((plot) => plot.data.length > 0);
-  return { legacy: { kind: meta.type === 'overlay' ? 'overlay' : 'pane', plots, name: meta.name, shortName: meta.shortName } };
+  return { legacy: { kind: meta.type === 'overlay' ? 'overlay' : 'pane', plots, name: meta.name, shortName: meta.shortName, description: meta.description } };
 }
 
 /**
@@ -191,7 +191,7 @@ export function useChartSession({
     if (!strategyDef.entry || !strategyDef.exit) return { noRules: true };
     if (!strategyCandles.length) return null;
     try {
-      return runStrategy(strategyDef, strategyCandles, {}, { interval: effectiveInterval });
+      return runStrategy(strategyDef, strategyCandles, {}, { interval: effectiveInterval, inspectSignals: true });
     } catch (e) {
       return { error: e?.message || 'Backtest failed' };
     }

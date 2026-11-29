@@ -45,7 +45,7 @@ function StockSquareCard({ stock, isSelected = false, onClick, variant = 'card',
       <div
         role="button"
         tabIndex={0}
-        aria-pressed={isSelected}
+        aria-pressed={isSelected} data-assistant-target={'stock_' + symbol}
         onClick={activate}
         onKeyDown={onKeyDown}
         className={cn(base, 'flex h-12 items-center gap-3 rounded-lg px-3', className)}
@@ -72,7 +72,7 @@ function StockSquareCard({ stock, isSelected = false, onClick, variant = 'card',
     <div
       role="button"
       tabIndex={0}
-      aria-pressed={isSelected}
+      aria-pressed={isSelected} data-assistant-target={'stock_' + symbol}
       onClick={activate}
       onKeyDown={onKeyDown}
       className={cn(base, 'flex h-full flex-col gap-3 rounded-xl p-3.5', className)}

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
+import { calendarDay } from '@/components/Assistant/page';
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Newspaper, RotateCw, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getMarketCalendarEvents } from '@/services/api';
@@ -57,7 +59,7 @@ export default function MarketCalendar({ onSelectStock }) {
     if (!container) return;
     const { hour } = getUSEasternTime();
     const targetHour = Math.max(8, Math.min(17, hour));
-    const row = document.getElementById(`hourly-row-${targetHour}`);
+    const row = document.getElementById(`hourly-row-${hour}`) || document.getElementById(`hourly-row-${targetHour}`);
     if (row) {
       container.scrollTo({ top: Math.max(0, row.offsetTop - 8), behavior: smooth ? 'smooth' : 'auto' });
     }
@@ -66,6 +68,7 @@ export default function MarketCalendar({ onSelectStock }) {
   useEffect(() => {
     if (!loading && viewMode === 'day' && !hasAutoScrolledRef.current) {
       const t = setTimeout(() => {
+        if (hasAutoScrolledRef.current) return;
         scrollToCurrentUSTime(true);
         hasAutoScrolledRef.current = true;
       }, 300);
@@ -153,6 +156,30 @@ export default function MarketCalendar({ onSelectStock }) {
   }, [activeDateEvents]);
 
   const stocksToday = useMemo(() => calendarData?.stocks_by_date?.[selectedDate] || [], [calendarData, selectedDate]);
+  useAssistantSurface('calendar', {
+    controls: {
+      date: field(selectedDate, Object.keys(calendarData?.days || {}), d => { setSelectedDate(d); setCalendarMonth(monthStart(d)); }),
+      layout: field(viewMode, ['day', '15day'], setViewMode),
+      search: field(searchQuery, null, setSearchQuery),
+      category: field(activeCategories.join(',') || 'all', Object.keys(categoryCounts), c => setActiveCategories(c === 'all' ? [] : [c])),
+    },
+    pageData: (guided = false) => {
+      if (guided) {
+        // A narrated event owns the timeline position, including while its initial clock scroll is pending.
+        hasAutoScrolledRef.current = true;
+        const timeline = scheduleContainerRef.current;
+        timeline?.scrollTo({ top: timeline.scrollTop, behavior: 'instant' });
+      }
+      return { calendar: !loading && !loadError && calendarData?.days?.[selectedDate]
+        ? calendarDay(selectedDate, dayEvents, guided, calendarData) : null };
+    },
+    read: () => {
+      if (loading || loadError) return 'Calendar events are currently unavailable.';
+      const events = viewMode === 'day' ? dayEvents : applyFilters(calendarData?.all_events || []);
+      return `Market calendar · ${viewMode === 'day' ? selectedDate : '15 days'} · ${events.length} matching events. ` +
+        events.slice(0, 8).map(e => [e.event_date, e.ticker, e.title || e.event_type, e.event_time].filter(Boolean).join(' ')).join('. ');
+    },
+  });
 
   // Falls back to the first event of the day when the stored id is not in the current list.
   const selectedEvent = useMemo(() => {
@@ -161,15 +188,13 @@ export default function MarketCalendar({ onSelectStock }) {
   }, [dayEvents, selectedEventId]);
 
   const eventsByHour = useMemo(() => {
-    const map = {};
-    TIMELINE_HOURS.forEach((h) => {
-      map[h] = [];
-    });
+    const map = new Map(TIMELINE_HOURS.map(hour => [hour, []]));
     dayEvents.forEach((ev) => {
-      const h = Math.max(8, Math.min(17, ev.hour || 12));
-      map[h].push(ev);
+      const hour = ev.hour ?? 12;
+      if (!map.has(hour)) map.set(hour, []);
+      map.get(hour).push(ev);
     });
-    return map;
+    return [...map].sort(([a], [b]) => a - b);
   }, [dayEvents]);
 
   const shiftDay = (delta) => {
@@ -308,7 +333,7 @@ export default function MarketCalendar({ onSelectStock }) {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <Card className="min-w-0 overflow-hidden">
+        <Card data-assistant-target="events" aria-busy={loading} className="min-w-0 overflow-hidden">
           {loading ? (
             <SkeletonRows rows={8} className="p-5" />
           ) : loadError && !calendarData ? (
@@ -335,8 +360,7 @@ export default function MarketCalendar({ onSelectStock }) {
               </div>
 
               <div ref={scheduleContainerRef} className="relative max-h-[calc(100vh-280px)] overflow-y-auto">
-                {TIMELINE_HOURS.map((hour) => {
-                  const evs = eventsByHour[hour] || [];
+                {eventsByHour.map(([hour, evs]) => {
                   return (
                     <div
                       key={hour}

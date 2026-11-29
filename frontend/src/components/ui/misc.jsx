@@ -90,7 +90,7 @@ export const Textarea = forwardRef(function Textarea({ className, ...props }, re
 });
 
 export function Skeleton({ className, ...props }) {
-  return <div data-slot="skeleton" className={cn('animate-pulse rounded-md bg-muted', className)} {...props} />;
+  return <div data-slot="skeleton" className={cn('motion-safe:animate-pulse rounded-md bg-muted', className)} {...props} />;
 }
 
 export function Spinner({ className }) {
@@ -98,7 +98,7 @@ export function Spinner({ className }) {
     <span
       role="status"
       aria-label="Loading"
-      className={cn('inline-block size-4 animate-spin rounded-full border-2 border-current border-r-transparent text-muted-foreground', className)}
+      className={cn('inline-block size-4 motion-safe:animate-spin rounded-full border-2 border-current border-r-transparent text-muted-foreground', className)}
     />
   );
 }

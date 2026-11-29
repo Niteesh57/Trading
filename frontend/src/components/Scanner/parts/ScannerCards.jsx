@@ -10,7 +10,7 @@ const StockCard = memo(function StockCard({ stock, rank, onSelectStock }) {
   const orb = orbInfo(stock.orb_status);
   return (
     <div
-      role="button"
+      role="button" data-assistant-target={'stock_' + stock.symbol}
       tabIndex={0}
       onClick={() => onSelectStock?.(stock.symbol)}
       onKeyDown={(e) => {

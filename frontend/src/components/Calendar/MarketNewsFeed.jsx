@@ -2,6 +2,8 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Newspaper, RotateCw, Search, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { getMarketNews } from '@/services/api';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
+import { newsPage } from '@/components/Assistant/page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -53,6 +55,7 @@ const NewsItem = memo(function NewsItem({ article, onSelectStock }) {
 
         <a
           href={article.url}
+          data-assistant-headline
           target="_blank"
           rel="noopener noreferrer"
           className="line-clamp-2 rounded-sm text-[14px] leading-snug font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -107,10 +110,13 @@ export default function MarketNewsFeed({ onSelectStock }) {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [error, setError] = useState(null);
+  const [loadedCategory, setLoadedCategory] = useState(null);
+  const requestNumber = useRef(0);
 
   const loadMoreSentinelRef = useRef(null);
 
   const fetchNews = useCallback(async (cat, pageNum, append = false, forceRefresh = false) => {
+    const number = ++requestNumber.current;
     if (pageNum === 1) {
       if (forceRefresh) setIsRefreshing(true);
       else setLoading(true);
@@ -121,6 +127,7 @@ export default function MarketNewsFeed({ onSelectStock }) {
 
     try {
       const data = await getMarketNews({ category: cat, page: pageNum, limit: 12, refresh: forceRefresh });
+      if (number !== requestNumber.current) return;
       const newItems = data.items || [];
       if (append) {
         setArticles((prev) => {
@@ -133,18 +140,23 @@ export default function MarketNewsFeed({ onSelectStock }) {
       setPage(data.page || pageNum);
       setTotal(data.total || newItems.length);
       setHasMore(data.has_more ?? false);
+      setLoadedCategory(cat);
     } catch (err) {
+      if (number !== requestNumber.current) return;
       console.error('Failed to load market news:', err);
       setError('Check your connection and try again.');
     } finally {
-      setLoading(false);
-      setLoadingMore(false);
-      setIsRefreshing(false);
+      if (number === requestNumber.current) {
+        setLoading(false);
+        setLoadingMore(false);
+        setIsRefreshing(false);
+      }
     }
   }, []);
 
   useEffect(() => {
     fetchNews(activeCategory, 1, false, false);
+    return () => { requestNumber.current += 1; };
   }, [activeCategory, fetchNews]);
 
   const handleLoadMore = useCallback(() => {
@@ -181,8 +193,18 @@ export default function MarketNewsFeed({ onSelectStock }) {
     );
   }, [articles, searchQuery]);
 
+  useAssistantSurface('calendar.news', {
+    controls: {
+      category: field(activeCategory, NEWS_CATEGORIES.map(c => c.id), setActiveCategory),
+      search: field(searchQuery, null, setSearchQuery),
+    },
+    pageData: () => ({ news: !loading && !error && loadedCategory === activeCategory ? newsPage(filteredArticles, hasMore) : null }),
+    read: () => error ? 'Market headlines are unavailable.' : loading || loadedCategory !== activeCategory ? 'Market headlines are loading.' :
+      'Market news (' + activeCategory + '). ' + (filteredArticles.slice(0, 3).map(a => [a.source, a.headline].join(' · ')).join('. ') || 'No matching headlines.'),
+  });
+
   return (
-    <Card id="market-news-feed" className="scroll-mt-4">
+    <Card data-assistant-target="market_news" aria-busy={loading || loadedCategory !== activeCategory && !error} id="market-news-feed" className="scroll-mt-4">
       <CardHeader className="flex-wrap">
         <div>
           <CardTitle>Market news</CardTitle>

@@ -5,6 +5,7 @@ import { parseChartUrl } from '@/lib/chartUrl';
 import {
   CHART_STORAGE_KEY,
   chartReducer,
+  createInstance,
   instancesToActiveMap,
   loadChartState,
   makeUid,

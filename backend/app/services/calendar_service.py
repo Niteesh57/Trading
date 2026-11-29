@@ -9,8 +9,9 @@ import time
 import math
 import logging
 import requests
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time as clock_time, timedelta, timezone
 from typing import Dict, List, Any, Optional
+from zoneinfo import ZoneInfo
 import yfinance as yf
 
 from ..config import CACHE_TTL_CALENDAR
@@ -18,6 +19,7 @@ from ..db.database import get_stock_profile
 from .yfinance_service import to_yf_symbol
 
 logger = logging.getLogger(__name__)
+_EASTERN = ZoneInfo("America/New_York")
 
 # 6-Hour In-Memory Cache
 _CALENDAR_CACHE: Dict[str, Dict[str, Any]] = {}
@@ -110,7 +112,7 @@ EVENTS_CONFIG = {
     "economic_event": [
         "econ_release", "period", "after_release_actual",
         "consensus_estimate", "prior_release_actual",
-        "originally_reported_actual", "startdatetime",
+        "originally_reported_actual", "startdatetime", "country_code",
     ],
 }
 
@@ -148,12 +150,21 @@ class YahooClient:
         if not self.crumb:
             self.create_session()
 
-        operands = [
-            {"operator": "gte", "operands": ["startdatetime", start_date.isoformat()]},
-            {"operator": "lte", "operands": ["startdatetime", end_date.isoformat()]},
-        ]
-        if entity_type != "economic_event":
-            operands.append({"operator": "eq", "operands": ["region", region]})
+        if entity_type == "economic_event":
+            # Release timestamps are UTC. Bound the query to whole Eastern calendar days.
+            start = datetime.combine(start_date, clock_time.min, _EASTERN).astimezone(timezone.utc)
+            stop = datetime.combine(end_date + timedelta(days=1), clock_time.min, _EASTERN).astimezone(timezone.utc)
+            operands = [
+                {"operator": "gte", "operands": ["startdatetime", start.isoformat()]},
+                {"operator": "lt", "operands": ["startdatetime", stop.isoformat()]},
+                {"operator": "eq", "operands": ["country_code", region.upper()]},
+            ]
+        else:
+            operands = [
+                {"operator": "gte", "operands": ["startdatetime", start_date.isoformat()]},
+                {"operator": "lte", "operands": ["startdatetime", end_date.isoformat()]},
+                {"operator": "eq", "operands": ["region", region]},
+            ]
 
         body = {
             "offset": 0,
@@ -178,18 +189,7 @@ class YahooClient:
 
 
 def get_washington_dc_date() -> date:
-    """
-    Get the exact current date in Washington, DC (US Eastern Time: America/New_York / GMT-4).
-    Guarantees that regardless of where the server is hosted (UTC, Asia, Europe),
-    it follows Washington, DC USA market timing.
-    """
-    try:
-        import zoneinfo
-        us_tz = zoneinfo.ZoneInfo("America/New_York")
-        return datetime.now(us_tz).date()
-    except Exception:
-        # Fallback using UTC offset (EDT is UTC-4)
-        return (datetime.utcnow() - timedelta(hours=4)).date()
+    return datetime.now(_EASTERN).date()
 
 
 def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 15, force_refresh: bool = False) -> Dict[str, Any]:
@@ -210,6 +210,7 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
 
     logger.info(f"Fetching market calendar via Yahoo Visualization API from {today} to {end_date} (TTL: {CACHE_TTL_CALENDAR}s)...")
     events: List[Dict[str, Any]] = []
+    unavailable_categories = []
     client = YahooClient()
 
     try:
@@ -267,6 +268,7 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
                 "source": "Yahoo Finance"
             })
     except Exception as ex:
+        unavailable_categories.append("earnings")
         logger.warning(f"Error querying sp_earnings: {ex}")
 
     # 2. Stock Splits
@@ -306,6 +308,7 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
                 "source": "Yahoo Finance"
             })
     except Exception as ex:
+        unavailable_categories.append("split")
         logger.warning(f"Error querying splits: {ex}")
 
     # 3. IPO Info
@@ -346,6 +349,7 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
                 "source": "Yahoo Finance"
             })
     except Exception as ex:
+        unavailable_categories.append("ipo")
         logger.warning(f"Error querying ipo_info: {ex}")
 
     # 4. Economic Events
@@ -356,35 +360,35 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
         for row in docs.get("rows", []):
             item = dict(zip(cols, row))
             release_name = item.get("econ_release") or ""
-            if not release_name:
+            country = str(item.get("country_code") or "").strip().upper()
+            if not release_name or country != "US":
                 continue
 
-            dt_full = item.get("startdatetime") or ""
-            dt_str = dt_full[:10] if dt_full else str(today)
+            try:
+                reported = datetime.fromisoformat(item.get("startdatetime") or "")
+                if reported.tzinfo is None:
+                    continue
+                local = reported.astimezone(_EASTERN)
+            except (ValueError, TypeError):
+                continue
+            if not today <= local.date() <= end_date:
+                continue
+            dt_str = local.date().isoformat()
             clean_name = str(release_name).replace('*', '').strip()
 
-            hour = 10
-            if "T" in dt_full:
-                try:
-                    time_part = dt_full.split("T")[1]
-                    hour_val = int(time_part[:2])
-                    hour = max(8, min(17, hour_val))
-                except Exception:
-                    hour = 10
-
             events.append({
-                "event_id": f"economic-US-{clean_name[:25]}-{dt_str}",
-                "ticker": "US",
+                "event_id": f"economic-{country}-{clean_name[:25]}-{dt_str}",
+                "ticker": country,
                 "company_name": "US Macroeconomic Release",
                 "event_type": "economic",
                 "event_date": dt_str,
-                "event_time": f"{hour:02d}:00 EDT",
-                "hour": hour,
+                "event_time": f"{local:%H:%M} ET",
+                "hour": local.hour,
                 "title": clean_name,
                 "description": f"Macroeconomic indicator: {clean_name} ({item.get('period', 'Current')}).",
                 "logo_url": "",
                 "details": {
-                    "region": "US",
+                    "region": country,
                     "for_period": str(item.get("period") or ""),
                     "actual": clean_val(item.get("after_release_actual")),
                     "expected": clean_val(item.get("consensus_estimate")),
@@ -394,6 +398,7 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
                 "source": "Yahoo Finance"
             })
     except Exception as ex:
+        unavailable_categories.append("economic")
         logger.warning(f"Error querying economic_event: {ex}")
 
     # 5. High-Impact Corporate Dividends (e.g. NVDA Oct 1, 2026 dividend date)
@@ -431,7 +436,7 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
         seen_ids.add(final_id)
 
     # Sort events by date, then hour, then ticker
-    events.sort(key=lambda x: (x["event_date"], x["hour"], x["ticker"]))
+    events.sort(key=lambda x: (x["event_date"], x["hour"], x["event_time"] if x["event_type"] == "economic" else "", x["ticker"]))
 
     # Group by date for day-by-day rendering
     days_map: Dict[str, List[Dict[str, Any]]] = {}
@@ -465,11 +470,14 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
                 })
         stocks_by_date[d_key] = stock_list
 
+    ttl = min(60, CACHE_TTL_CALENDAR) if unavailable_categories else CACHE_TTL_CALENDAR
     payload = {
         "start_date": today.strftime('%Y-%m-%d'),
         "end_date": end_date.strftime('%Y-%m-%d'),
         "washington_dc_today": us_today.strftime('%Y-%m-%d'),
-        "time_zone": "America/New_York (EDT, GMT-4)",
+        "time_zone": "America/New_York",
+        "market_region": "US",
+        "unavailable_categories": unavailable_categories,
         "total_events": len(events),
         "days": days_map,
         "stocks_by_date": stocks_by_date,
@@ -482,10 +490,10 @@ def fetch_market_calendar_events(start_date: Optional[date] = None, days: int = 
             "ipo": sum(1 for e in events if e["event_type"] == "ipo"),
         },
         "cached_at": time.time(),
-        "expires_in_seconds": CACHE_TTL_CALENDAR,
+        "expires_in_seconds": ttl,
     }
 
-    set_in_cache(cache_key, payload, CACHE_TTL_CALENDAR)
+    set_in_cache(cache_key, payload, ttl)
     return payload
 
 

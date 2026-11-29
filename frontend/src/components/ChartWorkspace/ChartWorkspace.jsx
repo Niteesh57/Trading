@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+﻿import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
+import { quoteReading } from '@/components/Assistant/page';
 import { ArrowLeft, FlaskConical, Maximize, Minimize, PanelRightClose, PanelRightOpen, Search, SlidersHorizontal } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Hint, LivePrice, PriceChange, SkeletonChart } from '@/components/shared';
+import { ChartLoading, EmptyState, Hint, LivePrice, PriceChange } from '@/components/shared';
 import { CommandPalette } from '@/components/shared/CommandPalette';
 import { PeriodSelector, IntervalSelector, CandleStyleSelector } from '@/components/shared/ChartControls';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
@@ -17,7 +19,7 @@ import { useChartCommands, useLiveStreamStatus, useTimeframeGuard } from '@/hook
 import { useChartCompare } from '@/hooks/useCompare';
 import CompareControl from '@/components/chart/CompareControl';
 import { mergeQuote, useLiveQuote } from '@/services/liveQuotes';
-import { formatCurrency, formatPercent } from '@/utils/formatters';
+import { formatCurrency, formatLegendDate, formatPercent } from '@/utils/formatters';
 import ChartSidePanel, { createCrosshairStore } from './ChartSidePanel';
 
 function useBrowserFullscreen() {
@@ -119,6 +121,26 @@ export default function ChartWorkspace({
 
   const openModal = (tab) => onOpenIndicatorModal?.({ period, interval, onChangeTimeframe, candles, symbol, tab });
   const hasCandles = candles.length > 0;
+  useAssistantSurface('chart', {
+    pageData: () => ({ quote: quoteReading(quote) }),
+    controls: { panel: field(panelTab, ['indicators', 'strategy', 'data'], tab => {
+      setPanelTab(tab);
+      if (window.innerWidth < 1024) setSheetOpen(true);
+      else setPanelOpen(true);
+    }) },
+    read: () => {
+      const hover = crosshairStore.get();
+      const bar = hover?.ohlc || candles.at(-1);
+      const stats = strategyResult?.stats;
+      return [
+        `${symbol}, ${period} / ${interval}. ${candles.length} bars.`,
+        bar && `${hover?.ohlc ? 'Candle at the crosshair' : 'Last candle'} (${formatLegendDate(hover?.ohlc ? hover.time : bar.time)}). Open ${bar.open}, high ${bar.high}, low ${bar.low}, close ${bar.close}.`,
+        'Visible indicators (' + (chart.instances.filter(i => i.visible !== false).map(i => i.id).join(', ') || 'none') + ').',
+        strategyDef && 'The active strategy is ' + strategyDef.name + '.',
+        stats && `Simulated return ${formatPercent(stats.netProfitPct)}, maximum drawdown ${formatPercent(stats.maxDrawdownPct, false)} across ${stats.trades} trades.`,
+      ].filter(Boolean).join(' ');
+    },
+  });
 
   const panel = (
     <ChartSidePanel
@@ -142,8 +164,8 @@ export default function ChartWorkspace({
   };
 
   return (
-    <div className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b px-2 sm:px-3">
+    <div data-assistant-view="chart" className="flex h-dvh w-full flex-col overflow-hidden bg-background text-foreground">
+      <header className="flex h-12 min-w-0 shrink-0 items-center gap-2 border-b px-2 sm:px-3">
         <Hint id="chart_back" asChild>
           <Button variant="ghost" size="icon-sm" onClick={onBack} aria-label="Back">
             <ArrowLeft />
@@ -158,7 +180,7 @@ export default function ChartWorkspace({
         </Hint>
 
         {quote?.currentPrice != null && (
-          <div className="flex items-baseline gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0">
             <LivePrice value={quote.currentPrice} format={formatCurrency} className="text-[13px] font-semibold" />
             {quote.priceChangePct != null && (
               <PriceChange value={quote.priceChangePct} size="sm">
@@ -168,40 +190,8 @@ export default function ChartWorkspace({
           </div>
         )}
 
-        <div className="mx-1 hidden h-5 w-px bg-border md:block" />
-
-        <div className="hidden items-center gap-2 md:flex">
-          <PeriodSelector value={period} onChange={handlePeriod} restrictions={restrictions} />
-          <IntervalSelector value={interval} currentPeriod={period} onChange={handleInterval} isLiveConnected={liveConnected} restrictions={restrictions} />
-        </div>
-        <div className="hidden lg:block">
-          <CandleStyleSelector value={chart.candleStyle} onChange={actions.setCandleStyle} />
-        </div>
-
-        <Hint id="indicators" asChild>
-          <Button variant="outline" size="sm" onClick={() => openModal()}>
-            <SlidersHorizontal />
-            <span className="hidden sm:inline">Indicators</span>
-            {chart.instances.length > 0 && (
-              <Badge variant="secondary" className="min-w-5 font-mono tabular-nums">
-                {chart.instances.length}
-              </Badge>
-            )}
-          </Button>
-        </Hint>
-        <Hint id="strategy_open" asChild>
-          <Button variant="outline" size="sm" onClick={() => openModal('Strategies')} className="hidden sm:inline-flex">
-            <FlaskConical />
-            Strategies
-          </Button>
-        </Hint>
-        {cmpState.enabled && <CompareControl {...cmpState.controlProps} />}
-        {strategyDef && <StrategyBadge name={strategyDef.name} onRemove={commands.removeStrategy} onOpen={openStrategyTab} className="hidden sm:inline-flex" />}
-
-        <div className="ml-auto flex items-center gap-1">
-          <div className="hidden sm:block">
-            <ThemeToggle />
-          </div>
+        <div className="ml-auto flex shrink-0 items-center gap-1">
+          <ThemeToggle />
           {fullscreen.supported && (
             <Hint id="chart_browser_fullscreen" asChild>
               <Button variant="ghost" size="icon-sm" onClick={fullscreen.toggle} className="hidden sm:inline-flex" aria-label="Toggle browser full screen" aria-pressed={fullscreen.active}>
@@ -223,10 +213,28 @@ export default function ChartWorkspace({
         </div>
       </header>
 
-      {/* Phones: range and interval get their own scrollable row */}
-      <div className="flex shrink-0 items-center gap-2 overflow-x-auto border-b px-2 py-1.5 md:hidden">
-        <PeriodSelector value={period} onChange={handlePeriod} restrictions={restrictions} />
-        <IntervalSelector value={interval} currentPeriod={period} onChange={handleInterval} isLiveConnected={liveConnected} restrictions={restrictions} />
+      {/* Keep every control reachable without squeezing the chart or clipping tablet toolbars. */}
+      <div className="min-w-0 shrink-0 overflow-x-auto overscroll-x-contain border-b">
+        <div className="flex w-max min-w-full items-center gap-2 px-2 py-1.5 sm:px-3">
+          <PeriodSelector value={period} onChange={handlePeriod} restrictions={restrictions} className="shrink-0" />
+          <IntervalSelector value={interval} currentPeriod={period} onChange={handleInterval} isLiveConnected={liveConnected} restrictions={restrictions} className="shrink-0" />
+          <div className="mx-1 h-5 w-px shrink-0 bg-border" />
+          <CandleStyleSelector value={chart.candleStyle} onChange={actions.setCandleStyle} />
+          <Hint id="indicators" asChild>
+            <Button variant="outline" size="sm" onClick={() => openModal()} aria-label="Indicators">
+              <SlidersHorizontal />
+              <span>Indicators</span>
+              {chart.instances.length > 0 && <Badge variant="secondary" className="min-w-5 font-mono tabular-nums">{chart.instances.length}</Badge>}
+            </Button>
+          </Hint>
+          <Hint id="strategy_open" asChild>
+            <Button variant="outline" size="sm" onClick={() => openModal('Strategies')}>
+              <FlaskConical /> Strategies
+            </Button>
+          </Hint>
+          {cmpState.enabled && <CompareControl {...cmpState.controlProps} />}
+          {strategyDef && <StrategyBadge name={strategyDef.name} onRemove={commands.removeStrategy} onOpen={openStrategyTab} className="shrink-0" />}
+        </div>
       </div>
 
       {restrictions && <RestrictionNotice restrictions={restrictions} className="shrink-0 border-b px-3 py-1.5" />}
@@ -243,10 +251,13 @@ export default function ChartWorkspace({
             candleStyle={chart.candleStyle}
             showVolume={chart.showVolume}
             results={session.results}
+            strategyDef={strategyDef}
+            interval={session.effectiveInterval}
             strategyResult={strategyResult}
             highlightTrade={highlightTrade}
             focusRequest={focusRequest}
             compare={cmpState.compare}
+            period={period}
             loading={loading}
             onToggleIndicator={actions.toggleIndicatorVisible}
             onRemoveIndicator={actions.removeIndicator}
@@ -256,19 +267,11 @@ export default function ChartWorkspace({
               !hasCandles ? (
                 <div className="absolute inset-0 z-20 p-4">
                   {session.liveOnly ? (
-                    <div className="flex h-full flex-col items-center justify-center gap-1 rounded-lg border border-dashed p-6 text-center">
-                      <p className="text-sm font-medium">Building {interval} candles from live ticks…</p>
-                      <p className="max-w-sm text-[13px] text-muted-foreground">
-                        {liveConnected ? 'The chart fills in as trades arrive.' : 'Waiting for the live feed. Seconds candles only exist while the market is open.'}
-                      </p>
-                    </div>
-                  ) : loading || !historyData ? (
-                    <SkeletonChart className="h-full" />
+                    <ChartLoading className="h-full" title={`Waiting for ${interval} candles`} description={liveConnected ? 'The chart fills in as trades arrive.' : 'Waiting for the live feed. Seconds candles build while the market is open.'} />
+                  ) : loading ? (
+                    <ChartLoading className="h-full" title={`Loading ${symbol} chart`} description="Preparing price history and indicators…" />
                   ) : (
-                    <div className="flex h-full flex-col items-center justify-center gap-1 text-center">
-                      <p className="text-sm font-medium">No chart data</p>
-                      <p className="text-[13px] text-muted-foreground">Couldn&apos;t load candles for {symbol}.</p>
-                    </div>
+                    <EmptyState className="h-full" title="No chart data available" description={`Price history for ${symbol} is unavailable. Try another range or interval.`} />
                   )}
                 </div>
               ) : null
@@ -283,7 +286,7 @@ export default function ChartWorkspace({
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center justify-between gap-3 border-t px-3 py-1">
+      <footer className="flex shrink-0 items-center justify-between gap-3 border-t px-3 pt-1 pb-[max(0.25rem,env(safe-area-inset-bottom))]">
         <DataSourceLabel dataSource={session.dataSource} />
         {chart.instances.length > 0 && (
           <Button variant="ghost" size="xs" onClick={commands.resetAll} className="text-muted-foreground">
@@ -293,7 +296,7 @@ export default function ChartWorkspace({
       </footer>
 
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent side="bottom" className="h-[75dvh] gap-0 p-0 lg:hidden">
+        <SheetContent data-assistant-overlay="Chart details" side="bottom" className="h-[75dvh] gap-0 p-0 lg:hidden">
           <SheetHeader className="p-4 pb-2">
             <SheetTitle>{symbol} chart</SheetTitle>
             <SheetDescription className="sr-only">Indicators, strategy report and chart data</SheetDescription>

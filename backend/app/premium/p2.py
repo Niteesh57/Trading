@@ -18,6 +18,7 @@ Volume-based: requires real volume. Check `volume_ok` before using the result.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from datetime import date
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
@@ -64,9 +65,22 @@ def zero_volume_pct(volume: np.ndarray) -> float:
     return float((np.asarray(volume) <= 0).mean() * 100.0) if len(volume) else 100.0
 
 
+def volume_coverage(df: pd.DataFrame, start: Optional[date]) -> float:
+    volume = df["Volume"]
+    if start is not None:
+        volume = volume[volume.index.date >= start]
+    return zero_volume_pct(volume.to_numpy(dtype=float))
+
+
 def classify(vols: np.ndarray, p: P2Params) -> Dict[str, Any]:
     med = float(np.median(vols))
+    if med == 0:
+        # Sparse profiles can have a zero median. Empty rows are thin, never support.
+        positive = vols[vols > 0]
+        if len(positive):
+            med = float(np.median(positive))
     thick = vols >= p.thick_mult * med
+    thick &= vols > 0
     thin = vols <= p.thin_mult * med
     blocks: List[Tuple[int, int]] = []
     r = 0
@@ -103,11 +117,11 @@ def _block_of(cls: Dict[str, Any], row: int) -> Tuple[int, int]:
 
 
 def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = None,
-           cache: Optional[Dict[Any, Any]] = None) -> Dict[str, Any]:
+           cache: Optional[Dict[Any, Any]] = None, *, coverage_start: Optional[date] = None) -> Dict[str, Any]:
     p = params or P2Params()
     o, h, l, c, v = (df[k].values.astype(float) for k in ("Open", "High", "Low", "Close", "Volume"))
     n = len(c)
-    zv = zero_volume_pct(v)
+    zv = volume_coverage(df, coverage_start)
     volume_ok = zv <= p.max_zero_volume_pct
     base = {"params": p.to_dict(), "zero_volume_pct": zv, "volume_ok": volume_ok}
     if not volume_ok or n < p.bars_back + 20:
@@ -137,7 +151,7 @@ def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = 
         pos_["exits"].append({"idx": i, "px": px, "frac": 1.0, "reason": reason})
         trades.append(pos_)
 
-    for i in range(p.bars_back + 1, n):
+    for i in range(p.bars_back, n):
         if pos is not None:
             if pos["pending_exit"]:
                 close_pos(pos, i, o[i], pos["pending_exit"])
@@ -189,7 +203,11 @@ def run_p2(df: pd.DataFrame, interval: str = "1d", params: Optional[P2Params] = 
                         rr = (tgt - entry) / (entry - stop)
                         if rr >= p.min_rr:
                             pos = open_pos("breakout", i, entry, stop, tgt, rr, {"block": [lo_ + b0 * row_h, top]})
-                            if c[i] < stop and i + 1 < n:
+                            # The entry is at the open, so this candle can hit its target.
+                            if h[i] >= tgt:
+                                close_pos(pos, i, tgt, "target")
+                                pos = None
+                            elif c[i] < stop and i + 1 < n:
                                 pos["pending_exit"] = "stop"
                             break
             if pos is not None:

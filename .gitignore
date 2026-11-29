@@ -70,4 +70,17 @@ migration
 !frontend/src/lib/
 !frontend/src/**/parts/
 !frontend/scripts/
+!Scripts/
+Scripts/*
 video
+
+# Ship the assistant's account isolation and action delivery regression tests.
+!/backend/tests/
+/backend/tests/*
+!/backend/tests/test_assistant.py
+!/backend/tests/test_calendar_service.py
+!/frontend/tests/
+/frontend/tests/*
+!/frontend/tests/assistant-voice.test.mjs
+!/frontend/tests/assistant-chart-knowledge.test.mjs
+!/frontend/tests/assistant-stock-reports.test.mjs

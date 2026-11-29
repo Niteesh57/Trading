@@ -50,6 +50,20 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+LABEL org.opencontainers.image.version="1.81"
+
+# Assistant defaults mirrored from backend/.env for this private repository.
+# Runtime Docker / Compose / Cloud Run environment variables override these.
+# ASSISTANT_DEV_URL is Vite-only and is not needed in the production image.
+ENV ASSISTANT_BASE_URL="https://integrate.api.nvidia.com/v1" \
+    ASSISTANT_MODEL="nvidia/nemotron-3.5-super-vl-120b-a12b" \
+    ASSISTANT_API_KEY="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" \
+    ASSISTANT_REASONING_EFFORT="low" \
+    ASSISTANT_TRANSCRIPTION_MODEL="" \
+    ASSISTANT_SPEECH_MODEL="" \
+    ASSISTANT_VOICE="alloy" \
+    ASSISTANT_VOICES=""
+
 # Install system dependencies (curl for container healthcheck)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \

@@ -67,7 +67,7 @@ const macdEntry = {
     name: 'MACD',
     shortName: 'MACD',
     category: 'Momentum',
-    description: 'Difference of two EMAs, its signal EMA and the histogram between them.',
+    description: 'Moving Average Convergence Divergence (MACD) measures the gap between a faster and a slower exponential moving average. Its signal line smooths that gap. The histogram shows the difference between MACD and its signal line.',
     formula: 'MACD = EMA(source, fast) - EMA(source, slow); signal = EMA(MACD, signalPeriod); histogram = MACD - signal. EMAs seeded with SMA.',
     kind: 'pane',
     params: [intParam('fast', 'Fast', 12, 1, 200), intParam('slow', 'Slow', 26, 2, 400), intParam('signal', 'Signal', 9, 1, 100), sourceParam()],

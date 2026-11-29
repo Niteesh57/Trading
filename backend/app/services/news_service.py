@@ -95,7 +95,9 @@ def fetch_finnhub_news(category: str = "general", min_id: int = 0, force_refresh
             if not headline:
                 continue
 
-            ts = item.get("datetime") or int(now)
+            ts = item.get("datetime")
+            if not isinstance(ts, int) or not 0 < ts <= 253402300799:
+                ts = None
             related_syms = _parse_related_symbols(item.get("related") or "")
 
             normalized.append({
@@ -107,7 +109,7 @@ def fetch_finnhub_news(category: str = "general", min_id: int = 0, force_refresh
                 "image": item.get("image") or "",
                 "category": (item.get("category") or cat).capitalize(),
                 "datetime": ts,
-                "time_ago": _format_time_ago(ts),
+                "time_ago": _format_time_ago(ts) if ts else "",
                 "related_symbols": related_syms,
             })
 

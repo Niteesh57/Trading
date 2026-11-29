@@ -6,13 +6,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Progress, Skeleton } from '@/components/ui/misc';
 import { Hint, Metric, MetricGrid } from '@/components/shared';
-import { fmtNum, fmtRatioPct } from './parts/format';
+import { dividendYieldRatio, fmtNum, fmtRatioPct } from './parts/format';
 import { verdictVariant } from './parts/ratings';
 import InsightsSection from './parts/InsightsSection';
 
+import { useStockReport } from '../Assistant/surfaces';
+import { statisticsReport, statTarget } from '../Assistant/stockReports';
+
 function StatRow({ label, hint, value }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 border-b border-dashed py-2.5 last:border-0">
+    <div data-assistant-target={statTarget(hint)} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-4 border-b border-dashed py-2.5 last:border-0">
       <span className="truncate text-[13px] text-muted-foreground">{hint ? <Hint id={hint}>{label}</Hint> : label}</span>
       <span className="text-right font-mono text-[13px] font-semibold tabular-nums">{value ?? '—'}</span>
     </div>
@@ -33,34 +36,8 @@ function StatGroup({ title, rows }) {
 const usd = (v) => (v ? `$${Number(v).toFixed(2)}` : '—');
 const range = (lo, hi) => (lo ? `${formatCurrency(lo)} – ${formatCurrency(hi)}` : '—');
 
-export default function OverviewTab({ overview, historyData }) {
-  const [tickerCalendar, setTickerCalendar] = useState(null);
-  const [loadingCalendar, setLoadingCalendar] = useState(false);
-
-  useEffect(() => {
-    if (!overview?.symbol) return;
-    let isMounted = true;
-    setLoadingCalendar(true);
-    getTickerCalendarEvents(overview.symbol)
-      .then((data) => {
-        if (isMounted) setTickerCalendar(data);
-      })
-      .catch((err) => console.error('Error fetching ticker calendar:', err))
-      .finally(() => {
-        if (isMounted) setLoadingCalendar(false);
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, [overview?.symbol]);
-
-  if (!overview) return null;
-
-  const signals = historyData?.signals || {};
-  const verdict = signals.summary || 'NEUTRAL';
-  const score = signals.score ?? 50;
-
-  const groups = [
+function statisticGroups(overview) {
+  return [
     {
       title: 'Valuation',
       rows: [
@@ -105,7 +82,7 @@ export default function OverviewTab({ overview, historyData }) {
       title: 'Dividends & profitability',
       rows: [
         { label: 'Annual dividend', hint: 'dividend_rate', value: overview.dividendRate ? formatCurrency(overview.dividendRate) : '—' },
-        { label: 'Dividend yield', hint: 'dividend_yield', value: overview.dividendYield ? fmtRatioPct(overview.dividendYield) : '—' },
+        { label: 'Dividend yield', hint: 'dividend_yield', value: fmtRatioPct(dividendYieldRatio(overview)) },
         { label: 'Payout ratio', hint: 'payout_ratio', value: overview.payoutRatio ? fmtRatioPct(overview.payoutRatio) : '—' },
         { label: 'Profit margin', hint: 'net_margin', value: overview.profitMargins ? fmtRatioPct(overview.profitMargins) : '—' },
         {
@@ -118,6 +95,38 @@ export default function OverviewTab({ overview, historyData }) {
       ],
     },
   ];
+}
+
+export default function OverviewTab({ overview, historyData }) {
+  const [tickerCalendar, setTickerCalendar] = useState(null);
+  const [loadingCalendar, setLoadingCalendar] = useState(false);
+
+  useEffect(() => {
+    if (!overview?.symbol) return;
+    let isMounted = true;
+    setLoadingCalendar(true);
+    getTickerCalendarEvents(overview.symbol)
+      .then((data) => {
+        if (isMounted) setTickerCalendar(data);
+      })
+      .catch((err) => console.error('Error fetching ticker calendar:', err))
+      .finally(() => {
+        if (isMounted) setLoadingCalendar(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [overview?.symbol]);
+
+  const groups = overview ? statisticGroups(overview) : [];
+  useStockReport('statistics', overview, false, () => statisticsReport(groups));
+  if (!overview) return null;
+
+  const signals = historyData?.signals || {};
+  const verdict = signals.summary || 'NEUTRAL';
+  const score = signals.score ?? 50;
+
+
 
   const events = tickerCalendar?.upcoming_events || [];
   const description = overview.description || overview.summary || overview.longBusinessSummary;
@@ -142,18 +151,18 @@ export default function OverviewTab({ overview, historyData }) {
               sub={<Progress value={score} className="mt-1" />}
             />
             <Metric
-              label="RSI (14)"
+              data-assistant-target="rsi" label="RSI (14)"
               hint="rsi"
-              value={signals.rsi_value ? signals.rsi_value.toFixed(1) : '—'}
+              value={Number.isFinite(signals.rsi_value) ? signals.rsi_value.toFixed(1) : '—'}
               sub={signals.rsi_status || 'Neutral'}
             />
-            <Metric label="MA trend" hint="trend" value={signals.ma_status || 'Neutral'} valueClassName="font-sans" />
-            <Metric label="MACD" hint="macd" value={signals.macd_status || 'Neutral'} valueClassName="font-sans" />
+            <Metric data-assistant-target="ma" label="MA trend" hint="trend" value={signals.ma_status || '—'} valueClassName="font-sans" />
+            <Metric data-assistant-target="macd" label="MACD" hint="macd" value={signals.macd_status || '—'} valueClassName="font-sans" />
           </MetricGrid>
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-assistant-target="statistics">
         <CardHeader>
           <CardTitle>Key statistics</CardTitle>
         </CardHeader>
@@ -166,7 +175,7 @@ export default function OverviewTab({ overview, historyData }) {
         </CardContent>
       </Card>
 
-      <Card>
+      <Card data-assistant-target="stock_events" aria-busy={loadingCalendar}>
         <CardHeader>
           <CardTitle>Upcoming events</CardTitle>
         </CardHeader>

@@ -146,38 +146,6 @@ function Report({ data }) {
         </MetricGrid>
       )}
 
-      {data.confluence && (
-        <div className="flex flex-col gap-2">
-          <h4 className="text-[13px] font-semibold"><Hint id="premium_confirmations">Confirmations</Hint></h4>
-          <div className="overflow-hidden rounded-lg border">
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead>Confirmation</TableHead>
-                  <TableHead numeric>Trades with it</TableHead>
-                  <TableHead numeric>Avg with</TableHead>
-                  <TableHead numeric>Avg without</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {Object.entries(data.confluence.by_flag).map(([k, v]) => (
-                  <TableRow key={k}>
-                    <TableCell className="capitalize">{k.replace(/_/g, ' ')}</TableCell>
-                    <TableCell numeric>{v.with.trades}</TableCell>
-                    <TableCell numeric className={toneClass(v.with.avg_r)}>
-                      {fmtR(v.with.avg_r)}
-                    </TableCell>
-                    <TableCell numeric className={toneClass(v.without.avg_r)}>
-                      {fmtR(v.without.avg_r)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </div>
-      )}
-
       <ul className="flex flex-col gap-1 text-[11px] leading-snug text-muted-foreground">
         <li className="flex gap-1.5">
           <Info className="mt-px size-3 shrink-0" />
@@ -319,7 +287,7 @@ export default function WinRatioDialog({ open, onOpenChange, strategyId, strateg
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto">
+      <DialogContent data-assistant-overlay="Strategy results" className="max-h-[90dvh] max-w-4xl overflow-y-auto">
         <DialogHeader>
           <DialogTitle>
             Win ratio · {symbol} · {strategyName}

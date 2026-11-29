@@ -11,7 +11,7 @@ const RIGHT_PADDING_BARS = 14;
 
 /**
  * Premium chart: candles from the analysis response (the exact bars the engine used), strategy zones and levels,
- * trade markers, the volume profile (P2) and a B-Xtrender pane (P1/P3).
+ * trade markers, the volume profile (P2) and a B-Xtrender pane (P1).
  * Remount with `key` when the interval changes: the time-axis format is fixed at creation.
  *
  *  showAllZones     also draw zones price never entered (otherwise: traded zones, the active zone, the selected trade's zone)
@@ -37,21 +37,24 @@ export default function PremiumChart({ data, intraday = false, highlightTrade = 
     const lastTime = candles[candles.length - 1].time;
     const zones = [];
     for (const z of data.zones || []) {
-      const active = (z.end?.i ?? lastIdx) >= lastIdx && z.entry == null;
+      const active = z.state === 'armed' && (z.end?.i ?? lastIdx) >= lastIdx && z.entry == null;
       const traded = z.entry != null;
       const selected = Boolean(highlightTrade) && highlightTrade.zone_id === z.id;
       if (!(showAllZones || active || traded || selected)) continue;
-      zones.push({ side: z.side, startT: z.start.t, endT: z.end ? z.end.t : lastTime, labelled: active || selected, outline: active || traded || selected, levels: z.levels });
+      zones.push({ side: z.side, startT: z.start.t, anchorT: z.anchor?.t ?? z.start.t,
+        endT: z.end?.t ?? lastTime, labelled: highlightTrade ? selected : active,
+        outline: active || traded || selected, levels: z.levels });
     }
-    overlay.setData({ zones, profile: data.profile || null, from: candles[0].time, to: lastTime });
+    overlay.setData({ zones, settings: data.settings, profile: data.profile || null, from: candles[0].time, to: lastTime });
     main.attachPrimitive(overlay);
 
     // ── trade markers ──
     const markers = [];
     for (const t of data.trades || []) {
       const long = t.side === 'long';
-      markers.push({ time: t.entry.t, position: long ? 'belowBar' : 'aboveBar', shape: long ? 'arrowUp' : 'arrowDown', color: long ? p.up : p.down, text: long ? 'Long' : 'Short', size: 1 });
+      if (t.entry.t >= candles[0].time) markers.push({ time: t.entry.t, position: long ? 'belowBar' : 'aboveBar', shape: long ? 'arrowUp' : 'arrowDown', color: long ? p.up : p.down, text: long ? 'Buy' : 'Sell short', size: 1 });
       for (const x of t.exits) {
+        if (x.t < candles[0].time || x.reason === 'open_at_end') continue;
         const bad = String(x.reason).startsWith('stop');
         markers.push({ time: x.t, position: long ? 'aboveBar' : 'belowBar', shape: 'circle', color: bad ? p.down : p.up, text: EXIT_LABELS[x.reason] || x.reason, size: 0.7 });
       }
@@ -131,9 +134,12 @@ export default function PremiumChart({ data, intraday = false, highlightTrade = 
     const add = (price, title, color) => {
       if (typeof price === 'number') lines.push(main.createPriceLine({ price, color, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title }));
     };
-    add(highlightTrade.entry_px, 'Entry', p.line);
-    add(highlightTrade.stop_px, 'Stop', p.down);
-    add(highlightTrade.t1_px ?? highlightTrade.target_px, 'Target', p.up);
+    const zone = data.zones?.find((z) => z.id === highlightTrade.zone_id);
+    if (!zone) {
+      add(highlightTrade.entry_px, 'Entry', p.line);
+      add(highlightTrade.stop_px, 'Stop', p.down);
+      add(highlightTrade.t1_px ?? highlightTrade.target_px, 'Target', p.up);
+    }
     const first = data?.window?.first ?? 0;
     try {
       chart.timeScale().setVisibleLogicalRange({ from: highlightTrade.entry.i - first - 40, to: highlightTrade.exit.i - first + 40 });

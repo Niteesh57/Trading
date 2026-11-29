@@ -56,4 +56,7 @@ export default {
   compare_benchmark: { title: 'Benchmark', body: 'The index or fund to measure this stock against: the market (SPY, QQQ), a sector fund, or any ticker you search for.' },
   compare_show_benchmark: { title: 'Show benchmark', body: 'Draw the benchmark\u2019s % return line on the chart next to your stock.' },
   relative_strength: { title: 'Relative strength', body: 'Stock % return minus benchmark % return, in points. Green above 0 means it is beating the benchmark; red means lagging. A rising line means it is gaining on the benchmark.' },
+
+  /* Range growth chip */
+  range_return: { title: 'Growth over the range', body: 'Change from the price at the start of the selected range to the latest price. It follows the range buttons (1M, 6M, 1Y, 5Y, Max) and the adjusted or raw price setting.' },
 };

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ArrowLeft, Crown, Search, ShieldAlert } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/misc';
@@ -21,6 +22,10 @@ export default function UsersPage({ user, onBack }) {
   const [savingId, setSavingId] = useState(null);
 
   const allowed = isAdminUser(user);
+  useAssistantSurface('users', allowed ? {
+    controls: { search: field(search, null, setSearch) },
+    read: () => loading ? 'User counts are loading.' : `Accounts displayed in this directory: ${users.length}.`,
+  } : {});
 
   const load = useCallback(async () => {
     if (!allowed) return;

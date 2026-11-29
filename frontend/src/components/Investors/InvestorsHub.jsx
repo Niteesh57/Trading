@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { Search, Users } from 'lucide-react';
 import { getInvestors, getInvestorProfile, getInvestorCategories, syncInvestor } from '@/services/api';
 import { EmptyState, PageHeader, SkeletonCards } from '@/components/shared';
@@ -145,11 +146,20 @@ export default function InvestorsHub({ selectedInvestorId = null, onSelectInvest
   const handleBack = useCallback(() => onSelectInvestor && onSelectInvestor(null), [onSelectInvestor]);
 
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  useAssistantSurface('investors', {
+    controls: {
+      search: field(searchQuery, null, setSearchQuery),
+      type: field(investorTypeFilter, ['ALL', 'INDIVIDUAL', 'INSTITUTIONAL'], setInvestorTypeFilter),
+      profile: field(selectedInvestorId, investors.map(i => i.investor_id), handleSelect),
+    },
+    read: () => selectedInvestorId ? (document.querySelector('[data-assistant-investor]')?.innerText || selectedInvestorId).slice(0, 1400) :
+      `Investor directory · ${totalCount} profiles. ${investors.slice(0, 6).map(i => i.name).join(', ')}.`,
+  });
 
   /* ── Detail view ─────────────────────────────────────────────────────── */
   if (selectedInvestorId && (detailData || loadingDetail)) {
     return (
-      <InvestorDetail
+      <div data-assistant-investor><InvestorDetail
         key={selectedInvestorId}
         detailData={detailData}
         loading={loadingDetail}
@@ -158,7 +168,7 @@ export default function InvestorsHub({ selectedInvestorId = null, onSelectInvest
         onSelectStock={onSelectStock}
         onSync={handleTriggerSync}
         isSyncing={isSyncing}
-      />
+      /></div>
     );
   }
 

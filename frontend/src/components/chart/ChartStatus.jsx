@@ -77,7 +77,7 @@ export function RestrictionNotice({ restrictions, className }) {
 /** "Strategy: <name>" badge with an X that removes the strategy (signals and the indicators it added). */
 export function StrategyBadge({ name, onRemove, onOpen, className }) {
   return (
-    <span className={cn('inline-flex items-center gap-0.5 rounded-md border bg-card pl-2 text-[11px] font-medium', className)}>
+    <span data-assistant-target="chart_strategy" className={cn('inline-flex items-center gap-0.5 rounded-md border bg-card pl-2 text-[11px] font-medium', className)}>
       <button type="button" onClick={onOpen} className="max-w-48 truncate rounded-sm py-0.5 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50">
         Strategy: {name}
       </button>

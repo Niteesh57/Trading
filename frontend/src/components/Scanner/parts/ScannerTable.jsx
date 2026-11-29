@@ -36,7 +36,7 @@ const Row = memo(function Row({ stock, rank, onSelectStock }) {
   const orb = orbInfo(stock.orb_status);
   const select = () => onSelectStock?.(stock.symbol);
   return (
-    <TableRow
+    <TableRow data-assistant-target={'stock_' + stock.symbol}
       tabIndex={0}
       onClick={select}
       onKeyDown={(e) => {

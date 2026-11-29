@@ -6,11 +6,12 @@ import { Skeleton } from '@/components/ui/misc';
 import { Hint } from './Hint';
 
 export { Hint, InfoHint } from './Hint';
+export { ChartLoading } from './ChartLoading';
 
 /** Label + value stat tile. `hint` is a tooltips.js id. */
-export function Metric({ label, value, hint, sub, tone, className, valueClassName, size = 'default' }) {
+export function Metric({ label, value, hint, sub, tone, className, valueClassName, size = 'default', ...props }) {
   return (
-    <div className={cn('flex min-w-0 flex-col gap-1', className)}>
+    <div className={cn('flex min-w-0 flex-col gap-1', className)} {...props}>
       <span className="truncate text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
         {hint ? <Hint id={hint}>{label}</Hint> : label}
       </span>
@@ -105,19 +106,19 @@ export function LivePrice({ value, format, className }) {
 
 export function PageHeader({ title, description, actions, icon: Icon, className, children }) {
   return (
-    <div className={cn('flex flex-wrap items-end justify-between gap-4', className)}>
-      <div className="flex min-w-0 items-center gap-3">
+    <div className={cn('flex min-w-0 flex-wrap items-end justify-between gap-4', className)}>
+      <div className="flex min-w-0 max-w-full flex-1 basis-64 items-center gap-3">
         {Icon && (
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-card">
             <Icon className="size-4.5" />
           </div>
         )}
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-semibold tracking-tight">{title}</h1>
-          {description && <p className="mt-0.5 truncate text-[13px] text-muted-foreground">{description}</p>}
+          <h1 className="text-xl leading-snug font-semibold tracking-tight wrap-break-word">{title}</h1>
+          {description && <p className="mt-1 max-w-3xl text-[13px] leading-relaxed text-muted-foreground">{description}</p>}
         </div>
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
       {children}
     </div>
   );

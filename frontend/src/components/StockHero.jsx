@@ -2,6 +2,8 @@ import { memo, useCallback, useState } from 'react';
 import { ChevronDown, Plus, Star } from 'lucide-react';
 import { formatCurrency, formatLargeNumber, formatPercent, formatVolume } from '@/utils/formatters';
 import { useAuth } from '@/context/AuthContext';
+import { useAssistantSurface } from '@/components/Assistant/surfaces';
+import { quoteReading } from '@/components/Assistant/page';
 import { userPlatformService } from '@/services/userPlatformService';
 import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
@@ -20,7 +22,7 @@ import { toast } from '@/components/ui/sonner';
 import { Hint, LivePrice, Metric, MetricGrid, PriceChange } from '@/components/shared';
 import { StockLogo } from '@/components/shared/StockLogo';
 import { RangeBar } from './Tabs/parts/RangeBar';
-import { fmtNum, fmtRatioPct, isNum } from './Tabs/parts/format';
+import { dividendYieldRatio, fmtNum, fmtRatioPct, isNum } from './Tabs/parts/format';
 
 function HeroSkeleton() {
   return (
@@ -185,6 +187,7 @@ function WatchlistMenu({ symbol }) {
 }
 
 function StockHero({ overview, loading }) {
+  useAssistantSurface('ticker.quote', { pageData: () => ({ quote: loading ? null : quoteReading(overview) }) });
   if (loading || !overview) return <HeroSkeleton />;
 
   const symbol = overview.symbol || '';
@@ -194,6 +197,7 @@ function StockHero({ overview, loading }) {
   const isEquity = Boolean(symbol && !symbol.startsWith('^') && overview.quoteType !== 'INDEX');
 
   const ttmPe = overview.trailingPE ?? overview.peRatio;
+  const yieldRatio = dividendYieldRatio(overview);
   const avgVol = overview.averageVolume ?? overview.avgVolume;
   const low52 = overview.fiftyTwoWeekLow;
   const high52 = overview.fiftyTwoWeekHigh;
@@ -207,12 +211,11 @@ function StockHero({ overview, loading }) {
     isNum(overview.beta) && { key: 'beta', label: 'Beta', hint: 'beta', value: fmtNum(overview.beta) },
     isNum(overview.volume) && { key: 'vol', label: 'Volume', hint: 'volume', value: formatVolume(overview.volume) },
     isNum(avgVol) && { key: 'avg', label: 'Avg volume', hint: 'avg_volume', value: formatVolume(avgVol) },
-    isNum(overview.dividendYield) &&
-      overview.dividendYield > 0 && { key: 'dy', label: 'Div. yield', hint: 'dividend_yield', value: fmtRatioPct(overview.dividendYield) },
+    yieldRatio > 0 && { key: 'dy', label: 'Div. yield', hint: 'dividend_yield', value: fmtRatioPct(yieldRatio) },
   ].filter(Boolean);
 
   return (
-    <Card className="flex flex-col gap-5 p-5">
+    <Card data-assistant-target="quote" data-assistant-reading="quote" className="flex flex-col gap-5 p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
         <div className="flex min-w-0 items-center gap-3">
           <StockLogo symbol={symbol} name={overview.name} src={overview.logo_url} size="lg" />

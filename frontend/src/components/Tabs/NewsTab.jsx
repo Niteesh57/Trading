@@ -45,9 +45,9 @@ const NewsRow = memo(function NewsRow({ item }) {
 });
 
 export default function NewsTab({ newsData, loading }) {
-  if (loading || !newsData) {
+  if (loading) {
     return (
-      <Card className="divide-y">
+      <Card role="status" aria-label="Loading market news" aria-busy="true" className="divide-y">
         {Array.from({ length: 6 }, (_, i) => (
           <div key={i} className="flex gap-4 px-5 py-3.5">
             <Skeleton className="hidden h-16 w-24 rounded-lg sm:block" />
@@ -60,6 +60,10 @@ export default function NewsTab({ newsData, loading }) {
         ))}
       </Card>
     );
+  }
+
+  if (!newsData) {
+    return <Card><EmptyState icon={Newspaper} title="News unavailable" description="Articles could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   const articles = newsData?.news || [];

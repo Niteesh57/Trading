@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense, memo } from 'react';
 import Header from './components/Header';
 import MobileNav from './components/MobileNav';
+import { AssistantView } from './components/Assistant/surfaces';
+const MarketAssistant = lazy(() => import('./components/Assistant/MarketAssistant'));
 import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
@@ -75,7 +77,7 @@ const LiveTradingChart = memo(function LiveTradingChart({ symbol, ...props }) {
  */
 function ViewTransition({ viewKey, children }) {
   return (
-    <div key={viewKey} className="mx-auto flex min-h-full w-full max-w-[1600px] animate-in flex-col fade-in-0 slide-in-from-bottom-1 duration-200 ease-out">
+    <div key={viewKey} className="mx-auto flex min-h-full min-w-0 w-full max-w-[1600px] animate-in flex-col fade-in-0 slide-in-from-bottom-1 duration-200 ease-out">
       {children}
     </div>
   );
@@ -356,6 +358,8 @@ export default function App() {
   const [isUserPlatformOpen, setIsUserPlatformOpen] = useState(false);
   const [userPlatformTab, setUserPlatformTab] = useState('watchlists');
   const [accountTab, setAccountTab] = useState('watchlists');
+  const [assistantPremium, setAssistantPremium] = useState(null);
+  if (assistantPremium && currentView !== 'premium') setAssistantPremium(null);
 
   const handleNavigateAccount = useCallback((tab = 'watchlists') => {
     setAccountTab(tab);
@@ -474,6 +478,8 @@ export default function App() {
     const isDifferent =
       nextView !== currentView ||
       ((nextView === 'ticker' || nextView === 'chart') && nextSymbol !== activeSymbol) ||
+      (nextView === 'ticker' && nextActiveTab !== activeTab) ||
+      (nextView === 'indices' && nextIndexTab !== indexStudioTab) ||
       (nextView === 'indices' && nextIndex !== selectedIndex) ||
       (nextView === 'investors' && nextInvestorId !== selectedInvestorId) ||
       (nextView === 'universe' && (nextIndex !== selectedIndex || nextTier !== selectedTier || nextSector !== selectedSector || nextNavSection !== navSection));
@@ -743,18 +749,18 @@ export default function App() {
       try {
         if (navSection === 'tiers') {
           const res = await getStocksByTier(selectedTier, 700, 0, controller.signal);
-          setUniverseStocks(res.stocks || []);
+          if (!controller.signal.aborted) setUniverseStocks(res.stocks || []);
         } else {
           // Default to indices
           const res = await getIndexConstituents(selectedIndex || 'SP500', 700, 0, controller.signal);
-          setUniverseStocks(res.constituents || []);
+          if (!controller.signal.aborted) setUniverseStocks(res.constituents || []);
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
           console.error('Error loading universe constituents:', err);
         }
       } finally {
-        setLoadingUniverse(false);
+        if (!controller.signal.aborted) setLoadingUniverse(false);
       }
     }
 
@@ -764,21 +770,28 @@ export default function App() {
 
   // History requests: only the latest one may update the chart; the price basis (adjusted / raw) comes from chart settings.
   const historyReqRef = useRef(0);
+  const historyControllerRef = useRef(null);
   const adjustedLiveRef = useRef(chart.adjusted);
   adjustedLiveRef.current = chart.adjusted;
   const adjustedFetchedRef = useRef(chart.adjusted);
 
   const loadHistory = useCallback(async (symbol, period, interval) => {
     const id = ++historyReqRef.current;
+    historyControllerRef.current?.abort();
+    const controller = new AbortController();
+    historyControllerRef.current = controller;
     adjustedFetchedRef.current = adjustedLiveRef.current;
     setLoadingHistory(true);
     try {
-      const hist = await getTickerHistory(symbol, period, interval, undefined, adjustedLiveRef.current);
-      if (id === historyReqRef.current) setHistoryData(hist);
+      const hist = await getTickerHistory(symbol, period, interval, controller.signal, adjustedLiveRef.current);
+      if (!controller.signal.aborted && id === historyReqRef.current) setHistoryData(hist);
     } catch (err) {
-      console.error('Error fetching period history:', err);
+      if (!controller.signal.aborted && id === historyReqRef.current) {
+        setHistoryData(null);
+        console.error('Error fetching period history:', err);
+      }
     } finally {
-      if (id === historyReqRef.current) setLoadingHistory(false);
+      if (!controller.signal.aborted && id === historyReqRef.current) setLoadingHistory(false);
     }
   }, []);
 
@@ -786,6 +799,9 @@ export default function App() {
   useEffect(() => {
     if (!isAuthenticated) return;
     const controller = new AbortController();
+    historyControllerRef.current?.abort();
+    const historyController = new AbortController();
+    historyControllerRef.current = historyController;
 
     async function loadCoreData() {
       setLoadingOverview(true);
@@ -802,25 +818,28 @@ export default function App() {
 
       const requestId = ++historyReqRef.current;
       adjustedFetchedRef.current = adjustedLiveRef.current;
-      try {
-        const [ov, hist] = await Promise.all([
-          getTickerOverview(activeSymbol, controller.signal),
-          getTickerHistory(activeSymbol, currentPeriod, currentInterval, controller.signal, adjustedLiveRef.current),
-        ]);
-        setOverview(ov);
-        if (requestId === historyReqRef.current) setHistoryData(hist);
-      } catch (err) {
-        if (err.name !== 'AbortError') {
-          console.error('Error loading core ticker data:', err);
-        }
-      } finally {
-        setLoadingOverview(false);
-        setLoadingHistory(false);
-      }
+      // A slow or failed overview must not hold a ready chart behind its loading state.
+      await Promise.allSettled([
+        getTickerOverview(activeSymbol, controller.signal)
+          .then((ov) => { if (!controller.signal.aborted) setOverview(ov); })
+          .catch((err) => { if (!controller.signal.aborted) console.error('Error loading ticker overview:', err); })
+          .finally(() => { if (!controller.signal.aborted) setLoadingOverview(false); }),
+        getTickerHistory(activeSymbol, currentPeriod, currentInterval, historyController.signal, adjustedLiveRef.current)
+          .then((hist) => {
+            if (!historyController.signal.aborted && requestId === historyReqRef.current) setHistoryData(hist);
+          })
+          .catch((err) => { if (!historyController.signal.aborted) console.error('Error loading ticker history:', err); })
+          .finally(() => {
+            if (!historyController.signal.aborted && requestId === historyReqRef.current) setLoadingHistory(false);
+          }),
+      ]);
     }
 
     loadCoreData();
-    return () => { controller.abort(); };
+    return () => {
+      controller.abort();
+      historyControllerRef.current?.abort();
+    };
   }, [activeSymbol, isAuthenticated]);
 
   // 2b. Live ticks are consumed by LiveStockHero / LiveTradingChart through the liveQuotes store,
@@ -848,39 +867,41 @@ export default function App() {
         if (activeTab === 'options' && !optionsData) {
           setLoadingOptions(true);
           const res = await getTickerOptions(activeSymbol, null, controller.signal);
-          setOptionsData(res);
+          if (!controller.signal.aborted) setOptionsData(res);
         } else if (activeTab === 'financials' && !financials) {
           setLoadingFinancials(true);
           const res = await getTickerFinancials(activeSymbol, controller.signal);
-          setFinancials(res);
+          if (!controller.signal.aborted) setFinancials(res);
         } else if (activeTab === 'analysts' && !analystData) {
           setLoadingAnalysts(true);
           const res = await getTickerAnalysts(activeSymbol, controller.signal);
-          setAnalystData(res);
+          if (!controller.signal.aborted) setAnalystData(res);
         } else if (activeTab === 'estimates' && !estimatesData) {
           setLoadingEstimates(true);
           const res = await getTickerEstimates(activeSymbol, controller.signal);
-          setEstimatesData(res);
+          if (!controller.signal.aborted) setEstimatesData(res);
         } else if (activeTab === 'news' && !newsData) {
           setLoadingNews(true);
           const res = await getTickerNews(activeSymbol, controller.signal);
-          setNewsData(res);
+          if (!controller.signal.aborted) setNewsData(res);
         } else if (activeTab === 'holders' && !holdersData) {
           setLoadingHolders(true);
           const res = await getTickerHolders(activeSymbol, controller.signal);
-          setHoldersData(res);
+          if (!controller.signal.aborted) setHoldersData(res);
         }
       } catch (err) {
         if (err.name !== 'AbortError') {
           console.error('Failed to load tab data:', err);
         }
       } finally {
-        setLoadingOptions(false);
-        setLoadingFinancials(false);
-        setLoadingAnalysts(false);
-        setLoadingEstimates(false);
-        setLoadingNews(false);
-        setLoadingHolders(false);
+        if (!controller.signal.aborted) {
+          setLoadingOptions(false);
+          setLoadingFinancials(false);
+          setLoadingAnalysts(false);
+          setLoadingEstimates(false);
+          setLoadingNews(false);
+          setLoadingHolders(false);
+        }
       }
     }
 
@@ -1106,6 +1127,39 @@ export default function App() {
   const handleIntervalChange = useCallback((newI) => handlePeriodChange(currentPeriod, newI), [handlePeriodChange, currentPeriod]);
   const goHome = useCallback(() => setCurrentView('indices'), []);
 
+  const assistant = isAuthenticated && (
+    <Suspense fallback={null}>
+      <MarketAssistant key={user.id} app={{
+        view: currentView, symbol: activeSymbol, period: currentPeriod, interval: currentInterval,
+        tab: currentView === 'ticker' ? activeTab : currentView === 'indices' ? indexStudioTab : null,
+        chart, overview, historyData, analystData, loadingHistory, isAdmin: user.role === 'admin',
+        loading: currentView === 'chart' ? loadingHistory : currentView === 'ticker' && (
+          { overview: loadingOverview, options: loadingOptions, financials: loadingFinancials, analysts: loadingAnalysts,
+            estimates: loadingEstimates, news: loadingNews, holders: loadingHolders }[activeTab]),
+        navigate(action) {
+          const next = { view: action.view };
+          if (action.symbol) next.symbol = action.symbol;
+          if (action.view === 'account' && action.tab) setAccountTab(action.tab);
+          if (action.view === 'ticker' && action.tab) next.activeTab = action.tab;
+          if (action.view === 'indices' && action.tab) next.indexStudioTab = action.tab;
+          if (action.index) Object.assign(next, { selectedIndex: action.index, navSection: 'indices' });
+          if (action.tier) Object.assign(next, { selectedTier: action.tier, navSection: 'tiers' });
+          navigateTo(next);
+        },
+        showChart(symbol, combo) {
+          if (symbol === activeSymbol && (combo.period !== currentPeriod || combo.interval !== currentInterval)) {
+            handlePeriodChange(combo.period, combo.interval);
+          }
+          navigateTo({ view: 'chart', symbol, ...combo });
+        },
+        openPremium(selection) {
+          setAssistantPremium(previous => ({ ...selection, key: (previous?.key || 0) + 1 }));
+          navigateTo({ view: 'premium' });
+        },
+      }} />
+    </Suspense>
+  );
+
   const showIndicesBar = currentView === 'indices' || currentView === 'universe' || currentView === 'ticker';
   const viewKey = currentView === 'ticker' ? `ticker-${activeSymbol}` : currentView === 'investors' ? `investors-${selectedInvestorId || 'hub'}` : currentView;
 
@@ -1132,7 +1186,8 @@ export default function App() {
   // Full-screen chart: its own page, no header / sidebar / mobile nav.
   if (isAuthenticated && currentView === 'chart') {
     return (
-      <>
+      <AssistantView.Provider value={currentView}>
+        {assistant}
         <Suspense fallback={<ViewFallback />}>
           <ChartWorkspace
             symbol={activeSymbol}
@@ -1151,11 +1206,13 @@ export default function App() {
           />
         </Suspense>
         {indicatorModal}
-      </>
+      </AssistantView.Provider>
     );
   }
 
   return (
+    <AssistantView.Provider value={isAuthenticated ? currentView : null}>
+    {assistant}
     <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground">
       <Header
         activeSymbol={activeSymbol}
@@ -1207,7 +1264,7 @@ export default function App() {
             onChangeView={handleChangeView}
           />
 
-          <main ref={mainContentRef} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]">
+          <main ref={mainContentRef} data-assistant-view={currentView} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]">
             {showIndicesBar && (
               <TopIndicesBar
                 indices={indicesSummary}
@@ -1254,7 +1311,7 @@ export default function App() {
 
                 {currentView === 'users' && <UsersPage user={user} onBack={goHome} />}
 
-                {currentView === 'premium' && <PremiumPage onBack={goHome} />}
+                {currentView === 'premium' && <PremiumPage key={assistantPremium?.key} initialSelection={assistantPremium} onBack={goHome} />}
 
                 {currentView === 'calendar' && <MarketCalendar onSelectStock={handleSelectStock} />}
 
@@ -1323,7 +1380,7 @@ export default function App() {
                     </Tabs>
 
                     <Suspense fallback={<TabFallback />}>
-                      <div key={activeTab} className={cn('animate-in fade-in-0 duration-200')}>
+                      <div key={activeTab} data-assistant-reading className={cn('animate-in fade-in-0 duration-200')}>
                         {activeTab === 'overview' && <OverviewTab overview={overview} historyData={historyData} />}
                         {activeTab === 'options' && (
                           <OptionsTab
@@ -1373,5 +1430,6 @@ export default function App() {
         )}
       </Suspense>
     </div>
+    </AssistantView.Provider>
   );
 }

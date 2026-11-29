@@ -89,8 +89,10 @@ def run_p1(df: pd.DataFrame, interval: str = "1d", params: Optional[SmzParams] =
     kept_ids = {t["zone_id"] for t in kept}
     stats = size_and_stats(kept, df, p)
     for z in zones:
+        if z["entry_idx"] is not None and z["id"] not in kept_ids:
+            z.update(entry_idx=None, state="skipped_overlap", outcome=None)
         z["levels"] = {k: level_price(z["low_price"], z["anchor_price"], r) if z["side"] == "short" else
-                       z["anchor_price"] - r * (z["anchor_price"] - z["low_price"])
+                       z["low_price"] - r * (z["low_price"] - z["anchor_price"])
                        for k, r in (("target", 0.0), ("gp_618", p.gp_low), ("gp_786", p.gp_high), ("ote", p.ote), ("bos", 1.0))}
     return {"params": p.to_dict(), "events": events, "zones": zones, "trades": kept, "stats": stats,
             "overlapping_trades_dropped": skipped, "trend": st["trend"], "pivots": st["pivots"],

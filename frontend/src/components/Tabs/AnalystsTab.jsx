@@ -22,16 +22,24 @@ function actionVariant(action = '') {
   return 'outline';
 }
 
+import { useStockReport } from '../Assistant/surfaces';
+import { analystsReport } from '../Assistant/stockReports';
+
 export default function AnalystsTab({ analystData, currentPrice, loading }) {
-  if (loading || !analystData) {
+  useStockReport('analysts', analystData, loading, () => analystsReport(analystData, currentPrice));
+  if (loading) {
     return (
-      <div className="flex flex-col gap-4">
+      <div role="status" aria-label="Loading analyst data" aria-busy="true" className="flex flex-col gap-4">
         <SkeletonPanel />
         <Card className="p-5">
           <SkeletonRows rows={5} />
         </Card>
       </div>
     );
+  }
+
+  if (!analystData) {
+    return <Card data-assistant-target="analysts"><EmptyState title="Analyst data unavailable" description="Coverage could not be loaded. Reopen this tab to try again." /></Card>;
   }
 
   const { price_targets = {}, recommendations = [], upgrades_downgrades = [] } = analystData;
@@ -41,12 +49,12 @@ export default function AnalystsTab({ analystData, currentPrice, loading }) {
 
   const upsidePct = current && mean && current > 0 ? ((mean - current) / current) * 100 : null;
 
-  const latestRec = recommendations.length > 0 ? recommendations[0] : null;
+  const latestRec = recommendations.find(r => r.period === '0m') || recommendations[0];
   const totalRatings = latestRec ? RATING_BUCKETS.reduce((sum, b) => sum + (latestRec[b.key] || 0), 0) : 0;
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card>
+    <div data-assistant-target={!totalRatings ? 'analysts' : undefined} className="flex flex-col gap-4">
+      <Card data-assistant-target="analyst_targets">
         <CardHeader>
           <CardTitle>
             <Hint id="price_target">Price targets</Hint>
@@ -95,7 +103,7 @@ export default function AnalystsTab({ analystData, currentPrice, loading }) {
       </Card>
 
       {latestRec && totalRatings > 0 && (
-        <Card>
+        <Card data-assistant-target="analysts">
           <CardHeader>
             <CardTitle>
               <Hint id="analyst_rating">Recommendations</Hint>
@@ -137,7 +145,7 @@ export default function AnalystsTab({ analystData, currentPrice, loading }) {
         </Card>
       )}
 
-      <Card>
+      <Card data-assistant-target="analyst_changes">
         <CardHeader>
           <CardTitle>Upgrades &amp; downgrades</CardTitle>
         </CardHeader>
@@ -163,7 +171,7 @@ export default function AnalystsTab({ analystData, currentPrice, loading }) {
                   const target = item.currentPriceTarget;
                   const diff = target && current ? target - current : null;
                   return (
-                    <TableRow key={idx}>
+                    <TableRow key={idx} data-assistant-target={idx === 0 ? 'analyst_change_latest' : undefined}>
                       <TableCell className="pl-5 text-muted-foreground">{formatDate(item.Date || item.index || item.gradeDate)}</TableCell>
                       <TableCell className="font-medium">{item.Firm}</TableCell>
                       <TableCell>

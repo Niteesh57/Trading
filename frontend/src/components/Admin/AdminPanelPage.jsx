@@ -8,6 +8,7 @@ import {
   getAdminAuditLog,
 } from '@/services/api';
 import { Badge } from '@/components/ui/badge';
+import { field, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input, Spinner } from '@/components/ui/misc';
@@ -37,6 +38,9 @@ export default function AdminPanelPage({ user, onBack }) {
   const [clearing, setClearing] = useState(false);
 
   const isAdmin = user?.role === 'admin' || user?.email === 'admin517@gmail.com';
+  useAssistantSurface('admin', isAdmin ? { controls: {
+    tab: field(activeTab, ['users', 'metrics', 'audit'], setActiveTab),
+  }, read: () => loading ? 'Admin metrics are loading.' : `Admin console · ${activeTab} tab.` } : {});
 
   const loadData = useCallback(async () => {
     if (!isAdmin) return;

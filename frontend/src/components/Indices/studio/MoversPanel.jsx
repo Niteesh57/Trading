@@ -7,6 +7,7 @@ import { PriceChange, SkeletonRows } from '@/components/shared';
 import { StockLogo } from '@/components/shared/StockLogo';
 import { cn, toneClass } from '@/lib/utils';
 import { formatCurrency } from '@/utils/formatters';
+import { useAssistantSurface } from '@/components/Assistant/surfaces';
 
 // eslint-disable-next-line react/only-export-components
 export const MOVER_SECTORS_NAV = [
@@ -63,7 +64,7 @@ const MoversTable = memo(function MoversTable({ title, hint, rows, loading, empt
             <TableBody>
               {rows.map((stock) => (
                 <TableRow
-                  key={stock.symbol}
+                  key={stock.symbol} data-assistant-target={'stock_' + stock.symbol}
                   tabIndex={0}
                   className="cursor-pointer focus-visible:bg-muted/50 focus-visible:outline-none"
                   onClick={() => onSelectStock?.(stock.symbol)}
@@ -108,9 +109,10 @@ function MoversPanel({ analysisData, sectorMoversData, selectedSector, loadingSe
   const drags = (selectedSector !== 'All' && sectorMoversData ? sectorMoversData.losers : analysisData?.top_drags) || [];
   const boosts = (selectedSector !== 'All' && sectorMoversData ? sectorMoversData.gainers : analysisData?.top_boosts) || [];
   const sectorLabel = MOVER_SECTORS_NAV.find((s) => s.id === selectedSector)?.label || selectedSector;
+  useAssistantSurface('indices.movers', { stocks: () => loadingSector ? null : boosts });
 
   return (
-    <section className="flex flex-col gap-3">
+    <section data-assistant-target="stocks" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[13px] font-semibold">
           <Hint id="top_movers">Top movers</Hint>

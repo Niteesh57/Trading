@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { BarChart2, Info, Layers, Table as TableIcon } from 'lucide-react';
 import { formatCurrency, formatVolume } from '@/utils/formatters';
-import { EmptyState, Hint, Metric, MetricGrid, SkeletonChart, SkeletonPanel, SkeletonRows } from '@/components/shared';
+import { ChartLoading, EmptyState, Hint, Metric, MetricGrid, SkeletonPanel, SkeletonRows } from '@/components/shared';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -10,6 +10,9 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { atmImpliedVol, buildStrikeRows, computeMaxPain, daysToExpiration, dteLabel, findAtmStrike } from './options/analytics';
 import { ControlLabel } from './options/chartParts';
 import { SideBySideChain, SingleTypeChain } from './options/OptionsChainTable';
+
+import { useStockReport } from '../Assistant/surfaces';
+import { optionsReport } from '../Assistant/stockReports';
 
 const OptionsGraphs = lazy(() => import('./OptionsGraphs'));
 
@@ -112,9 +115,25 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
     return { filteredCalls: fc, filteredPuts: fp, sortedStrikes: buildStrikeRows(fc, fp) };
   }, [calls, puts, strikeFilter, effectiveSpotPrice]);
 
-  if (loading || !optionsData) {
+  function prepareChain(q) {
+    if (activeViewMode === 'graphs') setActiveViewMode('table');
+    setStrikeFilter('all');
+    setOptionTypeView(q.side || 'both');
+    if (q.expiration && q.expiration !== selected_expiration && expirationOptions.some(e => e.value === q.expiration)) {
+      onSelectExpiration?.(q.expiration);
+    }
+  }
+  const chainReady = q => activeViewMode !== 'graphs' && strikeFilter === 'all' && optionTypeView === (q.side || 'both') &&
+    (!q.expiration || selected_expiration === q.expiration || !expirationOptions.some(e => e.value === q.expiration));
+  useStockReport('options', optionsData, loading, q => optionsReport(optionsData, currentPrice, q), target => {
+    if (!target.startsWith('strike_')) return false;
+    setActiveViewMode('table'); setStrikeFilter('all'); setOptionTypeView('both');
+    return true;
+  }, prepareChain, chainReady);
+
+  if (loading) {
     return (
-      <div className="flex flex-col gap-4">
+      <div role="status" aria-label="Loading options data" aria-busy="true" className="flex flex-col gap-4">
         <SkeletonPanel />
         <Card>
           <CardContent className="pt-5">
@@ -125,9 +144,13 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
     );
   }
 
+  if (!optionsData) {
+    return <Card data-assistant-target="options"><EmptyState icon={Info} title="Options data unavailable" description="The option chain could not be loaded. Reopen this tab to try again." /></Card>;
+  }
+
   if (!optionsData.has_options) {
     return (
-      <Card>
+      <Card data-assistant-target="options">
         <EmptyState icon={Info} title="No listed options" description={`${symbol} does not trade standard equity options on US exchanges.`} />
       </Card>
     );
@@ -141,7 +164,7 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
   return (
     <div className="flex flex-col gap-4">
       {/* Expiration, key stats, view switch */}
-      <Card>
+      <Card data-assistant-target="options">
         <CardHeader className="flex-wrap items-end">
           <div className="flex flex-col gap-1.5">
             <ControlLabel>
@@ -227,7 +250,7 @@ export default function OptionsTab({ symbol = 'NVDA', optionsData, currentPrice,
       </Card>
 
       {showGraphs && (
-        <Suspense fallback={<SkeletonChart />}>
+        <Suspense fallback={<ChartLoading title="Preparing options charts" description="Loading open interest, volume and volatility views…" className="h-[320px] sm:h-[450px]" />}>
           <OptionsGraphs
             calls={calls}
             puts={puts}
