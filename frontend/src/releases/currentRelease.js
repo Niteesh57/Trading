@@ -8,37 +8,37 @@
  */
 
 export const RELEASE = {
-  version: '1.80',
-  date: 'Nov 13, 2026',
-  title: 'Compare stocks, benchmarks and stock insights',
+  version: '1.81',
+  date: 'Nov 29, 2026',
+  title: 'Voice assistant and guided stock research',
   summary:
-    'Compare a stock with peers and benchmarks right on the chart, read third-party research on every stock page, and get full-screen charts for indices.',
+    'Ask questions about a stock, hear the answers, and follow the figures on screen. Explore company reports, understand indicators and review the rules behind strategy signals.',
   sections: [
     {
       type: 'new',
       items: [
         {
-          title: 'Compare mode',
+          title: 'Voice chat, dictation and spoken replies',
           description:
-            'Overlay up to 4 other symbols on the chart as % return from the first bar of the range. Search by ticker or company name. Available on the stock chart, the index chart and the full-screen chart.',
+            'Talk to the market assistant, dictate a question for editing, or turn on Read aloud for typed questions. A floating voice control lets you keep exploring the dashboard while the conversation continues.',
         },
         {
-          title: 'Benchmarks and relative strength',
+          title: 'Guided stock reports',
           description:
-            'Measure a stock against the market, a sector, another region, bonds or gold, or search any ticker as your own benchmark. Turn on the relative strength pane to see when the stock is beating or lagging it.',
+            'Ask about analyst ratings, major shareholders, financial statements, estimates or options activity. The assistant opens the relevant stock tab and highlights the rows and figures as it explains them.',
         },
         {
-          title: 'Stock insights',
+          title: 'Financial comparisons and follow-up questions',
           description:
-            'A new Insights card above About on every stock page: technical outlook, support and resistance, valuation, analyst rating and target price, bull and bear case, and company scores versus the sector.',
+            'Compare fiscal periods, then ask about revenue, profit margin, expenses or debt. Follow-up questions keep the last confirmed stock and reporting periods in context.',
         },
         {
-          title: 'Research reports and SEC filings',
-          description: 'Open the full analyst reports and recent SEC filings on Yahoo Finance straight from the Insights card.',
+          title: 'Chart and indicator explanations',
+          description: 'Ask what an indicator means, how it is calculated or what its current reading shows. Answers use the chart’s actual settings, computed values and indicator-library formulas, with sources in the transcript.',
         },
         {
-          title: 'Full screen for indices',
-          description: 'The S&P 500, Nasdaq, Dow and other index charts now open in the full-screen chart workspace.',
+          title: 'Understand strategy signals',
+          description: 'Ask why a strategy showed a Buy or Sell marker. Review the executable rules and conditions behind the simulated event, including the selected trade or crosshair bar.',
         },
       ],
     },
@@ -46,20 +46,20 @@ export const RELEASE = {
       type: 'improved',
       items: [
         {
-          title: 'Cleaner lists',
-          description: 'Search results and the universe grid no longer show a stored price. The live price is on the stock page.',
+          title: 'Saved voice preferences',
+          description: 'Preview available voices and save your choice to your account. The assistant prefers Microsoft Christopher Online (Natural) when available and falls back to voices supported on your device or speech provider.',
         },
         {
-          title: 'Wider About section',
-          description: 'The company description now fills the card and flows into two columns on large screens.',
+          title: 'Natural spoken figures',
+          description: 'Dates, large share counts and financial amounts are read in a more natural form while the original evidence stays in the transcript.',
         },
         {
-          title: 'More tooltips',
-          description: 'Hover help on the new Compare controls and every Insights section.',
+          title: 'Workspace-aware walkthroughs',
+          description: 'The transcript moves aside when it covers a highlighted item. Ask about the current chart, stock list, events or news without losing your place.',
         },
         {
-          title: 'Benchmark picker',
-          description: 'The benchmark list uses the same dropdown style as the rest of the app, grouped by market, sector, international and more.',
+          title: 'Stock and strategy research in conversation',
+          description: 'Open a stock by name, compare historical strategy results, or apply an identified strategy to the chart. Research and simulations include their supporting sources and limitations.',
         },
       ],
     },
@@ -67,8 +67,8 @@ export const RELEASE = {
       type: 'fixed',
       items: [
         {
-          title: 'Missing company logos',
-          description: 'A logo that failed to load once no longer stays as text for the whole session. It retries, and failures are forgotten after a few minutes.',
+          title: 'Questions cut short by speech recognition',
+          description: 'Voice input waits for two seconds of silence before submitting. Speaking again during that pause continues the same question; ending voice chat discards a pending utterance.',
         },
       ],
     },

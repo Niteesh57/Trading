@@ -2,6 +2,27 @@
 
 Full-stack trading dashboard application with Python backend and React frontend.
 
+## Release 1.81 · November 29, 2026
+
+Voice chat, guided stock reports and chart explanations are now available through the market assistant. Ask about analyst ratings, holdings, financial comparisons or strategy signals; spoken answers highlight the supporting figures on screen. Voice preferences are saved per account, and speech input waits for two seconds of silence before submitting.
+
+## Docker configuration
+
+Set the assistant variables in `backend/.env` using `backend/.env.example` as the template, then run `docker compose up --build -d`. Open `http://localhost:8080`. Compose passes the file into the container at runtime, including the new assistant settings. After changing values, run `docker compose up -d --force-recreate`.
+
+| Variable | Purpose |
+| --- | --- |
+| `ASSISTANT_BASE_URL` | Provider API base URL, including its version prefix. |
+| `ASSISTANT_MODEL` | Chat model served by that endpoint. |
+| `ASSISTANT_API_KEY` | Server-only provider key; optional for a local provider. |
+| `ASSISTANT_REASONING_EFFORT` | Optional reasoning setting supported by the chat model. |
+| `ASSISTANT_TRANSCRIPTION_MODEL` | Optional speech-to-text model. Leave blank for browser recognition. |
+| `ASSISTANT_SPEECH_MODEL` | Optional text-to-speech model. Leave blank for browser playback. |
+| `ASSISTANT_VOICE` | Default provider voice ID; defaults to `alloy`. |
+| `ASSISTANT_VOICES` | Additional supported voice IDs, separated by commas. |
+
+For plain Docker, build with `docker build -t advanced-formula:1.81 .` and run with `docker run --rm --env-file backend/.env -e PORT=8080 -e FRONTEND_DIST=/app/frontend/dist -p 127.0.0.1:8080:8080 advanced-formula:1.81`. Set the same assistant variables in the Cloud Run runtime configuration when deploying there. `ASSISTANT_DEV_URL` only controls the local Vite proxy; the production container serves the assistant API itself.
+
 ## Market assistant
 
 Set these values in `backend/.env` for local development or in the backend's runtime environment for deployment. Use the provider's API base URL, including its version prefix, and a chat model ID that the endpoint serves.

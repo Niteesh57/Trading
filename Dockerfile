@@ -50,6 +50,17 @@ ENV PYTHONUNBUFFERED=1 \
 
 WORKDIR /app
 
+LABEL org.opencontainers.image.version="1.81"
+
+# Market assistant configuration is loaded from backend/.env by the backend.
+# Runtime variables supplied by compose.yaml, docker run --env-file, or Cloud Run
+# take precedence. Do not set empty ENV defaults here: they would mask .env values.
+# Chat: ASSISTANT_BASE_URL, ASSISTANT_MODEL, ASSISTANT_API_KEY,
+#       ASSISTANT_REASONING_EFFORT
+# Optional speech: ASSISTANT_TRANSCRIPTION_MODEL, ASSISTANT_SPEECH_MODEL,
+#                  ASSISTANT_VOICE, ASSISTANT_VOICES
+# ASSISTANT_DEV_URL is only for Vite development, not the production container.
+
 # Install system dependencies (curl for container healthcheck)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
