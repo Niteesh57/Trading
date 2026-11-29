@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowUp, AudioLines, Headphones, Mic, Settings2, Square, Volume2 } from 'lucide-react';
+import { ArrowUp, AudioLines, Crown, Headphones, Mic, Settings2, Square, Volume2 } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { getPremiumAccess } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import { Textarea, Spinner } from '@/components/ui/misc';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
@@ -47,6 +49,12 @@ function Reply({ turn, onPlay, canPlay, busy }) {
 }
 
 export default function MarketAssistant({ app }) {
+  const { token } = useAuth();
+  const [premium, setPremium] = useState(null);
+  const [checkingVoice, setCheckingVoice] = useState(false);
+  const [accessError, setAccessError] = useState('');
+  const accessIdentity = useRef(token);
+  accessIdentity.current = token;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
   const [readAloud, setReadAloud] = useState(false);
@@ -66,6 +74,18 @@ export default function MarketAssistant({ app }) {
   const busy = Boolean(chat.status);
   const enabled = chat.configured && !busy && !chat.savingResult;
   const canSend = enabled && !voice.phase && draft.trim();
+
+  useEffect(() => {
+    let current = true;
+    setPremium(null);
+    setAccessError('');
+    if (open && token) getPremiumAccess().then(data => {
+      if (current) setPremium(Boolean(data.premium));
+    }).catch(() => {
+      if (current) setAccessError('Could not check premium access. Reopen the assistant to retry.');
+    });
+    return () => { current = false; };
+  }, [open, token]);
 
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1024px)');
@@ -100,11 +120,25 @@ export default function MarketAssistant({ app }) {
     setOpen(true);
     setSettings(true);
   }
-  function startTalk() {
-    transcriptVisible.current = false;
-    setVoiceDock(true);
-    setOpen(false);
-    voice.start('talk');
+  async function startTalk() {
+    if (checkingVoice || !token || !enabled) return;
+    const identity = token;
+    setCheckingVoice(true);
+    setAccessError('');
+    try {
+      const access = await getPremiumAccess();
+      if (accessIdentity.current !== identity) return;
+      setPremium(Boolean(access.premium));
+      if (!access.premium) { endTalk(); changeOpen(true); return; }
+      transcriptVisible.current = false;
+      setVoiceDock(true);
+      setOpen(false);
+      voice.start('talk');
+    } catch {
+      setAccessError('Could not check premium access. Try again.');
+    } finally {
+      setCheckingVoice(false);
+    }
   }
   function endTalk() {
     voice.stop();
@@ -213,9 +247,19 @@ export default function MarketAssistant({ app }) {
             <Button size="xs" variant="ghost" disabled={!enabled || !voice.support.input || Boolean(voice.phase)} onClick={() => voice.start('dictate')}><Mic /> Dictate</Button>
             {voiceDock && voice.phase ?
               <Button size="xs" variant="ghost" onClick={() => changeOpen(false)}><Headphones /> Return to voice</Button> :
-              <Button size="xs" variant="ghost" disabled={!enabled || !voice.support.input || !voice.support.output || Boolean(voice.phase)} onClick={startTalk}><Headphones /> Voice chat</Button>}
+              <Hint label={premium === false ? 'Premium required · Have a voice conversation with your assistant.' : 'Have a voice conversation with your assistant.'} asChild>
+                <Button size="xs" aria-label="Voice chat · Premium" aria-disabled={premium !== true || checkingVoice || !enabled || !voice.support.input || !voice.support.output || Boolean(voice.phase)}
+                  className="group relative overflow-hidden rounded-full gap-1.5 aria-disabled:cursor-default"
+                  onClick={() => { if (premium === true && !checkingVoice && enabled && voice.support.input && voice.support.output && !voice.phase) startTalk(); }}>
+                  <span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-r from-transparent via-primary-foreground/15 to-transparent opacity-0 transition-opacity duration-200 group-hover:opacity-100 group-focus-visible:opacity-100 motion-reduce:transition-none" />
+                  {checkingVoice ? <Spinner /> : <AudioLines className="size-3.5 motion-safe:group-hover:animate-pulse" />}
+                  Voice chat
+                  <span className="ml-0.5 inline-flex items-center gap-1 rounded-full border border-primary-foreground/25 px-1.5 py-0.5 text-[9px] font-semibold"><Crown className="size-2.5" /> Premium</span>
+                </Button>
+              </Hint>}
             <Button size="xs" variant={readAloud ? 'secondary' : 'ghost'} aria-pressed={readAloud} disabled={!voice.support.output} onClick={() => setReadAloud(v => !v)}><Volume2 /> Read aloud</Button>
           </div>
+          {accessError && <p role="status" className="text-xs text-muted-foreground">{accessError}</p>}
           {chat.configured && !voice.support.input && <p className="text-xs text-muted-foreground">Voice input needs browser speech recognition or backend transcription and microphone access.</p>}
         </div>
         </>}
