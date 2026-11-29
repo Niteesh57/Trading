@@ -78,6 +78,7 @@ video
 !/backend/tests/
 /backend/tests/*
 !/backend/tests/test_assistant.py
+!/backend/tests/test_calendar_service.py
 !/frontend/tests/
 /frontend/tests/*
 !/frontend/tests/assistant-voice.test.mjs

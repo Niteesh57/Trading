@@ -72,14 +72,19 @@ def _priority(event):
     return (-impact, _release(event)[0])
 
 
-def _event_rows(ws, day):
+def _event_rows(ws, day, region):
     shown = ws.page.calendar if ws.view == "calendar" else None
+    # Older dashboard snapshots assigned "US" to every economic release.
+    if region and shown and shown.market_region != region:
+        shown = None
     if shown and shown.day == day and shown.count == len(shown.events):
-        return shown.events, shown.count
+        return shown.events, shown.count, shown.unavailable_categories, None
     # The same query and cache key as the mounted calendar, including for another day in its window.
     today = calendar_service.get_washington_dc_date()
     start = today if 0 <= (day - today).days < 15 else day
     payload = calendar_service.fetch_market_calendar_events(start_date=start, days=15)
+    if region and payload.get("market_region") != region:
+        raise ValueError("Unverified calendar region")
     data = payload.get("days", {}).get(str(day), [])
     query = _control(ws, "calendar.search").casefold()
     categories = _control(ws, "calendar.category", "all").split(",")
@@ -87,13 +92,17 @@ def _event_rows(ws, day):
               ("all" in categories or row.get("event_type") in categories) and
               (not query or any(query in str(row.get(k) or "").casefold() for k in ("ticker", "company_name", "title", "description")))]
     if not events and shown and shown.day == day and shown.events:
-        return shown.events, shown.count
-    return events, len(events)
+        return shown.events, shown.count, shown.unavailable_categories, payload
+    return events, len(events), payload.get("unavailable_categories", []), payload
 
 
 def _spoken_title(event):
     title = event.title
     if event.kind == "economic":
+        if title.casefold() == "dallas fed mfg bus idx":
+            return "the Dallas Fed manufacturing survey"
+        if title.casefold() == "chicago pmi":
+            return "the Chicago purchasing managers’ index"
         for pattern, prefix in ((r"\s+(?:YY|YoY|Y/Y)$", "year-over-year"), (r"\s+(?:MM|MoM|M/M)$", "month-over-month")):
             if re.search(pattern, title, re.I):
                 title = prefix + " " + re.sub(pattern, "", title, flags=re.I)
@@ -210,14 +219,47 @@ def event_passages(calendar, day, question, summary):
     return [(events[0].target, lead), (events[1].target, f"Next, look at {second}. {rest}")]
 
 
-def _events(ws, day, question):
+def _next_economic_release(day, window):
+    """Look ahead within the calendar window only after establishing that today is quiet."""
+    if window is None:
+        window = calendar_service.fetch_market_calendar_events(start_date=day, days=15)
+    if window.get("market_region") != "US" or "economic" in window.get("unavailable_categories", []):
+        return ""
+    for key, rows in sorted(window.get("days", {}).items()):
+        if key <= day.isoformat():
+            continue
+        releases = [_event(row) for row in rows if row.get("event_type") == "economic" and row.get("title")]
+        if releases:
+            next_day = date.fromisoformat(key)
+            names = [_spoken_title(e) + (f" at {_spoken_time(e.time)}" if e.time else "") for e in releases[:2]]
+            return f"Looking ahead to {next_day:%A, %B} {next_day.day}, the calendar lists " + " and ".join(names) + "."
+    return ""
+
+
+def _events(ws, day, question, brief):
+    region = brief.market_region
+    label = f"{day:%A, %B} {day.day}"
+    name = "U.S. market calendar" if region else "market calendar"
     try:
-        rows, count = _event_rows(ws, day)
+        rows, count, unavailable, window = _event_rows(ws, day, region)
     except (ValueError, OSError, RuntimeError, KeyError, TypeError):
-        message = f"The calendar feed was unavailable for {day} ET."
+        message = f"I couldn’t verify the {name} for {label}."
         return [Evidence(source="Events & news · calendar", text=message)], message
+    categories = _control(ws, "calendar.category", "all").split(",")
+    unavailable = [c for c in unavailable if "all" in categories or c in categories]
+    names = {"earnings": "earnings", "economic": "economic releases", "split": "stock splits", "ipo": "IPOs"}
+    missing = ", ".join(names.get(c, c) for c in unavailable)
+    coverage = f"The feed couldn’t verify {missing} for {label}." if missing else ""
     if not rows:
-        message = f"The calendar lists no matching releases for {day} ET."
+        filtered = " with the current filters" if "all" not in categories or _control(ws, "calendar.search") else ""
+        message = coverage or f"The {name} has no events listed for {label}{filtered}."
+        if region and brief.when == "today" and not filtered and not coverage:
+            try:
+                upcoming = _next_economic_release(day, window)
+            except (ValueError, OSError, RuntimeError, KeyError, TypeError):
+                upcoming = ""
+            if upcoming:
+                message += " " + upcoming
         return [Evidence(source="Events & news · calendar", text=message)], message
     ranked = ranked_events(rows, question)
     intro = f"The calendar lists {count} matching event{'s' if count != 1 else ''} for {day} ET."
@@ -238,7 +280,11 @@ def _events(ws, day, question):
             line += " The feed has no reported result."
         findings.append(Evidence(source=(event.source or "Dashboard")[:90] + " · calendar", text=line))
     findings[0].text = intro + " " + findings[0].text
-    return findings, _event_summary(ranked[:2], day, question)
+    summary = _event_summary(ranked[:2], day, question)
+    if coverage:
+        findings.append(Evidence(source="Events & news · calendar", text=coverage))
+        summary += " " + coverage
+    return findings, summary
 
 
 def _published(article):
@@ -312,7 +358,7 @@ def collect(brief, workspace, question=""):
     day = _day(brief, workspace)
     evidence, paragraphs = [], []
     if "events" in brief.topics:
-        rows, summary = _events(workspace, day, question)
+        rows, summary = _events(workspace, day, question, brief)
         evidence.extend(rows)
         paragraphs.append(summary)
     if "headlines" in brief.topics:

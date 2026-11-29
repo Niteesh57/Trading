@@ -66,7 +66,8 @@ Estimates supports horizon 0q/+1q/0y/+1y, and metric eps/revenue/revisions/trend
 metric targets, rating updates use changes. For options set side calls/puts/both, strike or expiration when requested.
 Statistics is on overview. Keep related follow-ups on the same ticker, fiscal years and topic. Follow explicit stay-on-page requests.
 Use clarify if an unfinished utterance contains no specific question. Use greeting for a greeting alone.
-For a request specifically about calendar events, request only events. Add headlines when the user asks for news.
+For a request specifically about calendar events, request only events. Set brief.market_region to US for an
+explicit U.S. market calendar request. Add headlines when the user asks for news.
 To scroll to a displayed heading use show_section with its exact id from workspace.page.sections.
 For "open the NVIDIA stock/store" open ticker NVDA inside the dashboard. To inspect a destination in the same
 turn, issue navigate then read_workspace. Never treat past symbols or a background chart_symbol as the active page.

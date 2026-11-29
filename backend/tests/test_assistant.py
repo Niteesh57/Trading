@@ -220,6 +220,56 @@ class AssistantTests(unittest.TestCase):
         self.assertTrue(all(e["source"].endswith(" · calendar") for e in events["evidence"]))
         upstream.assert_not_called()
 
+    def test_us_events_voice_question_opens_today_and_persists_the_verified_brief(self):
+        day = date(2026, 11, 29)
+        self.enterContext(patch.object(briefing.calendar_service, "get_washington_dc_date", return_value=day))
+        self.enterContext(patch.object(provider, "_complete", side_effect=AssertionError("unexpected model call")))
+        window = {"market_region": "US", "days": {str(day): [], "2026-11-30": [
+            {"title": "Chicago PMI", "event_type": "economic", "event_time": "09:45 ET"},
+            {"title": "Dallas Fed Mfg Bus Idx", "event_type": "economic", "event_time": "10:30 ET"}]}}
+        feed = self.enterContext(patch.object(briefing.calendar_service, "fetch_market_calendar_events", return_value=window))
+        self.request["workspace"].update(guided=True)
+        self.request["message"] = "Uh, can you brief about the today's events in the US?"
+        response = self.post()
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertTrue(body["dispatch"])
+        nav, inspect = body["turn"]["actions"]
+        self.assertEqual((nav["view"], inspect["topic"]), ("calendar", "events"))
+        self.assertEqual(inspect["brief"], {"when": "today", "topics": ["events"], "day": str(day), "market_region": "US"})
+        self.assertFalse(self.post().json()["dispatch"])
+
+        # A tab open before the country filter was corrected can still send a mislabeled row.
+        calendar = {"day": str(day), "count": 1, "events": [
+            {"kind": "economic", "symbol": "US", "title": "Retail Sales YY", "target": "event_old"}]}
+        receipt = {"ok": True, "text": "Read calendar", "page": {"view": "calendar", "title": "Events & news"},
+                   "inspection": {"calendar": calendar}}
+        url = "/api/assistant/turns/" + self.request["request_id"] + "/results"
+        response = self.api.post(url, headers=self.headers, json={"results": [{"ok": True, "text": "Opened calendar"}, receipt]})
+        self.assertEqual(response.status_code, 200, response.text)
+        turn = response.json()
+        self.assertIn("no events listed for Sunday, November 29", turn["reply"])
+        self.assertIn("Monday, November 30", turn["reply"])
+        self.assertIn("Chicago purchasing managers’ index at 9:45 a.m. Eastern", turn["reply"])
+        self.assertIn("Dallas Fed manufacturing survey at 10:30 a.m. Eastern", turn["reply"])
+        self.assertNotIn("Retail Sales", turn["reply"])
+        self.assertEqual(turn["results"][-1]["guide"][0]["target"], "events")
+        feed.assert_called_once_with(start_date=day, days=15)
+        history = self.api.get("/api/assistant/history", headers=self.headers).json()["turns"]
+        self.assertEqual((history[-1]["actions"], history[-1]["reply"]), (body["turn"]["actions"], turn["reply"]))
+
+        # An incomplete source is distinct from a verified quiet day.
+        self.request["workspace"].update(view="calendar", symbol=None)
+        self.request.update(request_id=str(uuid4()), message="What's on the U.S. economic calendar today?")
+        actions = self.post().json()["turn"]["actions"]
+        self.assertEqual([a["kind"] for a in actions], ["inspect"])
+        calendar.update(market_region="US", count=0, events=[], unavailable_categories=["economic"])
+        url = "/api/assistant/turns/" + self.request["request_id"] + "/results"
+        result = self.api.post(url, headers=self.headers, json={"results": [receipt]}).json()
+        self.assertIn("couldn’t verify economic releases", result["reply"])
+        self.assertNotIn("no events", result["reply"])
+        self.assertEqual(feed.call_count, 1)
+
     def test_brief_fetches_asked_date_when_another_day_is_on_screen(self):
         today = date(2026, 11, 29)
         self.enterContext(patch.object(briefing.calendar_service, "get_washington_dc_date", return_value=today))

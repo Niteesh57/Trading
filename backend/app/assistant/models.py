@@ -48,6 +48,8 @@ class CalendarDay(Model):
     day: date
     count: int = Field(ge=0)
     events: list[CalendarEvent] = Field(max_length=24)
+    market_region: Literal["US"] | None = None
+    unavailable_categories: list[ShortText] = Field(default_factory=list, max_length=5)
 
 
 class Headline(Model):
@@ -176,6 +178,7 @@ class MarketBrief(Model):
     topics: list[Literal["events", "headlines"]] = Field(min_length=1, max_length=2)
     when: Literal["today", "selected", "latest"] = "selected"
     day: date | None = None
+    market_region: Literal["US"] | None = None
 
 
 class Inspect(Model):

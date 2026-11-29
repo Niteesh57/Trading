@@ -121,7 +121,7 @@ def start(user, request):
             reply = _compose(request.message, evidence, [], reply)
         reply = "\n\n".join(part for part in (summary, reply) if part)
         evidence.extend(brief_evidence)
-    actions = [a.model_dump(exclude_none=True) for a in plan.actions]
+    actions = [a.model_dump(mode="json", exclude_none=True) for a in plan.actions]
     if evidence and not actions and not plan.brief:
         reply = _compose(request.message, evidence, [], reply)
     turn, inserted = repository.record(uid, request, reply, actions, evidence)
@@ -139,7 +139,7 @@ def finish(user, request_id, payload):
         raise HTTPException(422, "Each requested action needs one result.")
     if turn["results"] is not None:
         return turn
-    results = [r.model_dump(exclude_none=True) for r in payload.results]
+    results = [r.model_dump(mode="json", exclude_none=True) for r in payload.results]
     evidence = list(turn["evidence"])
     for action, outcome, result in zip(turn["actions"], payload.results, results):
         if action["kind"] in {"inspect", "chart_knowledge"} and result["ok"]:

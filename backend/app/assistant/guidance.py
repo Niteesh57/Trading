@@ -135,7 +135,8 @@ def inspect(action, outcome, message):
         steps = []
         for target, text in zip(ids, summary.split("\n\n")):
             day = brief.day or (data.calendar.day if data.calendar else None)
-            events = briefing.event_passages(data.calendar, day, message, text) if target == "events" else []
+            verified_region = not brief.market_region or (data.calendar and data.calendar.market_region == brief.market_region)
+            events = briefing.event_passages(data.calendar, day, message, text) if target == "events" and verified_region else []
             if events:
                 steps.extend(_step(key, phrase) for key, phrase in events)
             else:

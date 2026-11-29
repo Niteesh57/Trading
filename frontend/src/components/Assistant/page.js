@@ -55,8 +55,8 @@ export function eventTarget(event) {
   return event.event_id == null ? undefined : 'event_' + String(event.event_id).slice(0, 110);
 }
 
-export function calendarDay(day, rows, guided = false) {
-  return { day, count: rows.length, events: rows.slice(0, 24).map(row => {
+export function calendarDay(day, rows, guided = false, calendar) {
+  const events = rows.slice(0, 24).map(row => {
     const d = row.details || {};
     return {
       title: clean(row.title || row.company_name || row.event_type, 320), kind: clean(row.event_type, 180),
@@ -66,7 +66,11 @@ export function calendarDay(day, rows, guided = false) {
       actual: clean(d.actual ?? d.reported_eps, 180), forecast: clean(d.expected ?? d.eps_estimate, 180),
       previous: clean(d.last, 180), source: clean(row.source, 180),
     };
-  }).filter(row => row.title) };
+  }).filter(row => row.title);
+  return {
+    day, count: rows.length, events,
+    ...(calendar?.market_region === 'US' && { market_region: 'US', unavailable_categories: calendar.unavailable_categories || [] }),
+  };
 }
 
 export function newsPage(rows, hasMore) {

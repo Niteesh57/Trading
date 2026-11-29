@@ -23,7 +23,8 @@ def active_user(claims=Depends(get_current_user)):
 
 router = APIRouter(prefix="/api/assistant", tags=["Market assistant"], dependencies=[Depends(private_response)])
 
-_CAPABILITIES = {"structured_readings": True, "guided_readings": True, "chart_knowledge": True, "stock_reports": True}
+_CAPABILITIES = {"structured_readings": True, "guided_readings": True, "chart_knowledge": True, "stock_reports": True,
+                 "us_market_calendar": True}
 
 
 @router.get("/capabilities")

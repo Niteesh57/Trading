@@ -23,7 +23,8 @@ _BRIEF_WORDS = set("""what whats s is are was be there the this that these those
     selected important biggest top main key upcoming scheduled released published market markets economic events event
     news headlines headline releases release calendar track watch watching matter matters data page screen dashboard
     overview brief briefing summarize summary highlights highlight happening happens happened morning tonight day
-    hey hi okay ok well so uh um like exist right anything need please across from first here things""".split())
+    hey hi okay ok well so uh um like exist right anything need please across from first here things
+    us u.s usa u.s.a united states america american""".split())
 _NAV = re.compile(r"(?:(?:hey|okay|ok|now|please|so|and) )*(?:(?:can|could|would|will) you )?(?:please )?"
                   r"(?:open|go to|move to|switch to|navigate to|take me to|pull up|show me) (?:the )?(.+)")
 _CORPORATE = re.compile(r"\b(?:incorporated|corporation|corp|inc|plc|limited|ltd|company|co|common stock)\b")
@@ -317,8 +318,11 @@ def direct(message, ws, previous):
                 return Plan(intent="answer", actions=[Navigate(kind="navigate", view="chart" if chart else "ticker",
                             symbol=symbol, tab=None if chart else "overview")])
 
+    words = re.sub(r"\bu s(?: a)?\b", "u.s", words)
     tokens = set(words.split())
-    if tokens <= _BRIEF_WORDS and ("calendar" in tokens or ws.view == "calendar" or not ws.symbol or "market" in tokens or "economic" in tokens or
+    us_market = bool(re.search(r"\b(?:u\.s(?:\.a)?|usa|united states|america[n]?|in (?:the )?us|the us|"
+                               r"us (?:markets?|economic|releases?|events?|calendar))\b", words))
+    if tokens <= _BRIEF_WORDS and (us_market or ws.view == "calendar" or not ws.symbol or tokens & {"calendar", "market", "economic"} or
                                   (ws.guided and tokens & {"event", "events", "release", "releases"})):
         news = bool(tokens & {"news", "headlines", "headline"})
         events = bool(tokens & {"events", "event", "economic", "release", "releases", "calendar"})
@@ -331,10 +335,11 @@ def direct(message, ws, previous):
             if news:
                 topics.append("headlines")
             when = "today" if tokens & {"today", "todays", "tonight"} else "latest" if "latest" in tokens or topics == ["headlines"] else "selected"
-            if not ws.guided and events and when == "selected" and "selected" not in tokens and any(
+            if not ws.guided and not us_market and events and when == "selected" and "selected" not in tokens and any(
                     c.id == "calendar.layout" and c.value == "15day" for c in ws.controls):
                 return Plan(intent="answer", actions=[ReadWorkspace(kind="read_workspace")])
-            return Plan(intent="answer", brief=MarketBrief(topics=topics, when=when))
+            return Plan(intent="answer", brief=MarketBrief(topics=topics, when=when,
+                        market_region="US" if events and us_market else None))
     if re.fullmatch(r"(?:(?:hey|okay|please|now) )*(?:(?:what(?:s| is) (?:on|important on)|summarize|read|describe) "
                     r"(?:my |the |this |my current |the current )?(?:page|screen|chart|dashboard)|(?:what|which) page am i on)", words):
         return Plan(intent="answer", actions=[ReadWorkspace(kind="read_workspace")])

@@ -23,7 +23,7 @@ export function formatUSTimeLabel(hour, minute = 0) {
 }
 
 export function formatHourLabel(hour) {
-  if (hour < 12) return `${hour} AM`;
+  if (hour < 12) return `${hour || 12} AM`;
   if (hour === 12) return '12 PM';
   return `${hour - 12} PM`;
 }

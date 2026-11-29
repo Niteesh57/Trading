@@ -59,7 +59,7 @@ export default function MarketCalendar({ onSelectStock }) {
     if (!container) return;
     const { hour } = getUSEasternTime();
     const targetHour = Math.max(8, Math.min(17, hour));
-    const row = document.getElementById(`hourly-row-${targetHour}`);
+    const row = document.getElementById(`hourly-row-${hour}`) || document.getElementById(`hourly-row-${targetHour}`);
     if (row) {
       container.scrollTo({ top: Math.max(0, row.offsetTop - 8), behavior: smooth ? 'smooth' : 'auto' });
     }
@@ -171,7 +171,7 @@ export default function MarketCalendar({ onSelectStock }) {
         timeline?.scrollTo({ top: timeline.scrollTop, behavior: 'instant' });
       }
       return { calendar: !loading && !loadError && calendarData?.days?.[selectedDate]
-        ? calendarDay(selectedDate, dayEvents, guided) : null };
+        ? calendarDay(selectedDate, dayEvents, guided, calendarData) : null };
     },
     read: () => {
       if (loading || loadError) return 'Calendar events are currently unavailable.';
@@ -188,15 +188,13 @@ export default function MarketCalendar({ onSelectStock }) {
   }, [dayEvents, selectedEventId]);
 
   const eventsByHour = useMemo(() => {
-    const map = {};
-    TIMELINE_HOURS.forEach((h) => {
-      map[h] = [];
-    });
+    const map = new Map(TIMELINE_HOURS.map(hour => [hour, []]));
     dayEvents.forEach((ev) => {
-      const h = Math.max(8, Math.min(17, ev.hour || 12));
-      map[h].push(ev);
+      const hour = ev.hour ?? 12;
+      if (!map.has(hour)) map.set(hour, []);
+      map.get(hour).push(ev);
     });
-    return map;
+    return [...map].sort(([a], [b]) => a - b);
   }, [dayEvents]);
 
   const shiftDay = (delta) => {
@@ -362,8 +360,7 @@ export default function MarketCalendar({ onSelectStock }) {
               </div>
 
               <div ref={scheduleContainerRef} className="relative max-h-[calc(100vh-280px)] overflow-y-auto">
-                {TIMELINE_HOURS.map((hour) => {
-                  const evs = eventsByHour[hour] || [];
+                {eventsByHour.map(([hour, evs]) => {
                   return (
                     <div
                       key={hour}
