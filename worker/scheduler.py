@@ -1,6 +1,6 @@
 """Local scheduler (the 'cron' of this project). One process, started with `python -m worker serve`."""
 import logging
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 from . import pipeline, runs
 
@@ -17,7 +17,7 @@ def needs_catch_up(engine, now: datetime | None = None) -> bool:
     if isinstance(started, str):
         started = datetime.fromisoformat(started)
     if started.tzinfo is None:
-        started = started.astimezone()
+        started = started.replace(tzinfo=timezone.utc)  # runs.py stores UTC; SQLite returns it without a zone
     return started.astimezone(now.tzinfo).date() < now.date()
 
 
