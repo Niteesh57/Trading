@@ -8,6 +8,7 @@
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 
@@ -262,3 +263,14 @@
   }
 }
 
+
+/* Scrollbar helpers used by the shadcn message scroller and code block. */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+}
+@utility scrollbar-gutter-stable {
+  scrollbar-gutter: stable;
+}
+@utility scrollbar-none {
+  scrollbar-width: none;
+}

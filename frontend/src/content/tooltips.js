@@ -5,11 +5,13 @@
  */
 export const TOOLTIPS = {
   /* ── Navigation & chrome ─────────────────────────────────────────────── */
+  nav_assistant: { title: 'Assistant', body: 'Chat with the market assistant. It checks live data, shows its steps and puts results in tables.' },
   nav_indices: { title: 'Indices', body: 'Market overview for the S&P 500, Nasdaq, Dow and other benchmarks.' },
   nav_scanner: { title: 'Scanner', body: 'Intraday momentum scanner: gappers, volume spikes and breakouts.' },
   nav_calendar: { title: 'Events & News', body: 'Earnings, economic releases and market-moving headlines.' },
   nav_universe: { title: 'Universe', body: 'Browse every tracked stock by market-cap tier and sector.' },
   nav_investors: { title: 'Profiles', body: 'Well-known investors and the stocks they hold.' },
+  nav_portfolio: { title: 'Portfolio', body: 'Your own trades, positions and P&L. Only you can see them.' },
   search: { title: 'Search', body: 'Find any US ticker or company. Shortcut: Ctrl/⌘ + K.' },
   sidebar_toggle: { title: 'Sidebar', body: 'Show or hide the watchlist sidebar.' },
   theme_toggle: { title: 'Theme', body: 'Switch between the light and dark appearance.' },

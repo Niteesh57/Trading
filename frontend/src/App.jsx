@@ -3,6 +3,7 @@ import Header from './components/Header';
 import MobileNav from './components/MobileNav';
 import { AssistantView } from './components/Assistant/surfaces';
 const MarketAssistant = lazy(() => import('./components/Assistant/MarketAssistant'));
+const ChatPage = lazy(() => import('./components/Chat/ChatPage'));
 import StockHero from './components/StockHero';
 import WatchlistSidebar from './components/WatchlistSidebar';
 import TopIndicesBar from './components/Indices/TopIndicesBar';
@@ -31,6 +32,7 @@ const ChangePasswordPage   = lazy(() => import('./components/auth/ChangePassword
 const AdminPanelPage       = lazy(() => import('./components/Admin/AdminPanelPage'));
 const UsersPage            = lazy(() => import('./components/Admin/UsersPage'));
 const PremiumPage          = lazy(() => import('./components/Premium/PremiumPage'));
+const PortfolioPage        = lazy(() => import('./components/Portfolio/PortfolioPage'));
 const UserAccountWorkspace = lazy(() => import('./components/user/UserAccountWorkspace'));
 const UserPlatformModal    = lazy(() => import('./components/user/UserPlatformModal'));
 const AuthModal            = lazy(() => import('./components/auth/AuthModal'));
@@ -200,12 +202,14 @@ function getLabelForState(state) {
   if (!state) return 'Indices Hub';
   const { view, symbol, selectedIndex, selectedTier, selectedInvestorId } = state;
   if (view === 'calendar') return 'Market Calendar';
+  if (view === 'assistant') return 'Market assistant';
   if (view === 'scanner') return 'Morning Scanner';
   if (view === 'strategies') return 'Strategy Presets';
   if (view === 'change-password') return 'Change Password';
   if (view === 'admin') return 'Admin Console';
   if (view === 'users') return 'Users';
   if (view === 'premium') return 'Premium Strategies';
+  if (view === 'portfolio') return 'Portfolio';
   if (view === 'ticker') return symbol ? symbol.toUpperCase() : 'Stock Studio';
   if (view === 'chart') return symbol ? `${symbol.toUpperCase()} chart` : 'Chart';
   if (view === 'indices') {
@@ -1127,9 +1131,10 @@ export default function App() {
   const handleIntervalChange = useCallback((newI) => handlePeriodChange(currentPeriod, newI), [handlePeriodChange, currentPeriod]);
   const goHome = useCallback(() => setCurrentView('indices'), []);
 
-  const assistant = isAuthenticated && (
+  const assistant = isAuthenticated && currentView !== 'assistant' && (
     <Suspense fallback={null}>
       <MarketAssistant key={user.id} app={{
+        openChat: () => navigateTo({ view: 'assistant' }, { push: true }),
         view: currentView, symbol: activeSymbol, period: currentPeriod, interval: currentInterval,
         tab: currentView === 'ticker' ? activeTab : currentView === 'indices' ? indexStudioTab : null,
         chart, overview, historyData, analystData, loadingHistory, isAdmin: user.role === 'admin',
@@ -1315,7 +1320,11 @@ export default function App() {
 
                 {currentView === 'calendar' && <MarketCalendar onSelectStock={handleSelectStock} />}
 
+                {currentView === 'assistant' && <ChatPage user={user} onClose={handleGoBack} onOpenSymbol={(sym) => navigateTo({ view: 'chart', symbol: sym }, { push: true })} />}
+
                 {currentView === 'scanner' && <MorningScanner onSelectStock={handleSelectStock} />}
+
+                {currentView === 'portfolio' && <PortfolioPage onSelectStock={handleSelectStock} />}
 
                 {currentView === 'indices' && (
                   <IndexStudio

@@ -67,6 +67,44 @@ premium_stock_rankings = Table(
     UniqueConstraint("run_id", "strategy", "symbol", name="uq_premium_ranked_symbol"),
 )
 
+# --- Worker project tables (worker/): stored daily prices, indicators and run log -----------------
+daily_bars = Table(
+    "daily_bars", metadata,
+    Column("symbol", String(50), primary_key=True),
+    Column("day", Date, primary_key=True),
+    Column("open", Float),
+    Column("high", Float),
+    Column("low", Float),
+    Column("close", Float, nullable=False),
+    Column("adj_close", Float),
+    Column("volume", BigInteger),
+    Index("idx_daily_bars_day", "day"),
+)
+
+indicator_daily = Table(
+    "indicator_daily", metadata,
+    Column("symbol", String(50), primary_key=True),
+    Column("day", Date, primary_key=True),
+    Column("indicator", String(20), primary_key=True),  # for example "rsi14"
+    Column("value", Float, nullable=False),
+    Index("idx_indicator_daily_screen", "indicator", "day", "value"),
+)
+
+worker_runs = Table(
+    "worker_runs", metadata,
+    Column("id", String(36), primary_key=True),
+    Column("job", String(40), nullable=False),
+    Column("started_at", DateTime(timezone=True), nullable=False),
+    Column("finished_at", DateTime(timezone=True)),
+    Column("status", String(20), nullable=False),  # running, ok, partial, failed
+    Column("symbols_total", Integer, server_default="0"),
+    Column("symbols_done", Integer, server_default="0"),
+    Column("symbols_failed", Integer, server_default="0"),
+    Column("data_through", Date),
+    Column("detail", Text),
+    Index("idx_worker_runs_job", "job", "started_at"),
+)
+
 # Auto-increment integer primary key. SQLite only auto-increments plain INTEGER.
 AutoId = BigInteger().with_variant(Integer(), "sqlite")
 
@@ -323,6 +361,24 @@ user_strategy_presets = Table(
     _updated_at(),
     Index("idx_usp_user", "user_id"),
     Index("idx_usp_shared", "is_shared"),
+)
+
+# A user's own trades. Positions and P&L are derived from these (average cost method); nothing else is stored.
+portfolio_trades = Table(
+    "portfolio_trades", metadata,
+    Column("id", AutoId, primary_key=True, autoincrement=True),
+    Column("user_id", String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("symbol", String(50), nullable=False),
+    Column("side", String(4), nullable=False),  # buy or sell
+    Column("quantity", Float, nullable=False),
+    Column("price", Float, nullable=False),
+    Column("fees", Float, nullable=False, server_default="0"),
+    Column("traded_at", Date, nullable=False),
+    Column("note", Text),
+    _created_at(),
+    _updated_at(),
+    Index("idx_portfolio_trades_user", "user_id", "traded_at"),
+    Index("idx_portfolio_trades_user_symbol", "user_id", "symbol"),
 )
 
 assistant_turns = Table(

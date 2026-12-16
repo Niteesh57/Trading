@@ -1,15 +1,56 @@
+# Advanced Formula: the web app (FastAPI + built React app) and the nightly data worker, from one image.
+# Configuration and credentials come from backend/.env at run time; nothing secret is baked into the image.
+# See docs/docker.md.
+
+x-app: &app
+  build:
+    context: .
+  image: advanced-formula:1.81
+  env_file:
+    - ./backend/.env
+  volumes:
+    # Used only when DB_MODE=local (SQLite). With DB_MODE=supabase both services use DATABASE_URL instead.
+    - trading-data:/data
+  restart: unless-stopped
+
 services:
   trading-app:
-    build:
-      context: .
-    image: advanced-formula:1.81
-    # Includes all ASSISTANT_* settings without duplicating credentials here.
-    env_file:
-      - ./backend/.env
+    <<: *app
     environment:
       HOST: 0.0.0.0
       PORT: "8080"
       FRONTEND_DIST: /app/frontend/dist
+      BACKTEST_LIB_DIR: /app/frontend/src/lib
+      NODE_BIN: /usr/local/bin/node
+      LOCAL_DB_PATH: /data/trading.db
     ports:
       - "127.0.0.1:8080:8080"
-    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+
+  worker:
+    <<: *app
+    # Nightly job: stores daily bars and indicators for every stock, then waits for the next run.
+    # It also catches up at start-up if today's run is missing.
+    # WORKER_TZ, WORKER_HOUR and WORKER_MINUTE (set them in backend/.env) choose the daily run time;
+    # the default 03:30 Asia/Kolkata is after the US market close all year. ($$ = expanded inside the container.)
+    command: ["sh", "-c", "export TZ=\"$${WORKER_TZ:-Asia/Kolkata}\"; exec python -m worker serve"]
+    environment:
+      LOCAL_DB_PATH: /data/trading.db
+    depends_on:
+      trading-app:
+        condition: service_healthy
+    healthcheck:
+      # Healthy while the worker can reach the database and read its run log.
+      test: ["CMD", "python", "-m", "worker", "status"]
+      interval: 10m
+      timeout: 60s
+      start_period: 2m
+      retries: 3
+
+volumes:
+  trading-data:
