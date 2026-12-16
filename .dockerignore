@@ -51,3 +51,31 @@ Thumbs.db
 *.log
 .gemini/
 scratch/
+
+# Secrets: never in the image. Configuration is supplied at run time (env_file / --env-file / Cloud Run).
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+
+# Databases and local data (the SQLite file lives on the trading-data volume)
+*.db
+*.db-*
+*.db.bak*
+**/*.db
+**/*.db-*
+**/*.db.bak*
+*.sqlite
+**/*.sqlite
+
+# Node modules anywhere, logs, and folders the image does not need
+**/node_modules/
+logs/
+**/logs/
+video/
+artifacts/
+.commandcode/
+.kiro/
+.claude/

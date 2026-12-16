@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, CalendarDays, Flame, LayoutGrid, Moon, Sun, Users } from 'lucide-react';
+import { Activity, Briefcase, CalendarDays, Flame, LayoutGrid, Moon, Sun, Users } from 'lucide-react';
 import {
   CommandDialog,
   CommandEmpty,
@@ -19,6 +19,7 @@ const VIEWS = [
   { value: 'calendar', label: 'Events & news', icon: CalendarDays },
   { value: 'universe', label: 'Universe', icon: LayoutGrid },
   { value: 'investors', label: 'Investor profiles', icon: Users },
+  { value: 'portfolio', label: 'My portfolio', icon: Briefcase },
 ];
 
 /** ⌘K / Ctrl+K palette: ticker search plus quick navigation. */

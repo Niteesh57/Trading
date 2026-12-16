@@ -4,7 +4,7 @@ import { useAuth } from '@/context/AuthContext';
 import { getPremiumAccess } from '@/services/api';
 import { Button } from '@/components/ui/button';
 import { Textarea, Spinner } from '@/components/ui/misc';
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Hint } from '@/components/shared/Hint';
 import { useConversation } from './useConversation';
 import { useVoice } from './useVoice';
@@ -188,11 +188,12 @@ export default function MarketAssistant({ app }) {
       <WorkspaceGuide target={guide.target} />
       {voiceDock && <VoiceOrb hidden={open} voice={voice} busy={busy} error={voice.error || chat.error} status={chat.status}
         onRestart={startTalk} onTranscript={() => changeOpen(true)} onSettings={openSettings} onEnd={endTalk} />}
-      {!voiceDock && <SheetTrigger asChild>
-        <Button aria-label="Open market assistant" size="sm" className="fixed right-4 bottom-20 z-50 rounded-full shadow-float lg:bottom-4">
+      {!voiceDock && (
+        <Button aria-label="Open market assistant" size="sm" className="fixed right-4 bottom-20 z-50 rounded-full shadow-float lg:bottom-4"
+          onClick={() => (app.openChat ? app.openChat() : changeOpen(true))}>
           <AudioLines /><span>Assistant</span>
         </Button>
-      </SheetTrigger>}
+      )}
       <SheetContent data-assistant-transcript className="h-dvh w-full gap-0 data-[state=closed]:pointer-events-none sm:w-[28rem]" onInteractOutside={e => { if (desktop) e.preventDefault(); }}>
         <SheetHeader className="shrink-0 border-b pb-4 pr-12">
           <div className="flex items-center justify-between gap-2">
