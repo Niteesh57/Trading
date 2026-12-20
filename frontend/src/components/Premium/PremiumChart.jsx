@@ -4,14 +4,14 @@ import { useLwChart } from '@/components/chart/useLwChart';
 import { mainSeriesOptions } from '@/components/chart/chartSeries';
 import { cn } from '@/lib/utils';
 import { OverlayPrimitive } from './overlayPrimitive';
-import { EXIT_LABELS, premiumPalette } from './premiumTheme';
+import { EXIT_LABELS, premiumPalette, ruleLineStyle } from './premiumTheme';
 
 const INTRADAY_VISIBLE_BARS = 300; // intraday ranges hold thousands of bars; start zoomed on the latest ones
 const RIGHT_PADDING_BARS = 14;
 
 /**
  * Premium chart: candles from the analysis response (the exact bars the engine used), strategy zones and levels,
- * trade markers, the volume profile (P2) and a B-Xtrender pane (P1).
+ * trade markers, the volume profile (P2), a B-Xtrender pane (P1), and the indicator lines and lower pane of P4-P7.
  * Remount with `key` when the interval changes: the time-axis format is fixed at creation.
  *
  *  showAllZones     also draw zones price never entered (otherwise: traded zones, the active zone, the selected trade's zone)
@@ -61,6 +61,25 @@ export default function PremiumChart({ data, intraday = false, highlightTrade = 
     }
     markers.sort((a, b) => a.time - b.time);
     const markerPlugin = createSeriesMarkers(main, markers);
+
+    // ── rule strategies (P4-P7): indicator lines on price, one indicator in the lower pane ──
+    const times = data.times || [];
+    const toPoints = (values) => times.map((time, i) => (values[i] == null ? { time } : { time, value: values[i] }));
+    (data.lines || []).forEach((ln, i) => {
+      const { color } = ruleLineStyle(ln.name, i, p);
+      const s = chart.addSeries(LineSeries, { color, lineWidth: ln.name.startsWith('Supertrend') ? 2 : 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false, title: '' }, 0);
+      // a trend line (Supertrend) is green while up and red while down, point by point
+      s.setData(ln.up ? toPoints(ln.values).map((d, k) => ('value' in d ? { ...d, color: ln.up[k] ? p.up : p.down } : d)) : toPoints(ln.values));
+    });
+    if (data.pane?.series?.length) {
+      data.pane.series.forEach((ps, i) => {
+        const s = chart.addSeries(LineSeries, { color: p.series[i % p.series.length], lineWidth: 1, priceLineVisible: false, lastValueVisible: true, title: ps.name }, 1);
+        s.setData(toPoints(ps.values));
+        if (i === 0) {
+          for (const level of data.pane.levels || []) s.createPriceLine({ price: level, color: p.text, lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: '' });
+        }
+      });
+    }
 
     // ── B-Xtrender pane ──
     let bxMarkers = null;

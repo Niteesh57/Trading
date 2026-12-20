@@ -13,6 +13,7 @@ import { getDisplayLabel } from '@/lib/chartIntervals';
 import { cn, toneClass } from '@/lib/utils';
 import { analyzePremium } from '@/services/api';
 import PremiumChart from './PremiumChart';
+import { ruleLineStyle } from './premiumTheme';
 import SettingsSheet from './SettingsSheet';
 import SymbolSearch from './SymbolSearch';
 import WinRatioDialog from './WinRatioDialog';
@@ -54,8 +55,31 @@ function KeyItem({ id, children }) {
 }
 
 /** Names what the chart shows, so no marker or colour needs guessing. */
-function ChartKey({ strategyId }) {
+const RULE_STRATEGIES = new Set(['p4', 'p5', 'p6', 'p7']);
+
+function ChartKey({ strategyId, data }) {
   const volume = strategyId === 'p2';
+  if (RULE_STRATEGIES.has(strategyId)) {
+    const swatchFor = (name, i) => ruleLineStyle(name, i, { series: [], up: '', down: '' }).swatch;
+    return (
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-2">
+        <KeyItem id="premium_key_long">
+          <ArrowUp className="size-3.5 text-gain" /> Simulated buy
+        </KeyItem>
+        <KeyItem id="premium_key_exit">
+          <Circle className="size-2.5 fill-gain text-gain" />
+          <Circle className="-ml-1 size-2.5 fill-loss text-loss" /> Exit
+        </KeyItem>
+        {(data?.lines || []).map((ln, i) => (
+          <span key={ln.name} className="inline-flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            {ln.up ? <span className="inline-flex"><span className="h-0.5 w-2 bg-gain" /><span className="h-0.5 w-2 bg-loss" /></span>
+              : <span className={cn('h-0.5 w-4', swatchFor(ln.name, i))} />} {ln.name}{ln.up ? ' (green up, red down)' : ''}
+          </span>
+        ))}
+        {data?.pane && <span className="text-[11px] text-muted-foreground">Lower pane: {data.pane.title}</span>}
+      </div>
+    );
+  }
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b px-3 py-2">
       <KeyItem id="premium_key_long">
@@ -98,6 +122,7 @@ function ChartKey({ strategyId }) {
 
 function notices(data, strategy, interval) {
   const out = [];
+  if (data?.status) out.push(data.status);
   const s = data?.settings;
   if (s?.bos_mode === 'close') out.push('Break of structure needs a candle close beyond the level, as in the course ("push and hold over"). A wick alone does not count. Change this in Settings.');
   if (s?.bos_mode === 'wick') out.push('Break of structure counts any wick through the level. The course uses candle closes, so expect more early signals.');
@@ -171,7 +196,7 @@ export default function PremiumWorkspace({ strategies, initialId, initialSymbol,
   const stats = data?.stats;
   const notes = notices(data, strategy, interval);
   const changedCount = Object.keys(settings || {}).length;
-  const hasZones = strategyId !== 'p2';
+  const hasZones = strategyId === 'p1';
   useAssistantSurface('premium.chart', {
     context: { symbol, period, interval, active_strategy: 'premium_' + strategyId },
     controls: {
@@ -198,7 +223,7 @@ export default function PremiumWorkspace({ strategies, initialId, initialSymbol,
             <Hint id="premium_strategy" asChild>
               <span>
                 <Select value={strategyId} onValueChange={setStrategyId}>
-                  <SelectTrigger size="sm" className="w-56" aria-label="Strategy">
+                  <SelectTrigger size="sm" className="w-64" aria-label="Strategy">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -286,7 +311,7 @@ export default function PremiumWorkspace({ strategies, initialId, initialSymbol,
       <Notes items={notes} />
 
       <Card className="overflow-hidden p-0">
-        <ChartKey strategyId={strategyId} />
+        <ChartKey strategyId={strategyId} data={data} />
         <div className="relative">
           {status === 'error' ? (
             <ErrorState title="Could not analyse this symbol" description={error} onRetry={() => setReloadKey((k) => k + 1)} />
@@ -316,7 +341,7 @@ export default function PremiumWorkspace({ strategies, initialId, initialSymbol,
                 <MetricGrid cols={5}>
                   <Metric label="Trades (all history)" hint="premium_trades_all" value={stats?.trades ?? 0} sub={`${data.bars.toLocaleString()} bars`} />
                   <Metric label="Win rate" hint="premium_win_rate" value={fmtPct(stats?.win_rate)} sub="Details in Know the win ratio" />
-                  <Metric label="Avg per trade" hint="premium_expectancy" value={fmtR(stats?.avg_r)} tone={stats?.avg_r} sub={`planned ${fmtNum(stats?.avg_planned_rr, 1)} : 1`} />
+                  <Metric label="Avg per trade" hint="premium_expectancy" value={fmtR(stats?.avg_r)} tone={stats?.avg_r} sub={stats?.avg_planned_rr == null ? 'no fixed target' : `planned ${fmtNum(stats.avg_planned_rr, 1)} : 1`} />
                   <Metric label="Account return" hint="premium_return" value={fmtPct(stats?.return_pct, 1)} tone={stats?.return_pct} sub={`max drawdown ${fmtPct(stats?.max_drawdown_pct, 1)}`} />
                   <Metric label="Buy & hold" hint="premium_buy_hold" value={fmtPct(stats?.buy_hold_pct, 0)} sub="same history" />
                 </MetricGrid>
@@ -329,7 +354,7 @@ export default function PremiumWorkspace({ strategies, initialId, initialSymbol,
             <Card>
               <CardContent className="px-2">
                 {trades.length === 0 ? (
-                  <EmptyState title="No trades in this range" description="Try a longer range. Price must reach a zone before the strategy enters." className="py-10" />
+                  <EmptyState title="No trades in this range" description="Try a longer range. A trade only starts when the strategy's setup appears." className="py-10" />
                 ) : (
                   <div className="max-h-80 overflow-auto">
                     <Table>

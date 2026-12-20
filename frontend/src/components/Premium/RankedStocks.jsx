@@ -14,18 +14,22 @@ export function formatRankingPercent(value) {
 export default function RankedStocks({ strategy, result, onBack, onRetry, onOpenSymbol }) {
   const { run, rows = [], interval = '1d' } = result?.data || {};
   const openSymbol = (symbol) => onOpenSymbol(symbol, interval);
+  const byScore = rows.some((r) => r.score != null);
   useAssistantSurface('premium.rankings', {
     stocks: () => !result?.data && !result?.error ? null : rows,
     context: { active_strategy: 'premium_' + strategy.id },
     controls: { stock: field('', rows.map(r => r.symbol), openSymbol) },
     read: () => run ? `${strategy.name}, ${run.window_start} to ${run.as_of}. ` +
-      rows.slice(0, 5).map(r => `${r.symbol}: simulated return ${formatRankingPercent(r.net_return_pct)}, ${r.trade_count} closed trades.`).join(' ') :
+      rows.slice(0, 5).map(r => byScore ? `${r.symbol}: momentum score ${r.score.toFixed(2)}.` :
+        `${r.symbol}: simulated return ${formatRankingPercent(r.net_return_pct)}, ${r.trade_count} closed trades.`).join(' ') :
       'A published ranking is unavailable.',
   });
   return (
     <div data-assistant-target="stocks" className="flex flex-col gap-4 p-4 md:p-6">
       <Button variant="ghost" size="sm" className="w-fit" onClick={onBack}><ArrowLeft /> All Premium strategies</Button>
-      <PageHeader title={strategy.name} description="Top 50 stocks by simulated daily net return after costs. Choose a ticker to open its chart." />
+      <PageHeader title={strategy.name} description={byScore ?
+        'Today\'s momentum leaders, strongest first: volatility-adjusted 6- and 12-month momentum, as in the NSE Nifty200 Momentum 30 index. Choose a ticker to open its chart.' :
+        'Top 50 stocks by simulated daily net return after costs. Choose a ticker to open its chart.'} />
       {!result?.data && !result?.error && <SkeletonCards count={1} />}
       {result?.error && <ErrorState description={result.error} onRetry={onRetry} />}
       {result?.data && !run && (
@@ -48,7 +52,8 @@ export default function RankedStocks({ strategy, result, onBack, onRetry, onOpen
                   <TableHeader sticky>
                     <TableRow>
                       <TableHead>Stock</TableHead>
-                      <TableHead numeric aria-sort="descending">Net return</TableHead>
+                      {byScore && <TableHead numeric aria-sort="descending">Momentum score</TableHead>}
+                      <TableHead numeric aria-sort={byScore ? undefined : 'descending'}>{byScore ? 'Past simulated return' : 'Net return'}</TableHead>
                       <TableHead numeric>Closed trades</TableHead>
                       <TableHead numeric>Win rate</TableHead>
                       <TableHead numeric>Data through</TableHead>
@@ -62,6 +67,7 @@ export default function RankedStocks({ strategy, result, onBack, onRetry, onOpen
                             {row.rank}. {row.symbol}
                           </Button>
                         </TableCell>
+                        {byScore && <TableCell numeric>{row.score.toFixed(2)}</TableCell>}
                         <TableCell numeric>{formatRankingPercent(row.net_return_pct)}</TableCell>
                         <TableCell numeric>{row.trade_count}</TableCell>
                         <TableCell numeric>{formatRankingPercent(row.win_rate)}</TableCell>

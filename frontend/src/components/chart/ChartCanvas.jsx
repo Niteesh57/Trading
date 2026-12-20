@@ -17,6 +17,9 @@ import { IndicatorLegendRow, instanceLabel, legendValues } from './IndicatorLege
 import { AssistantView, useAssistantSurface } from '@/components/Assistant/surfaces';
 import { readIndicatorKnowledge, readStrategyKnowledge } from '@/components/Assistant/chartKnowledge';
 import { useLwChart } from './useLwChart';
+import { candleSeconds } from '@/lib/drawings';
+import { DrawingsPrimitive } from './drawings/DrawingsPrimitive';
+import { useDrawingInteraction } from './drawings/useDrawingInteraction';
 
 /** Volume histogram rows; colour follows the candle direction (close >= open = up). */
 const volumeRow = (c, p) => ({ time: c.time, value: c.volume || 0, color: c.close >= c.open ? p.upSoft : p.downSoft });
@@ -42,6 +45,9 @@ const sameBoxes = (a, b) =>
  * positioned from the panes' measured boxes.
  *
  * Ref API: updateBar(bar) applies a live bar to the price series without a React render.
+ *
+ * Drawings (levels, trend lines, Fibonacci, zones) are painted when `drawings` is an array; with `drawingsEditable`
+ * the chart also creates, selects, moves and deletes them (see drawings/useDrawingInteraction).
  */
 const ChartCanvas = forwardRef(function ChartCanvas(
   {
@@ -66,6 +72,16 @@ const ChartCanvas = forwardRef(function ChartCanvas(
     onRemoveIndicator,
     onChangeParams,
     onCrosshair,
+    drawings = null,
+    drawingsEditable = false,
+    drawingTool = 'cursor',
+    magnet = false,
+    selectedDrawingId = null,
+    highlightDrawingId = null,
+    onSelectDrawing,
+    onDrawingsChange,
+    onDrawingToolDone,
+    onDrawingsUndo,
   },
   ref
 ) {
@@ -330,6 +346,46 @@ const ChartCanvas = forwardRef(function ChartCanvas(
       }
     };
   }, [seriesVersion, highlightTrade, palette]);
+
+  /* ── drawings: one primitive on the price series ─────────────────── */
+  const primitiveRef = useRef(null);
+  const drawingsOn = Array.isArray(drawings);
+  const secs = useMemo(() => candleSeconds(candles), [candles]);
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main || !drawingsOn) return undefined;
+    const primitive = new DrawingsPrimitive();
+    main.attachPrimitive(primitive);
+    primitiveRef.current = primitive;
+    return () => {
+      try {
+        main.detachPrimitive(primitive);
+      } catch {
+        // series already removed
+      }
+      if (primitiveRef.current === primitive) primitiveRef.current = null;
+    };
+  }, [seriesVersion, drawingsOn]);
+  useEffect(() => {
+    primitiveRef.current?.setState({ drawings: drawings || [], secs, selectedId: selectedDrawingId, highlightId: highlightDrawingId, palette });
+  }, [seriesVersion, drawings, secs, selectedDrawingId, highlightDrawingId, palette]);
+  useDrawingInteraction({
+    chart,
+    seriesRef: mainRef,
+    primitiveRef,
+    elementRef: containerRef,
+    secs,
+    candles,
+    drawings: drawings || [],
+    tool: drawingTool,
+    magnet,
+    selectedId: selectedDrawingId,
+    editable: drawingsOn && drawingsEditable,
+    onSelect: (id) => onSelectDrawing?.(id),
+    onChange: (next) => onDrawingsChange?.(next),
+    onToolDone: () => onDrawingToolDone?.(),
+    onUndo: () => onDrawingsUndo?.(),
+  });
 
   /* ── zoom to a trade ─────────────────────────────────────────────── */
   useEffect(() => {

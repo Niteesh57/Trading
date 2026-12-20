@@ -129,6 +129,6 @@ def size_and_stats(trades: List[Dict[str, Any]], df: pd.DataFrame, p: SmzParams)
         "profit_factor": (gross_win / gross_loss) if gross_loss > 0 else None,
         "final_equity": eq, "return_pct": (eq / p.initial_capital - 1.0) * 100.0, "max_drawdown_pct": max_dd,
         "exposure_pct": held / len(df) * 100.0 if len(df) else 0.0,
-        "avg_planned_rr": float(np.mean([t["planned_rr"] for t in trades])) if n else None,
+        "avg_planned_rr": float(np.mean(rr)) if (rr := [t["planned_rr"] for t in trades if t.get("planned_rr") is not None]) else None,
         "buy_hold_pct": (c[-1] / c[0] - 1.0) * 100.0 if len(c) > 1 else None, "bars": len(df),
     }

@@ -77,9 +77,9 @@ const LiveTradingChart = memo(function LiveTradingChart({ symbol, ...props }) {
  * Fade + small slide when the top-level view changes. Pure CSS (tw-animate-css):
  * no exit delay, no JS animation runtime; disabled by prefers-reduced-motion in app.css.
  */
-function ViewTransition({ viewKey, children }) {
+function ViewTransition({ viewKey, fullWidth = false, children }) {
   return (
-    <div key={viewKey} className="mx-auto flex min-h-full min-w-0 w-full max-w-[1600px] animate-in flex-col fade-in-0 slide-in-from-bottom-1 duration-200 ease-out">
+    <div key={viewKey} className={`mx-auto flex min-h-full min-w-0 w-full ${fullWidth ? '' : 'max-w-[1600px]'} animate-in flex-col fade-in-0 slide-in-from-bottom-1 duration-200 ease-out`}>
       {children}
     </div>
   );
@@ -202,7 +202,7 @@ function getLabelForState(state) {
   if (!state) return 'Indices Hub';
   const { view, symbol, selectedIndex, selectedTier, selectedInvestorId } = state;
   if (view === 'calendar') return 'Market Calendar';
-  if (view === 'assistant') return 'Market assistant';
+  if (view === 'assistant') return 'Super Formula';
   if (view === 'scanner') return 'Morning Scanner';
   if (view === 'strategies') return 'Strategy Presets';
   if (view === 'change-password') return 'Change Password';
@@ -1238,7 +1238,7 @@ export default function App() {
         <LoginScreen />
       ) : (
         <div className="relative flex min-h-0 flex-1">
-          {isSidebarOpen && (
+          {isSidebarOpen && currentView !== 'assistant' && (
             <button
               type="button"
               aria-label="Close sidebar"
@@ -1246,7 +1246,8 @@ export default function App() {
               onClick={() => setIsSidebarOpen(false)}
             />
           )}
-          <WatchlistSidebar
+          {/* Super Formula has its own chat history sidebar, so the market sidebar steps aside there. */}
+          {currentView !== 'assistant' && <WatchlistSidebar
             isOpen={isSidebarOpen}
             selectedIndex={selectedIndex}
             onSelectIndex={handleSelectIndexStocks}
@@ -1267,7 +1268,7 @@ export default function App() {
             onOpenCalendarView={handleOpenCalendarView}
             onOpenScannerView={handleOpenScannerView}
             onChangeView={handleChangeView}
-          />
+          />}
 
           <main ref={mainContentRef} data-assistant-view={currentView} className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain max-lg:pb-[calc(4rem+env(safe-area-inset-bottom))]">
             {showIndicesBar && (
@@ -1283,7 +1284,7 @@ export default function App() {
               />
             )}
 
-            <ViewTransition viewKey={viewKey}>
+            <ViewTransition viewKey={viewKey} fullWidth={currentView === 'assistant'}>
               <Suspense fallback={<ViewFallback />}>
                 {currentView === 'account' && (
                   <UserAccountWorkspace
@@ -1320,7 +1321,7 @@ export default function App() {
 
                 {currentView === 'calendar' && <MarketCalendar onSelectStock={handleSelectStock} />}
 
-                {currentView === 'assistant' && <ChatPage user={user} onClose={handleGoBack} onOpenSymbol={(sym) => navigateTo({ view: 'chart', symbol: sym }, { push: true })} />}
+                {currentView === 'assistant' && <ChatPage key={user.id} user={user} onOpenSymbol={(sym) => navigateTo({ view: 'chart', symbol: sym }, { push: true })} />}
 
                 {currentView === 'scanner' && <MorningScanner onSelectStock={handleSelectStock} />}
 

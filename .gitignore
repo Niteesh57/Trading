@@ -84,3 +84,15 @@ video
 !/frontend/tests/assistant-voice.test.mjs
 !/frontend/tests/assistant-chart-knowledge.test.mjs
 !/frontend/tests/assistant-stock-reports.test.mjs
+
+# Real environment files (examples stay tracked)
+.env.production
+**/.env.production
+*.env
+!*.env.example
+!.env.example
+!.env.production.example
+
+# Real Cloud Run env files (contain secrets)
+deploy/cloudrun.env*
+artifacts

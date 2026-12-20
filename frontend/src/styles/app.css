@@ -1,5 +1,5 @@
 ﻿/* ==========================================================================
-   Advanced Formula â€” the single global stylesheet.
+   Advanced Formula — the single global stylesheet.
    Tailwind v4 + design tokens. Components style themselves with utilities.
    Light ("white") is the default theme; [data-theme=dark] switches to black.
    ========================================================================== */
@@ -160,31 +160,42 @@
   --animate-flash-up: flash-up 0.9s ease-out;
   --animate-flash-down: flash-down 0.9s ease-out;
   --animate-shimmer: shimmer 1.6s linear infinite;
-  /* Sign-in hero: candles build up, a trend line draws across them, chips and glows drift. */
-  --animate-hero-candle: hero-candle 8s var(--ease-mac) infinite;
-  --animate-hero-line: hero-line 8s ease-in-out infinite;
-  --animate-hero-float: hero-float 7s ease-in-out infinite;
-  --animate-hero-drift: hero-drift 16s ease-in-out infinite alternate;
+  /* Sign-in hero: one price line draws itself, levels settle in, light flows along the line over a slow aurora. */
+  --animate-hero-draw: hero-draw 2.8s var(--ease-mac) both;
+  --animate-hero-flow: hero-flow 6s ease-in-out infinite backwards;
+  --animate-hero-rise: hero-rise 1.1s var(--ease-mac) both;
+  --animate-hero-level: hero-level 1.4s var(--ease-mac) both;
+  --animate-hero-aurora: hero-aurora 40s linear infinite;
+  --animate-hero-breathe: hero-breathe 9s ease-in-out infinite alternate;
+  --animate-hero-sheen: hero-sheen 7s ease-in-out infinite;
 
-  @keyframes hero-candle {
-    0% { transform: scaleY(0); opacity: 0; }
-    14% { transform: scaleY(1); opacity: 1; }
-    86% { transform: scaleY(1); opacity: 1; }
-    100% { transform: scaleY(1); opacity: 0; }
+  @keyframes hero-draw {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
   }
-  @keyframes hero-line {
-    0% { stroke-dashoffset: 1; opacity: 1; }
-    55% { stroke-dashoffset: 0; opacity: 1; }
-    88% { stroke-dashoffset: 0; opacity: 1; }
-    100% { stroke-dashoffset: 0; opacity: 0; }
+  @keyframes hero-flow {
+    0% { stroke-dashoffset: 1.25; opacity: 0; }
+    15%, 80% { opacity: 1; }
+    100% { stroke-dashoffset: 0.13; opacity: 0; }
   }
-  @keyframes hero-float {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-10px); }
+  @keyframes hero-rise {
+    from { opacity: 0; transform: translateY(0.6em); filter: blur(10px); }
+    to { opacity: 1; transform: none; filter: blur(0); }
   }
-  @keyframes hero-drift {
-    0% { transform: translate3d(0, 0, 0) scale(1); }
-    100% { transform: translate3d(8%, 6%, 0) scale(1.12); }
+  @keyframes hero-level {
+    from { opacity: 0; transform: scaleX(0); }
+    to { opacity: 1; transform: scaleX(1); }
+  }
+  @keyframes hero-aurora {
+    to { transform: rotate(1turn); }
+  }
+  @keyframes hero-breathe {
+    from { opacity: 0.55; transform: scale(1); }
+    to { opacity: 1; transform: scale(1.15); }
+  }
+  @keyframes hero-sheen {
+    0%, 55% { background-position: 120% 0; }
+    100% { background-position: -20% 0; }
   }
 
   @keyframes flash-up {
@@ -273,4 +284,43 @@
 }
 @utility scrollbar-none {
   scrollbar-width: none;
+}
+
+/* Moving highlight across status text such as “Analyzing…” in the Super Formula chat. */
+@layer utilities {
+  .text-shimmer {
+    background: linear-gradient(90deg, var(--muted-foreground) 0%, var(--muted-foreground) 40%, var(--foreground) 50%, var(--muted-foreground) 60%, var(--muted-foreground) 100%);
+    background-size: 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: var(--animate-shimmer);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .text-shimmer { animation: none; color: var(--muted-foreground); }
+  }
+}
+
+/* Sign-in hero colour fields (kept here because they mix theme colours). */
+@layer components {
+  .hero-aurora {
+    background: conic-gradient(from 0deg at 50% 50%,
+      color-mix(in oklch, var(--info) 34%, transparent),
+      color-mix(in oklch, var(--gain) 26%, transparent),
+      transparent 45%,
+      color-mix(in oklch, var(--info) 22%, transparent) 70%,
+      color-mix(in oklch, var(--info) 34%, transparent));
+  }
+  .hero-grid-fade {
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 60%, black 30%, transparent 80%);
+  }
+  .hero-sheen-text {
+    background: linear-gradient(100deg, var(--foreground) 40%, var(--info) 50%, var(--foreground) 60%) 120% 0 / 250% 100% no-repeat;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-sheen-text { background: none; color: var(--foreground); }
+  }
 }

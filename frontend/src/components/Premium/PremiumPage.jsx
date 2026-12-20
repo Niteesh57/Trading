@@ -47,7 +47,7 @@ function StrategyCard({ s, premium, onOpen, onPreview, result }) {
             ))}
         </div>
         <div className="text-[11px] text-muted-foreground">
-          From the course: {s.lessons.join(' · ')}
+          {s.origin === 'research' ? 'Based on' : 'From the course'}: {s.lessons.join(' · ')}
         </div>
       </CardContent>
       <CardFooter>
@@ -61,7 +61,7 @@ function StrategyCard({ s, premium, onOpen, onPreview, result }) {
               {result?.data?.rows.length ? (
                 <ul>
                   {result.data.rows.slice(0, 5).map((row) => (
-                    <li key={row.symbol}>{row.symbol} · {formatRankingPercent(row.net_return_pct)} net return · {row.trade_count} trades</li>
+                    <li key={row.symbol}>{row.symbol} · {row.score != null ? `momentum score ${row.score.toFixed(2)}` : `${formatRankingPercent(row.net_return_pct)} net return · ${row.trade_count} trades`}</li>
                   ))}
                 </ul>
               ) : <p>{result?.error ? 'Rankings unavailable' : result?.data ? 'No qualifying results published' : 'Loading rankings…'}</p>}

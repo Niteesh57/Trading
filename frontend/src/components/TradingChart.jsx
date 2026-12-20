@@ -134,8 +134,9 @@ export default function TradingChart({
 
   return (
     <Card className="min-w-0 overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <PeriodSelector value={currentPeriod} onChange={handlePeriod} restrictions={restrictions} />
+      {/* Phones: one row that scrolls sideways. Wider screens: wrap. */}
+      <div className="flex items-center gap-2 overflow-x-auto border-b px-3 py-2 [scrollbar-width:none] max-sm:*:shrink-0 sm:flex-wrap sm:overflow-visible">
+        <PeriodSelector value={currentPeriod} onChange={handlePeriod} restrictions={restrictions} className="max-sm:max-w-none max-sm:overflow-visible" />
         <IntervalSelector
           value={currentInterval}
           currentPeriod={currentPeriod}

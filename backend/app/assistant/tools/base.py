@@ -53,6 +53,9 @@ class ToolResult(BaseModel):
     source: str
     as_of: str
     notes: list[str] = Field(default_factory=list)
+    # Optional price chart for the card: {symbol, candles: [{time, open, high, low, close}], drawings: [...],
+    # lines: [{name, color, points: [{time, value}]}]}. The browser draws it; it is not sent back to the model.
+    chart: dict[str, Any] | None = None
 
 
 class ToolError(Exception):

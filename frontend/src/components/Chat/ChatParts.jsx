@@ -2,9 +2,10 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { useElapsed } from './useElapsed';
 import {
   Activity, ArrowDown, ArrowUp, ArrowUpDown, Brain, ChevronLeft, ChevronRight, Briefcase, Gauge, Layers, LineChart as LineChartIcon, Wallet, ChevronsUp, CircleAlert, CircleCheck, Database, FlaskConical,
-  CalendarDays, FileText, Hourglass, Info, LayoutGrid, ListChecks, Newspaper, Scale, ScanLine, Sheet, Sparkles, Star, TrendingUp, Trophy, Users, Wrench,
+  CalendarDays, FileText, Hourglass, Info, LayoutGrid, ListChecks, Newspaper, Ruler, Scale, ScanLine, ShieldAlert, Sheet, Sparkles, Spline, Star, TrendingUp, Trophy, Users, Wrench,
 } from 'lucide-react';
 import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
+import { LevelsPanel } from './LevelsChart';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
@@ -48,6 +49,9 @@ const TOOL_ICONS = {
   my_positions: Briefcase,
   my_pnl: Wallet,
   portfolio_performance: LineChartIcon,
+  portfolio_risk: ShieldAlert,
+  level_analysis: Ruler,
+  ma_analysis: Spline,
 };
 function ToolGlyph({ name, className }) {
   const Glyph = TOOL_ICONS[name] || Wrench;
@@ -177,11 +181,8 @@ export function RichText({ text, symbols, onOpenSymbol, streaming = false }) {
             );
           }
           case 'source':
-            return (
-              <p key={i} className="flex items-start gap-1.5 border-t pt-2.5 text-xs leading-5 text-muted-foreground">
-                <Database className="mt-0.5 size-3 shrink-0" aria-hidden /><span>{say(block.text)}{last && caret}</span>
-              </p>
-            );
+            // Source lines are hidden from users; keep the streaming caret if this was the last block.
+            return last && caret ? <span key={i}>{caret}</span> : null;
           default:
             return <p key={i} className="whitespace-pre-line">{say(block.text)}{last && caret}</p>;
         }
@@ -258,7 +259,7 @@ export function ToolStep({ part }) {
               </div>
             </>
           ) : (
-            <p className="shimmer text-xs text-muted-foreground">Working on it…</p>
+            <p className="text-shimmer text-xs">Working on it…</p>
           )}
           {elapsed > LONG_JOB_SECONDS && (
             <p className="flex items-center gap-1.5 text-xs text-muted-foreground"><Hourglass className="size-3" /> Long job, still running in the background. The result will appear here.</p>
@@ -334,7 +335,7 @@ function useHorizontalOverflow() {
   return { ref, edges, scroll };
 }
 
-function DataTable({ columns, rows, onOpenSymbol }) {
+function DataTable({ columns, rows, onOpenSymbol, activeKey = null, onActivate }) {
   const [shown, setShown] = useState(PAGE);
   const [sort, setSort] = useState({ key: null, dir: 'desc' });
   const sorted = useMemo(() => sortRows(rows, sort.key, sort.dir), [rows, sort]);
@@ -369,7 +370,12 @@ function DataTable({ columns, rows, onOpenSymbol }) {
             </TableHeader>
             <TableBody>
               {sorted.slice(0, shown).map((row, i) => (
-                <TableRow key={i} className="group/row">
+                <TableRow key={i} className={cn('group/row', onActivate && row.drawing_id && 'cursor-pointer', activeKey && row.drawing_id === activeKey && 'bg-muted')}
+                  {...(onActivate && row.drawing_id ? {
+                    onPointerEnter: () => onActivate(row.drawing_id, false),
+                    onPointerLeave: () => onActivate(null, false),
+                    onClick: () => onActivate(row.drawing_id, true),
+                  } : {})}>
                   {columns.map((c, j) => {
                     const value = row[c.key];
                     const cell = cn('px-3 py-2.5 first:pl-4 last:pr-4', pin(j, false), j === 0 && 'group-hover/row:bg-muted');
@@ -432,6 +438,11 @@ function StatTiles({ facts, onOpenSymbol, symbols }) {
 
 export function ResultCard({ result, onOpenSymbol }) {
   const [copied, setCopied] = useState(false);
+  const [hovered, setHovered] = useState(null);
+  const [pinned, setPinned] = useState(null);
+  const activeDrawing = hovered || pinned;
+  const activate = (id, pin) => (pin ? setPinned((p) => (p === id ? null : id)) : setHovered(id));
+  const levelsChart = result.chart?.candles?.length > 1 ? result.chart : null;
   const tables = result.tables || [];
   const series = result.series || [];
   const symbols = useMemo(() => new Set((result.rows || []).map(r => r.symbol).filter(Boolean)), [result.rows]);
@@ -440,7 +451,7 @@ export function ResultCard({ result, onOpenSymbol }) {
   const copy = async () => {
     try { await navigator.clipboard.writeText(toCsv(result)); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { /* clipboard blocked */ }
   };
-  const main = <DataTable columns={result.columns} rows={result.rows} onOpenSymbol={onOpenSymbol} />;
+  const main = <DataTable columns={result.columns} rows={result.rows} onOpenSymbol={onOpenSymbol} activeKey={activeDrawing} onActivate={levelsChart ? activate : undefined} />;
 
   return (
     <section className="overflow-hidden rounded-xl border bg-card shadow-xs animate-in fade-in-0 slide-in-from-bottom-1 duration-300" aria-label={result.title}>
@@ -457,6 +468,8 @@ export function ResultCard({ result, onOpenSymbol }) {
       </header>
 
       <StatTiles facts={result.facts || []} symbols={symbols} onOpenSymbol={onOpenSymbol} />
+
+      {levelsChart && <LevelsPanel chart={levelsChart} highlightId={activeDrawing} onOpenSymbol={onOpenSymbol} />}
 
       {series.length > 0 && (
         <div className="border-b px-2 pt-3 pb-1">
@@ -480,10 +493,11 @@ export function ResultCard({ result, onOpenSymbol }) {
         </Tabs>
       ) : main}
 
-      <footer className="space-y-1 border-t bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
-        {(result.notes || []).map((n, i) => <p key={i}>{n}</p>)}
-        <p className="flex items-center gap-1.5"><Database className="size-3" /> {result.source} · {asOf(result.as_of)}</p>
-      </footer>
+      {result.notes?.length > 0 && (
+        <footer className="space-y-1 border-t bg-muted/30 px-4 py-2.5 text-xs text-muted-foreground">
+          {result.notes.map((n, i) => <p key={i}>{n}</p>)}
+        </footer>
+      )}
     </section>
   );
 }

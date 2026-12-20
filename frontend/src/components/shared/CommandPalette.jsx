@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Activity, Briefcase, CalendarDays, Flame, LayoutGrid, Moon, Sun, Users } from 'lucide-react';
+import { Activity, Briefcase, CalendarDays, Flame, LayoutGrid, Moon, Sparkles, Sun, Users } from 'lucide-react';
 import {
   CommandDialog,
   CommandEmpty,
@@ -16,6 +16,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 const VIEWS = [
   { value: 'indices', label: 'Indices', icon: Activity },
   { value: 'scanner', label: 'Morning scanner', icon: Flame },
+  { value: 'assistant', label: 'Super Formula', icon: Sparkles },
   { value: 'calendar', label: 'Events & news', icon: CalendarDays },
   { value: 'universe', label: 'Universe', icon: LayoutGrid },
   { value: 'investors', label: 'Investor profiles', icon: Users },

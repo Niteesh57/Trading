@@ -11,11 +11,13 @@ import { useVoice } from './useVoice';
 import VoiceOrb from './VoiceOrb';
 import VoiceSettings from './VoiceSettings';
 import { WorkspaceGuide } from './WorkspaceGuide';
+import { OPEN_ASSISTANT_EVENT } from './openAssistant';
 import { useWorkspaceGuide } from './useWorkspaceGuide';
 
 function Reply({ turn, onPlay, canPlay, busy }) {
   const [expanded, setExpanded] = useState(false);
-  const evidence = (turn.evidence || []).filter(item => item?.text?.trim() || (item?.source?.trim() && /^https?:\/\//i.test(item.url || '')));
+  // Sources are hidden from users, so evidence is not listed.
+  const evidence = [];
   const results = (turn.results || []).map((r, i) => ({ ...r, action: turn.actions?.[i] })).filter(r =>
     r.text?.trim() && !(r.ok && r.action?.kind === 'navigate') && r.text.trim() !== turn.reply?.trim());
   const count = evidence.length + results.length;
@@ -102,8 +104,19 @@ export default function MarketAssistant({ app }) {
       setOpen(true);
       if (!voiceDock) loadHistory();
     };
+    // Super Tools > Super Assistant (sidebar) opens the panel over the current page
+    const openFromApp = () => {
+      transcriptVisible.current = true;
+      setSettings(false);
+      setOpen(true);
+      if (!voiceDock) loadHistory();
+    };
     window.addEventListener('keydown', shortcut);
-    return () => window.removeEventListener('keydown', shortcut);
+    window.addEventListener(OPEN_ASSISTANT_EVENT, openFromApp);
+    return () => {
+      window.removeEventListener('keydown', shortcut);
+      window.removeEventListener(OPEN_ASSISTANT_EVENT, openFromApp);
+    };
   }, [loadHistory, voiceDock, settings]);
 
   function changeOpen(value) {
@@ -188,12 +201,6 @@ export default function MarketAssistant({ app }) {
       <WorkspaceGuide target={guide.target} />
       {voiceDock && <VoiceOrb hidden={open} voice={voice} busy={busy} error={voice.error || chat.error} status={chat.status}
         onRestart={startTalk} onTranscript={() => changeOpen(true)} onSettings={openSettings} onEnd={endTalk} />}
-      {!voiceDock && (
-        <Button aria-label="Open market assistant" size="sm" className="fixed right-4 bottom-20 z-50 rounded-full shadow-float lg:bottom-4"
-          onClick={() => (app.openChat ? app.openChat() : changeOpen(true))}>
-          <AudioLines /><span>Assistant</span>
-        </Button>
-      )}
       <SheetContent data-assistant-transcript className="h-dvh w-full gap-0 data-[state=closed]:pointer-events-none sm:w-[28rem]" onInteractOutside={e => { if (desktop) e.preventDefault(); }}>
         <SheetHeader className="shrink-0 border-b pb-4 pr-12">
           <div className="flex items-center justify-between gap-2">

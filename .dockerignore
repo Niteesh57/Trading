@@ -79,3 +79,7 @@ artifacts/
 .commandcode/
 .kiro/
 .claude/
+
+# Real env files with other names
+*.env
+deploy/

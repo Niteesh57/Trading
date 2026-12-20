@@ -16,6 +16,7 @@ from .routers.scanner_router import router as scanner_router
 from .routers.auth_router import router as auth_router
 from .routers.indicator_router import router as indicator_router
 from .routers.watchlist_router import router as watchlist_router
+from .routers.drawings_router import router as drawings_router
 from .routers.portfolio_router import router as portfolio_router
 from .routers.strategy_router import router as strategy_router
 from .routers.admin_router import router as admin_router
@@ -66,6 +67,7 @@ app.include_router(strategy_router)
 app.include_router(admin_router)
 app.include_router(premium_router)
 app.include_router(watchlist_router)
+app.include_router(drawings_router)
 app.include_router(portfolio_router)
 app.include_router(stocks_router)
 app.include_router(ticker_router)
