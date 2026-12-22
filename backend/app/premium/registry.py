@@ -10,6 +10,10 @@ from dataclasses import fields
 from typing import Any, Dict, List, Optional
 
 from .p2 import P2Params
+from .p4 import P4Params
+from .p5 import P5Params
+from .p6 import P6Params
+from .p7 import P7Params
 from .smz import SmzParams
 
 INTERVAL_ORDER = ["1s", "2s", "3s", "5s", "15s", "30s", "1m", "2m", "3m", "5m", "15m", "30m", "1h", "4h", "1d", "1wk", "1mo"]
@@ -92,6 +96,41 @@ P2_SCHEMA: List[Dict[str, Any]] = [
     _f("max_hold_bars", "Time stop (bars, 0 = off)", "Exit", "int", None, min=0, max=500),
 ] + _bx_fields() + _risk_fields()
 
+P4_SCHEMA: List[Dict[str, Any]] = [
+    _f("max_from_high", "Max % below 52-week high", "Trend template", "number", "Minervini: within 25% of the 52-week high.", min=5, max=50, step=1),
+    _f("min_above_low", "Min % above 52-week low", "Trend template", "number", "Minervini: at least 30% above the 52-week low.", min=0, max=200, step=5),
+    _f("base_bars", "Base length (bars)", "Base", "int", "Bars before the breakout that form the base.", min=5, max=100),
+    _f("max_depth", "Max base depth %", "Base", "number", "High-to-low range of the base. Tight bases are the point of the setup.", min=3, max=40, step=1),
+    _f("require_dry_up", "Volume dry-up in the base", "Base", "select", "Base volume below its 50-bar average.", options=["on", "off"]),
+    _f("vol_mult", "Breakout volume (x 50-bar average)", "Entry", "number", "O'Neil: at least 40-50% above average.", min=1, max=5, step=0.1),
+    _f("max_stop_pct", "Max stop %", "Exit", "number", "Stop at the base low, never more than this below the entry (Minervini: 7-8%).", min=2, max=25, step=0.5),
+    _f("exit_len", "Exit average (bars)", "Exit", "int", "Sell on a close below this average.", min=10, max=200),
+] + _risk_fields()
+
+P5_SCHEMA: List[Dict[str, Any]] = [
+    _f("trend_len", "Trend average (bars)", "Entry", "int", "Connors: only buy above the 200-day average.", min=50, max=400),
+    _f("rsi_len", "RSI length", "Entry", "int", "Connors uses a 2-bar RSI.", min=2, max=14),
+    _f("rsi_entry", "Buy below RSI", "Entry", "number", "Connors: below 10 (lower is rarer and stronger).", min=1, max=40, step=1),
+    _f("exit_len", "Exit average (bars)", "Exit", "int", "Sell on the first close above this average.", min=2, max=20),
+    _f("max_hold_bars", "Time stop (bars, 0 = off)", "Exit", "int", None, min=0, max=60),
+    _f("stop_mode", "Price stop", "Exit", "select", "none: Connors' rules (the ATR distance only sizes the trade). atr: also sell if price falls that far.", options=["none", "atr"]),
+    _f("stop_atr", "Stop distance (ATR)", "Exit", "number", "Risk unit, and the stop when the price stop is on.", min=0.5, max=10, step=0.5),
+] + _risk_fields()
+
+P6_SCHEMA: List[Dict[str, Any]] = [
+    _f("min_score", "Buy at score", "Momentum", "number", "Volatility-adjusted 6- and 12-month return, reviewed each month end.", min=0, max=5, step=0.1),
+    _f("exit_score", "Sell below score", "Momentum", "number", "Kept below the buy level so holdings are not traded every month.", min=-2, max=5, step=0.1),
+    _f("stop_mode", "Price stop", "Exit", "select", "none: the published method (the ATR distance only sizes the trade). atr: also sell if price falls that far.", options=["none", "atr"]),
+    _f("stop_atr", "Stop distance (ATR)", "Exit", "number", None, min=0.5, max=10, step=0.5),
+] + _risk_fields()
+
+P7_SCHEMA: List[Dict[str, Any]] = [
+    _f("st_len", "Supertrend ATR length", "Supertrend", "int", "Common setting 10.", min=3, max=50),
+    _f("st_mult", "Supertrend multiplier", "Supertrend", "number", "Common setting 3. Higher = fewer, longer trades.", min=1, max=6, step=0.5),
+    _f("trend_filter", "200-bar trend filter", "Filter", "select", "Only buy while price is above its long average.", options=["on", "off"]),
+    _f("filter_len", "Filter average (bars)", "Filter", "int", None, min=50, max=400),
+] + _risk_fields()
+
 STRATEGIES: Dict[str, Dict[str, Any]] = {
     "p1": {
         "id": "p1", "name": "THT Smart Money Zone", "cls": SmzParams, "schema": P1_SCHEMA, "needs_volume": False,
@@ -103,6 +142,26 @@ STRATEGIES: Dict[str, Dict[str, Any]] = {
         "summary": "Buy the point of control after a pullback, or a close above a thick volume block into thin volume. Stop below the block, target the next thick block across the air pocket. Long only.",
         "lessons": ["02 Core Training: Volume Profile"],
     },
+    "p4": {
+        "id": "p4", "origin": "research", "intervals": ("1d",), "name": "52-Week-High Momentum Breakout", "cls": P4Params, "schema": P4_SCHEMA, "needs_volume": False,
+        "summary": "A stock in a confirmed uptrend near its 52-week high breaks out of a tight, quiet base on strong volume. Stop at the base low (at most 8%), sell on a close below the 50-day average. Long only.",
+        "lessons": ["Minervini trend template", "George & Hwang: 52-week high", "O'Neil base breakout"],
+    },
+    "p5": {
+        "id": "p5", "origin": "research", "intervals": ("1d",), "name": "RSI(2) Pullback", "cls": P5Params, "schema": P5_SCHEMA, "needs_volume": False,
+        "summary": "Buy a sharp 2-day dip (RSI(2) below 5) while price is above its 200-day average; sell on the first close above the 5-day average. Wins often, with small gains. Long only.",
+        "lessons": ["Connors & Alvarez: Short Term Trading Strategies That Work"],
+    },
+    "p6": {
+        "id": "p6", "origin": "research", "intervals": ("1d", "1wk"), "name": "Momentum Leaders", "cls": P6Params, "schema": P6_SCHEMA, "needs_volume": False,
+        "summary": "Hold stocks with strong volatility-adjusted 6- and 12-month momentum, reviewed at each month end, as in the NSE Nifty200 Momentum 30 index. The rankings list shows the current leaders. Long only.",
+        "lessons": ["Jegadeesh & Titman: momentum", "NSE Nifty200 Momentum 30 method"],
+    },
+    "p7": {
+        "id": "p7", "origin": "research", "intervals": ("1d", "1wk"), "name": "Supertrend Trend Following", "cls": P7Params, "schema": P7_SCHEMA, "needs_volume": False,
+        "summary": "Stay long while the Supertrend is up and price is above its 200-day average; step aside on a close below the Supertrend. Works on indices such as Nifty 50 and the S&P 500. Long only.",
+        "lessons": ["Supertrend (Seban)", "Faber: 200-day timing", "AQR: a century of trend following"],
+    },
 }
 
 
@@ -112,12 +171,23 @@ def defaults_for(strategy: str, interval: str) -> Dict[str, Any]:
     return {s["key"]: getattr(base, s["key"]) for s in STRATEGIES[strategy]["schema"]}
 
 
+def supported_intervals(strategy: str) -> set:
+    return set(STRATEGIES[strategy].get("intervals") or SUPPORTED)
+
+
+def unsupported_reason(strategy: str, interval: str) -> str:
+    if interval in SUPPORTED and interval not in supported_intervals(strategy):
+        return "This strategy's published rules use daily bars (and weekly where shown); intraday bars are not supported."
+    return UNSUPPORTED_REASON.get(interval, "Not supported.")
+
+
 def timeframe_support(strategy: str) -> List[Dict[str, Any]]:
     """Every chart interval with whether this strategy supports it and why not."""
     rows = []
+    allowed = supported_intervals(strategy)
     for iv in INTERVAL_ORDER:
-        ok = iv in SUPPORTED
-        rows.append({"id": iv, "supported": ok, "note": INTERVAL_NOTES.get(iv) if ok else UNSUPPORTED_REASON.get(iv, "Not supported.")})
+        ok = iv in allowed
+        rows.append({"id": iv, "supported": ok, "note": INTERVAL_NOTES.get(iv) if ok else unsupported_reason(strategy, iv)})
     return rows
 
 
@@ -125,6 +195,7 @@ def describe(strategy: str) -> Dict[str, Any]:
     s = STRATEGIES[strategy]
     return {
         "id": s["id"], "name": s["name"], "summary": s["summary"], "lessons": s["lessons"], "needs_volume": s["needs_volume"],
+        "origin": s.get("origin", "course"),
         "settings": s["schema"], "defaults": {iv: defaults_for(strategy, iv) for iv in ("1h", "4h", "1d", "1wk")},
         "timeframes": timeframe_support(strategy),
     }

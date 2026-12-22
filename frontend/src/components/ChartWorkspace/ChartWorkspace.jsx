@@ -21,6 +21,14 @@ import CompareControl from '@/components/chart/CompareControl';
 import { mergeQuote, useLiveQuote } from '@/services/liveQuotes';
 import { formatCurrency, formatLegendDate, formatPercent } from '@/utils/formatters';
 import ChartSidePanel, { createCrosshairStore } from './ChartSidePanel';
+import { useChartDrawings } from '@/components/chart/drawings/useChartDrawings';
+import { DrawingToolbar, SelectedDrawingBar } from '@/components/chart/drawings/DrawingToolbar';
+import { queueChatPrompt } from '@/components/Chat/pendingPrompt';
+import { toast } from '@/components/ui/sonner';
+import { describeDrawings } from '@/lib/drawings';
+
+const MAGNET_KEY = 'af_chart_magnet';
+const TOOL_KEYS = { KeyH: 'hline', KeyT: 'trend', KeyR: 'ray', KeyF: 'fib', KeyZ: 'rect' };
 
 function useBrowserFullscreen() {
   const [active, setActive] = useState(() => typeof document !== 'undefined' && Boolean(document.fullscreenElement));
@@ -67,6 +75,61 @@ export default function ChartWorkspace({
   const [focusRequest, setFocusRequest] = useState(null);
   const fullscreen = useBrowserFullscreen();
   const liveConnected = useLiveStreamStatus(isMarketOpen);
+
+  /* ── drawings: saved per user and symbol ── */
+  const { drawings, setDrawings, undo: undoDrawings, canUndo, status: drawingStatus } = useChartDrawings(symbol);
+  const [drawTool, setDrawTool] = useState('cursor');
+  const [selectedDrawingId, setSelectedDrawingId] = useState(null);
+  const [magnet, setMagnet] = useState(() => {
+    try {
+      return localStorage.getItem(MAGNET_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    setSelectedDrawingId(null);
+    setDrawTool('cursor');
+  }, [symbol]);
+  useEffect(() => {
+    const onKey = (e) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      const tool = TOOL_KEYS[e.code];
+      if (!tool) return;
+      e.preventDefault();
+      setDrawTool(tool);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  const selectedDrawing = drawings.find((d) => d.id === selectedDrawingId) || null;
+  const allHidden = drawings.length > 0 && drawings.every((d) => d.hidden);
+  const toggleMagnet = (on) => {
+    setMagnet(on);
+    try {
+      localStorage.setItem(MAGNET_KEY, on ? '1' : '0');
+    } catch {
+      // storage blocked
+    }
+  };
+  const updateSelected = (patch) =>
+    setDrawings((list) => list.map((d) => (d.id === selectedDrawingId ? Object.fromEntries(Object.entries({ ...d, ...patch }).filter(([, v]) => v !== undefined)) : d)));
+  const deleteSelected = () => {
+    setDrawings((list) => list.filter((d) => d.id !== selectedDrawingId));
+    setSelectedDrawingId(null);
+  };
+  const clearDrawings = () => {
+    const n = drawings.length;
+    setDrawings([]);
+    setSelectedDrawingId(null);
+    toast(`Removed ${n} drawing${n === 1 ? '' : 's'} from ${symbol}`, { action: { label: 'Undo', onClick: undoDrawings } });
+  };
+  const askAiAboutLevels = () => {
+    queueChatPrompt(drawings.some((d) => !d.hidden)
+      ? `Test the levels and lines I drew on ${symbol}: which ones are working? Also find its support, resistance and chart patterns.`
+      : `Find support and resistance levels, trend lines and chart patterns for ${symbol}.`);
+    onChangeView?.('assistant');
+  };
 
   const tick = useLiveQuote(symbol);
   const quote = useMemo(() => mergeQuote(overview, tick), [overview, tick]);
@@ -137,6 +200,7 @@ export default function ChartWorkspace({
         bar && `${hover?.ohlc ? 'Candle at the crosshair' : 'Last candle'} (${formatLegendDate(hover?.ohlc ? hover.time : bar.time)}). Open ${bar.open}, high ${bar.high}, low ${bar.low}, close ${bar.close}.`,
         'Visible indicators (' + (chart.instances.filter(i => i.visible !== false).map(i => i.id).join(', ') || 'none') + ').',
         strategyDef && 'The active strategy is ' + strategyDef.name + '.',
+        drawings.length > 0 && 'Drawings on the chart: ' + describeDrawings(drawings).join('; ') + '.',
         stats && `Simulated return ${formatPercent(stats.netProfitPct)}, maximum drawdown ${formatPercent(stats.maxDrawdownPct, false)} across ${stats.trades} trades.`,
       ].filter(Boolean).join(' ');
     },
@@ -240,7 +304,25 @@ export default function ChartWorkspace({
       {restrictions && <RestrictionNotice restrictions={restrictions} className="shrink-0 border-b px-3 py-1.5" />}
 
       <div className="flex min-h-0 flex-1">
+        <DrawingToolbar
+          tool={drawTool}
+          onTool={(t) => {
+            setDrawTool(t);
+            if (t !== 'cursor') setSelectedDrawingId(null);
+          }}
+          magnet={magnet}
+          onMagnet={toggleMagnet}
+          allHidden={allHidden}
+          onToggleHidden={() => setDrawings((list) => list.map((d) => ({ ...d, hidden: !allHidden || undefined })))}
+          canUndo={canUndo}
+          onUndo={undoDrawings}
+          count={drawings.length}
+          onClear={clearDrawings}
+          onAskAi={askAiAboutLevels}
+          status={drawingStatus}
+        />
         <main className="relative min-w-0 flex-1 overflow-hidden">
+          <SelectedDrawingBar drawing={selectedDrawing} onChange={updateSelected} onDelete={deleteSelected} onClose={() => setSelectedDrawingId(null)} />
           <ChartCanvas
             ref={canvasRef}
             className="absolute inset-0"
@@ -263,6 +345,15 @@ export default function ChartWorkspace({
             onRemoveIndicator={actions.removeIndicator}
             onChangeParams={actions.updateIndicatorParams}
             onCrosshair={crosshairStore.set}
+            drawings={drawings}
+            drawingsEditable
+            drawingTool={drawTool}
+            magnet={magnet}
+            selectedDrawingId={selectedDrawingId}
+            onSelectDrawing={setSelectedDrawingId}
+            onDrawingsChange={setDrawings}
+            onDrawingToolDone={() => setDrawTool('cursor')}
+            onDrawingsUndo={undoDrawings}
             overlay={
               !hasCandles ? (
                 <div className="absolute inset-0 z-20 p-4">

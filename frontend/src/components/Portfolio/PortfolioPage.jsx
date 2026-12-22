@@ -57,10 +57,10 @@ function TradeForm({ value, onChange, idPrefix, inDialog = false }) {
       <label className={field} htmlFor={`${idPrefix}-fees`}>Fees
         <Input id={`${idPrefix}-fees`} type="number" min="0" step="any" inputMode="decimal" value={value.fees} onChange={set('fees')} />
       </label>
-      <label className={field} htmlFor={`${idPrefix}-date`}>Date
+      <label className={cn(field, 'max-sm:col-span-2')} htmlFor={`${idPrefix}-date`}>Date
         <Input id={`${idPrefix}-date`} type="date" value={value.traded_at} onChange={set('traded_at')} />
       </label>
-      <label className={field} htmlFor={`${idPrefix}-note`}>Note
+      <label className={cn(field, 'max-sm:col-span-2')} htmlFor={`${idPrefix}-note`}>Note
         <Input id={`${idPrefix}-note`} value={value.note} onChange={set('note')} placeholder="Optional" />
       </label>
     </div>
@@ -77,9 +77,10 @@ function Totals({ totals, missing }) {
   ];
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-5">
-        {tiles.map(({ label, value, signed }) => (
-          <div key={label} className="flex flex-col gap-0.5 bg-card px-4 py-3">
+      {/* Five tiles with no empty cell: 1 + 2 + 2 on phones, 3 + 2 on tablets, one row on desktop. */}
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-6 lg:grid-cols-5">
+        {tiles.map(({ label, value, signed }, i) => (
+          <div key={label} className={cn('flex flex-col gap-0.5 bg-card px-4 py-3 lg:col-span-1', i === 0 && 'max-sm:col-span-2', i < 3 ? 'sm:col-span-2' : 'sm:col-span-3')}>
             <span className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">{label}</span>
             <span className="text-base font-semibold tabular-nums">{signed ? <Signed value={value} /> : money(value)}</span>
           </div>

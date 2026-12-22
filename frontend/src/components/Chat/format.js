@@ -13,7 +13,9 @@ export function formatCell(value, column) {
 }
 
 /** Columns whose sign should be coloured. */
-export const isSigned = (column) => column.unit === '%' && column.key !== 'rsi';
+// Rates and weights are percentages without a direction: no sign and no gain/loss colour.
+const UNSIGNED = new Set(['rsi', 'hold_rate', 'win_rate', 'weight_pct', 'volatility_pct']);
+export const isSigned = (column) => column.unit === '%' && !UNSIGNED.has(column.key);
 
 export function toCsv(result) {
   const quote = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;

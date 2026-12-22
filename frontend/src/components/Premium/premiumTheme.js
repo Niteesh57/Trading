@@ -27,4 +27,14 @@ export const EXIT_LABELS = {
   regime_end: 'Flip',
   open_at_end: 'Open',
   time: 'Time',
+  average_exit: 'Exit',
+  trend_exit: 'Trend',
+  momentum_exit: 'Review',
 };
+
+/** Overlay lines of the rule-based strategies (P4-P7): colour for the chart and the matching swatch class for the key. */
+export function ruleLineStyle(name, index, p) {
+  if (name === 'Supertrend') return { color: p.up, swatch: 'bg-gain' };
+  const n = (index % 5) + 1;
+  return { color: p.series[n - 1], swatch: ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4', 'bg-chart-5'][n - 1] };
+}

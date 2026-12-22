@@ -72,3 +72,30 @@ Removing them from the file does not remove them from history, so treat them as 
 4. **Assistant:** revoke the old key in the model provider's console and create a new one.
 5. Delete old images that contain the values from Artifact Registry (and locally with `docker image prune`).
 6. Optional: rewrite git history (for example with `git filter-repo`) and force-push. Everyone with a clone has to re-clone, and the keys must still be rotated, because the old values may already have been copied.
+
+## Production checklist
+
+The template is `.env.production.example`. It has placeholders only, with required and optional settings marked.
+
+1. **Rotate the leaked keys first.** See "Rotating the old secrets" above. Do not reuse any old value.
+2. **Fill in the values:**
+   - **docker compose:** `Copy-Item .env.production.example backend/.env` on the server, then replace every `<...>`.
+   - **Cloud Run:**
+     - Set the non-secret values as service variables.
+     - Put the secrets in Secret Manager and reference them from the service: `DATABASE_URL`, `JWT_SECRET_KEY`, `FINNHUB_API_KEY` and `ASSISTANT_API_KEY`.
+     - `ASSISTANT_BASE_URL` can be a plain variable unless it contains a token.
+3. **Check the production-only values:**
+   - `ASSISTANT_DEMO=0`
+   - `CORS_ORIGINS` is your real https domain, not `*`
+   - `DB_MODE=supabase` with the production `DATABASE_URL`
+4. **Restart:** `docker compose up -d` (it recreates the containers with the new values), or deploy a new Cloud Run revision.
+5. **Health:**
+   - `curl http://localhost:8080/api/health`, or the Cloud Run URL plus `/api/health`.
+   - `docker compose ps` should show both services as healthy.
+6. **Run the worker once:**
+   - `docker compose run --rm worker python -m worker run-once --limit 50`, then `docker compose exec worker python -m worker status`.
+   - When that looks right, the scheduled nightly run takes over.
+7. **Smoke test:**
+   - Sign in.
+   - Ask the assistant one question and check that the card shows a real source, not "Demo data".
+   - Run one backtest.

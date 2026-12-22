@@ -9,6 +9,7 @@ from ..db.schema import premium_ranking_runs as runs, premium_stock_rankings as 
 INTERVAL = "1d"
 WINDOW_START = date(2022, 1, 1)
 MAX_RANKS = 50
+SCORE_RANKED = {"p6"}  # lists of current leaders: ordered by today's score, past trades shown for context
 
 
 def score_trades(trades, days, start, split):
@@ -49,9 +50,12 @@ def assess_trades(trades, days, start, split):
 
 def ranked_rows(candidates):
     for strategy, rows in candidates.items():
-        order = sorted(rows, key=lambda r: (-r["net_return_pct"], -r["trade_count"], r["symbol"]))
+        if strategy in SCORE_RANKED:
+            order = sorted(rows, key=lambda r: (-(r.get("score") or 0.0), r["symbol"]))
+        else:
+            order = sorted(rows, key=lambda r: (-r["net_return_pct"], -r["trade_count"], r["symbol"]))
         for rank, row in enumerate(order[:MAX_RANKS], 1):
-            yield {**row, "strategy": strategy, "rank": rank}
+            yield {"score": None, **row, "strategy": strategy, "rank": rank}
 
 
 def publish(engine, run, rows, failed_symbols):

@@ -113,5 +113,5 @@ export function nearestValidCombo(combined, current) {
 /** Human readable reason for a disabled option, e.g. "VWAP works on intraday intervals only". */
 export function disabledReason(combined) {
   if (!combined?.notes?.length) return 'Not supported by an applied indicator or strategy';
-  return combined.notes.map((n) => `${n.by}: ${n.text}`).join(' Â· ');
+  return combined.notes.map((n) => `${n.by}: ${n.text}`).join(' · ');
 }

@@ -1,6 +1,7 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AudioLines,
   BarChart2,
   Building2,
   CalendarDays,
@@ -21,6 +22,7 @@ import { Input, Skeleton } from '@/components/ui/misc';
 import { Hint } from '@/components/shared/Hint';
 import IndexVectorLogo from './Indices/IndexVectorLogo';
 import InvestorAvatar from './Investors/InvestorAvatar';
+import { openSuperAssistant } from './Assistant/openAssistant';
 
 const INDICES = [
   { id: 'SP500', name: 'S&P 500', symbol: 'SPX', desc: '500 US large caps' },
@@ -32,9 +34,9 @@ const INDICES = [
 
 const TIERS = [
   { code: 'MEGA', label: 'Mega cap', range: '> $200B', icon: Crown },
-  { code: 'LARGE', label: 'Large cap', range: '$10B â€“ $200B', icon: Building2 },
-  { code: 'MID', label: 'Mid cap', range: '$2B â€“ $10B', icon: BarChart2 },
-  { code: 'SMALL', label: 'Small cap', range: '$300M â€“ $2B', icon: TrendingUp },
+  { code: 'LARGE', label: 'Large cap', range: '$10B – $200B', icon: Building2 },
+  { code: 'MID', label: 'Mid cap', range: '$2B – $10B', icon: BarChart2 },
+  { code: 'SMALL', label: 'Small cap', range: '$300M – $2B', icon: TrendingUp },
   { code: 'MICRO', label: 'Micro cap', range: '< $300M', icon: Activity },
 ];
 
@@ -64,9 +66,12 @@ function SectionLabel({ children, action }) {
   );
 }
 
-function NavRow({ active, onClick, icon, title, subtitle, trailing, className }) {
+const DOUBLE_CLICK_MS = 250;
+
+function NavRow({ active, onClick, icon, title, subtitle, trailing, className, ...rest }) {
   return (
     <button
+      {...rest}
       type="button"
       onClick={onClick}
       aria-current={active ? 'true' : undefined}
@@ -113,7 +118,24 @@ function WatchlistSidebar({
   universeStocks = [],
   currentView = 'indices',
   onOpenCalendarView,
-  onOpenScannerView,}) {
+  onOpenScannerView,
+  onChangeView,}) {
+  // One click opens the Super Formula chat page; a quick double-click opens the side panel instead.
+  const superClick = useRef(null);
+  useEffect(() => () => clearTimeout(superClick.current), []);
+  const handleSuperAssistant = useCallback(() => {
+    if (superClick.current) {
+      clearTimeout(superClick.current);
+      superClick.current = null;
+      openSuperAssistant();
+      return;
+    }
+    superClick.current = setTimeout(() => {
+      superClick.current = null;
+      onChangeView?.('assistant');
+    }, DOUBLE_CLICK_MS);
+  }, [onChangeView]);
+
   const [investors, setInvestors] = useState([]);
   const [investorsTotal, setInvestorsTotal] = useState(0);
   const [loadingInvestors, setLoadingInvestors] = useState(false);
@@ -291,7 +313,7 @@ function WatchlistSidebar({
                 </button>
               }
             >
-              Profiles {investorsTotal ? `Â· ${investorsTotal.toLocaleString()}` : ''}
+              Profiles {investorsTotal ? `· ${investorsTotal.toLocaleString()}` : ''}
             </SectionLabel>
             <div className="relative mb-2 px-1">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 size-3.5 -translate-y-1/2 text-muted-foreground" />
@@ -334,10 +356,26 @@ function WatchlistSidebar({
                   />
                 ))
               )}
-              {loadingMore && <p className="py-2 text-center text-[11px] text-muted-foreground">Loading moreâ€¦</p>}
+              {loadingMore && <p className="py-2 text-center text-[11px] text-muted-foreground">Loading more…</p>}
             </div>
           </>
         )}
+      </div>
+
+      <div className="shrink-0 border-t px-2 pb-2">
+        <SectionLabel>Super tools</SectionLabel>
+        <Hint
+          side="right"
+          label="Super Assistant"
+          body="Click to open the full chat page. Double-click to open it as a side panel next to the page you're on. Shortcut: Ctrl+Shift+Space."
+        >
+          <NavRow
+            onClick={handleSuperAssistant}
+            icon={<IconTile icon={AudioLines} />}
+            title="Super Assistant"
+            subtitle="Double-click for side panel"
+          />
+        </Hint>
       </div>
 
       {currentView === 'ticker' && (
@@ -347,7 +385,7 @@ function WatchlistSidebar({
             <Hint id="indicators" asChild>
               <Button variant="outline" size="xs" onClick={onOpenIndicatorModal}>
                 <SlidersHorizontal />
-                Indicators{activeIndicatorsCount ? ` Â· ${activeIndicatorsCount}` : ''}
+                Indicators{activeIndicatorsCount ? ` · ${activeIndicatorsCount}` : ''}
               </Button>
             </Hint>
           </div>
@@ -376,7 +414,7 @@ function Signal({ label, hint, body, value, tone }) {
           {label}
         </Hint>
       </span>
-      <span className={cn('font-mono text-xs font-medium', tone)}>{value ?? 'â€”'}</span>
+      <span className={cn('font-mono text-xs font-medium', tone)}>{value ?? '—'}</span>
     </div>
   );
 }

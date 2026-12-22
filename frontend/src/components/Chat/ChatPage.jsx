@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity, ArrowUp, Check, ChevronsUp, CircleAlert, Copy, FlaskConical, ListChecks, Mic, MicOff, PenLine, RotateCcw,
-  Layers, LayoutGrid, Sparkles, Square, Star, TrendingUp, Volume2, VolumeX, Wallet, X,
+  History, Layers, LayoutGrid, Sparkles, Square, Star, TrendingUp, Volume2, VolumeX, Wallet, X,
 } from 'lucide-react';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
 import { Button } from '@/components/ui/button';
@@ -13,13 +13,17 @@ import { Message, MessageAvatar, MessageContent, MessageFooter } from '@/compone
 import {
   MessageScroller, MessageScrollerButton, MessageScrollerContent, MessageScrollerItem, MessageScrollerProvider, MessageScrollerViewport,
 } from '@/components/ui/message-scroller';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { Trace } from '@/components/ui/trace';
 import { useVoice } from '@/components/Assistant/useVoice';
 import { cn } from '@/lib/utils';
 import { messageText } from './chatEvents';
 import { clock, followUps, STARTERS, symbolsIn } from './format';
-import { ReasoningStep, ResultCard, RichText, SourcesList, Suggestions, ToolStep } from './ChatParts';
+import { ChatSidebar, ChatSidebarRail } from './ChatSidebar';
+import { phaseOf, StatusWords } from './StatusWords';
+import { ReasoningStep, ResultCard, RichText, Suggestions, ToolStep } from './ChatParts';
+import { takeChatPrompt } from './pendingPrompt';
 import { useElapsed } from './useElapsed';
 import { useChatStream } from './useChatStream';
 
@@ -28,8 +32,10 @@ const STARTER_ICONS = {
   sectors: LayoutGrid, scan: TrendingUp, watchlist: Star, pnl: Wallet, options: Layers, macd: Activity,
 };
 
+const COLLAPSED_KEY = 'af-chat:sidebar-collapsed';
+
 /** One column shared by the conversation and the prompt box: wide on big screens, with modest side padding. */
-const COLUMN = 'mx-auto w-full max-w-[96rem] px-4 sm:px-6 lg:px-8 2xl:px-12';
+const COLUMN = 'mx-auto w-full max-w-[110rem] px-3 sm:px-4 lg:px-6';
 
 /** Groups consecutive reasoning/tool parts so they render as one Trace, with each tool's result card under its line. */
 function groupParts(parts) {
@@ -80,7 +86,7 @@ function AssistantMessage({ message, isLast, busy, onOpenSymbol, onRetry, onPick
           );
         })}
 
-        {streaming && (!message.parts.length || working) && <WorkingLine startedAt={startedAt} first={!message.parts.length} />}
+        {streaming && (!message.parts.length || working) && <WorkingLine startedAt={startedAt} phase={phaseOf(message)} />}
 
         {(message.status === 'error' || message.status === 'stopped') && (
           <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2.5 text-sm" role="alert">
@@ -89,8 +95,6 @@ function AssistantMessage({ message, isLast, busy, onOpenSymbol, onRetry, onPick
             {isLast && <Button type="button" variant="outline" size="xs" onClick={onRetry}><RotateCcw /> Retry</Button>}
           </div>
         )}
-
-        {message.status === 'done' && <SourcesList parts={message.parts} />}
 
         {message.status === 'done' && text && (
           <MessageFooter className="-ml-2 gap-0.5 px-0">
@@ -105,12 +109,12 @@ function AssistantMessage({ message, isLast, busy, onOpenSymbol, onRetry, onPick
   );
 }
 
-function WorkingLine({ startedAt, first }) {
+function WorkingLine({ startedAt, phase }) {
   const elapsed = useElapsed(startedAt || null, true);
   return (
-    <div className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+    <div className="flex items-center gap-2 text-sm text-muted-foreground">
       <Spinner />
-      <span className="shimmer">{first ? 'Thinking…' : 'Working…'}</span>
+      <StatusWords phase={phase} />
       {startedAt && <span className="tabular-nums text-muted-foreground/70">{clock(elapsed)}</span>}
     </div>
   );
@@ -118,7 +122,7 @@ function WorkingLine({ startedAt, first }) {
 
 function EmptyState({ onPick }) {
   return (
-    <Empty className="mx-auto max-w-5xl border-0 py-10">
+    <Empty className="mx-auto max-w-5xl border-0 pt-2 pb-8">
       <EmptyHeader>
         <EmptyMedia variant="icon" className="size-12 rounded-2xl bg-primary text-primary-foreground"><Sparkles /></EmptyMedia>
         <EmptyTitle className="text-2xl font-semibold tracking-tight">Talk to our analyst</EmptyTitle>
@@ -148,9 +152,18 @@ function EmptyState({ onPick }) {
   );
 }
 
-export default function ChatPage({ user, onOpenSymbol, onClose }) {
-  const { messages, busy, send, stop, reset, retry } = useChatStream(user.id);
+export default function ChatPage({ user, onOpenSymbol }) {
+  const {
+    messages, busy, send, stop, retry, sessionId, sessions, listLoading, opening, error, dismissError,
+    newChat, openSession, deleteSession, clearAll,
+  } = useChatStream(user.id);
   const [draft, setDraft] = useState('');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; } });
+  const toggleCollapsed = (value) => {
+    setCollapsed(value);
+    try { localStorage.setItem(COLLAPSED_KEY, value ? '1' : '0'); } catch { /* storage blocked */ }
+  };
   const [readAloud, setReadAloud] = useState(false);
   const box = useRef(null);
   const wasBusy = useRef(false);
@@ -168,50 +181,82 @@ export default function ChatPage({ user, onOpenSymbol, onClose }) {
     wasBusy.current = busy;
   }, [busy, messages, readAloud, speakText]);
 
-  // Esc closes the chat (unless the user is mid-draft, where it only leaves the box).
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"]')) return;
-      if (e.target === box.current && draft.trim()) { box.current.blur(); return; }
-      onClose?.();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [draft, onClose]);
-
   useEffect(() => { box.current?.focus(); }, []);
 
+  // A question queued by another page (the chart's "Ask AI about my levels") runs in a new chat.
+  useEffect(() => {
+    const queued = takeChatPrompt();
+    if (queued) { newChat(); send(queued); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- once, on open
+
   const submit = (text = draft) => {
-    if (!text.trim() || busy) return;
+    if (!text.trim() || busy || opening) return;
     voice.stop();
     setDraft('');
     send(text);
   };
 
   const listening = voice.phase === 'Listening' || voice.phase === 'Transcribing';
+  const activeTitle = sessions.find(s => s.id === sessionId)?.title;
+
+  const sidebar = {
+    sessions, activeId: sessionId, loading: listLoading,
+    onNew: () => { voice.stop(); newChat(); setDraft(''); setHistoryOpen(false); box.current?.focus(); },
+    onOpen: (id) => { voice.stop(); openSession(id); setHistoryOpen(false); },
+    onDelete: (id) => { if (id === sessionId) voice.stop(); deleteSession(id); },
+    onClearAll: () => { voice.stop(); clearAll(); setHistoryOpen(false); },
+  };
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 w-full flex-col bg-background max-lg:h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))]">
+    <div className="flex h-[calc(100dvh-3.5rem)] min-h-0 w-full bg-background max-lg:h-[calc(100dvh-7.5rem-env(safe-area-inset-bottom))]">
+      {collapsed
+        ? <ChatSidebarRail onExpand={() => toggleCollapsed(false)} onNew={sidebar.onNew} className="w-14 shrink-0 border-r bg-muted/30 max-lg:hidden" />
+        : <ChatSidebar {...sidebar} onCollapse={() => toggleCollapsed(true)} className="w-72 shrink-0 border-r bg-muted/30 max-lg:hidden" />}
+
+      <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
+        <SheetContent side="left" className="gap-0 p-0 lg:hidden">
+          <SheetHeader className="pb-1">
+            <SheetTitle>Chats</SheetTitle>
+            <SheetDescription className="sr-only">Open, delete or clear your saved Super Formula chats.</SheetDescription>
+          </SheetHeader>
+          <ChatSidebar {...sidebar} className="min-h-0 flex-1" />
+        </SheetContent>
+      </Sheet>
+
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b px-4">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground"><Sparkles className="size-4" /></span>
+        <Button type="button" variant="ghost" size="icon-sm" className="lg:hidden" onClick={() => setHistoryOpen(true)} aria-label="Show saved chats" title="Chats">
+          <History />
+        </Button>
+        <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground max-sm:hidden"><Sparkles className="size-4" /></span>
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-sm font-semibold">Analyst</h1>
-          <p className="truncate text-xs text-muted-foreground">{busy ? 'Working on your question…' : 'Movers · gaps · RSI scans · backtests'}</p>
+          <h1 className="truncate text-sm font-semibold">Super Formula</h1>
+          {busy ? (
+            <p className="flex min-w-0 items-center gap-1.5 text-xs"><StatusWords phase={phaseOf(messages[messages.length - 1])} /></p>
+          ) : messages.length > 0 && activeTitle ? (
+            <p className="truncate text-xs text-muted-foreground">{activeTitle}</p>
+          ) : null}
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => { voice.stop(); reset(); }} disabled={!messages.length && !busy}>
+        <Button type="button" variant="outline" size="sm" className="lg:hidden" onClick={sidebar.onNew} disabled={!messages.length && !busy}>
           <PenLine /> New chat
         </Button>
-        <Button type="button" variant="ghost" size="icon-sm" onClick={onClose} aria-label="Close chat" title="Close (Esc)">
-          <X />
-        </Button>
       </header>
+
+      {error && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-destructive/30 bg-destructive/5 px-4 py-2 text-sm" role="alert">
+          <CircleAlert className="size-4 shrink-0 text-destructive" />
+          <span className="flex-1">{error}</span>
+          <Button type="button" variant="ghost" size="icon-xs" onClick={dismissError} aria-label="Dismiss"><X /></Button>
+        </div>
+      )}
 
       <MessageScrollerProvider defaultScrollPosition="end" autoScroll>
         <MessageScroller className="flex-1">
           <MessageScrollerViewport aria-label="Conversation">
             <MessageScrollerContent className={cn(COLUMN, 'gap-8 py-8')}>
-              {messages.length === 0 ? <EmptyState onPick={submit} /> : messages.map((m, i) => (
+              {opening && messages.length === 0 ? (
+                <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground" role="status"><Spinner /> Opening chat…</div>
+              ) : messages.length === 0 ? <EmptyState onPick={submit} /> : messages.map((m, i) => (
                 <MessageScrollerItem key={m.id} messageId={m.id} scrollAnchor={m.role === 'user'}>
                   {m.role === 'user' ? (
                     <Message align="end">
@@ -260,21 +305,21 @@ export default function ChatPage({ user, onOpenSymbol, onClose }) {
               <InputGroupText className="ml-auto hidden text-xs sm:flex">
                 <KbdGroup><Kbd>Enter</Kbd> send</KbdGroup>
                 <KbdGroup className="ml-2"><Kbd>Shift</Kbd><Kbd>Enter</Kbd> new line</KbdGroup>
-                <KbdGroup className="ml-2"><Kbd>Esc</Kbd> close</KbdGroup>
               </InputGroupText>
               {busy ? (
                 <InputGroupButton type="button" size="icon-sm" variant="default" className={cn('rounded-full max-sm:ml-auto')} onClick={stop} aria-label="Stop">
                   <Square className="fill-current" />
                 </InputGroupButton>
               ) : (
-                <InputGroupButton type="submit" size="icon-sm" variant="default" className="rounded-full max-sm:ml-auto" disabled={!draft.trim()} aria-label="Send">
+                <InputGroupButton type="submit" size="icon-sm" variant="default" className="rounded-full max-sm:ml-auto" disabled={!draft.trim() || opening} aria-label="Send">
                   <ArrowUp />
                 </InputGroupButton>
               )}
             </InputGroupAddon>
           </InputGroup>
         </form>
-        <p className="mt-2 text-center text-xs text-muted-foreground">Research and education only, not investment advice. Check numbers against the source on each card.</p>
+        <p className="mt-2 text-center text-xs text-muted-foreground">Research and education only, not investment advice.</p>
+      </div>
       </div>
     </div>
   );

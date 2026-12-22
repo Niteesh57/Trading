@@ -64,6 +64,7 @@ premium_stock_rankings = Table(
     Column("earlier_return_pct", Float, nullable=False),
     Column("recent_return_pct", Float, nullable=False),
     Column("data_through", Date, nullable=False),
+    Column("score", Float),  # Momentum Leaders (p6): ranked by today's momentum score, not by past return
     UniqueConstraint("run_id", "strategy", "symbol", name="uq_premium_ranked_symbol"),
 )
 
@@ -394,6 +395,29 @@ assistant_turns = Table(
     _created_at(),
     UniqueConstraint("user_id", "request_id", name="uq_assistant_request"),
     Index("idx_assistant_user_history", "user_id", "id"),
+)
+
+# Super Formula chat sessions. Each row is one conversation as the chat page shows it (messages with their parts).
+assistant_chat_sessions = Table(
+    "assistant_chat_sessions", metadata,
+    Column("id", String(36), primary_key=True),
+    Column("user_id", String(36), ForeignKey("users.id", ondelete="CASCADE"), nullable=False),
+    Column("title", String(200), nullable=False, server_default="New chat"),
+    Column("messages", JsonText, nullable=False),
+    _created_at(),
+    _updated_at(),
+    Index("idx_assistant_chat_sessions_user", "user_id", "updated_at"),
+)
+
+# Lines, levels, Fibonacci and zones drawn on the full-screen chart. One row per user and symbol; `drawings`
+# is the JSON list the chart draws (each with id, type, points [{time, price}], colour, label, source user|ai).
+chart_drawings = Table(
+    "chart_drawings", metadata,
+    Column("user_id", String(36), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True),
+    Column("symbol", String(50), primary_key=True),
+    Column("drawings", JsonText, nullable=False),
+    _created_at(),
+    _updated_at(),
 )
 
 admin_audit_log = Table(

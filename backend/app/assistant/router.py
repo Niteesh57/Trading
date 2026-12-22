@@ -8,8 +8,8 @@ from starlette.concurrency import run_in_threadpool
 
 from ..core.security import get_current_user
 from ..repositories.user_repository import get_user_by_id
-from . import chat_demo, chat_stream, provider, repository, service, tools
-from .models import FinishRequest, SpeechRequest, TurnRequest, VoicePreference
+from . import chat_demo, chat_stream, provider, repository, service, sessions, tools
+from .models import ChatSessionSave, FinishRequest, SpeechRequest, TurnRequest, VoicePreference
 
 def private_response(response: Response):
     response.headers["Cache-Control"] = "private, no-store"
@@ -74,6 +74,44 @@ def chat(request: chat_stream.ChatRequest, user=Depends(active_user)):
 
     return StreamingResponse(events(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@router.get("/sessions")
+def list_chat_sessions(user=Depends(active_user)):
+    """Saved chats, newest first (titles only), for the Super Formula sidebar."""
+    return {"sessions": sessions.list_sessions(user["id"])}
+
+
+@router.get("/sessions/{session_id}")
+def get_chat_session(session_id: UUID, user=Depends(active_user)):
+    row = sessions.get_session(user["id"], session_id)
+    if not row:
+        raise HTTPException(404, "That chat was not found. It may have been deleted.")
+    return row
+
+
+@router.put("/sessions/{session_id}")
+def save_chat_session(session_id: UUID, payload: ChatSessionSave, user=Depends(active_user)):
+    if len(json.dumps(payload.messages, ensure_ascii=False).encode()) > sessions.MAX_BYTES:
+        raise HTTPException(413, "This chat is too long to save. Start a new chat.")
+    title = payload.title or "New chat"
+    row = sessions.save_session(user["id"], session_id, title, payload.messages)
+    if not row:
+        raise HTTPException(404, "That chat was not found.")
+    return row
+
+
+@router.delete("/sessions/{session_id}")
+def delete_chat_session(session_id: UUID, user=Depends(active_user)):
+    if not sessions.delete_session(user["id"], session_id):
+        raise HTTPException(404, "That chat was not found. It may have been deleted already.")
+    return {"deleted": 1}
+
+
+@router.delete("/sessions")
+def delete_all_chat_sessions(user=Depends(active_user)):
+    """Clear every saved chat for this user, permanently."""
+    return {"deleted": sessions.delete_all(user["id"])}
 
 
 @router.get("/tools")

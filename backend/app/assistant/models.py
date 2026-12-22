@@ -382,3 +382,9 @@ class VoicePreference(Model):
         if self.lang is not None and self.engine != "browser":
             raise ValueError("Language identifies a device voice.")
         return self
+
+
+class ChatSessionSave(Model):
+    """A saved Super Formula chat: its title and the messages exactly as the chat page renders them."""
+    title: str | None = Field(default=None, max_length=200)
+    messages: list[dict] = Field(max_length=400)

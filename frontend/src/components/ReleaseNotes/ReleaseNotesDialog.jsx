@@ -1,9 +1,10 @@
-import { CalendarDays, Plug, Rocket, Sparkles, Wrench } from 'lucide-react';
+import { useState } from 'react';
+import { CalendarDays, Check, ChevronRight, Copy, MessageSquareText, Plug, Rocket, Sparkles, Wrench } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Hint } from '@/components/shared/Hint';
 import { cn } from '@/lib/utils';
-import { CONNECTORS, RELEASE } from '@/releases/currentRelease';
+import { CONNECTORS, RELEASE, TEST_QUERIES } from '@/releases/currentRelease';
 import { ConnectorIcon } from './ConnectorIcons';
 
 const SECTION_META = {
@@ -55,6 +56,63 @@ function ConnectorCard({ connector }) {
   );
 }
 
+function QueryButton({ query }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(query);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch { /* clipboard blocked */ }
+  };
+  const Icon = copied ? Check : Copy;
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={`Copy: ${query}`}
+        className="group flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <span className="min-w-0 flex-1">{query}</span>
+        <Icon className={cn('size-3.5 shrink-0 text-muted-foreground transition-opacity', !copied && 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100')} />
+        {copied && <span className="text-[11px] text-muted-foreground">Copied</span>}
+      </button>
+    </li>
+  );
+}
+
+function TestQueries() {
+  return (
+    <section className="flex flex-col gap-3 border-t pt-5">
+      <div className="flex flex-col gap-1">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <MessageSquareText className="size-4 text-muted-foreground" />
+          {TEST_QUERIES.title}
+        </h3>
+        <p className="text-[13px] text-muted-foreground">{TEST_QUERIES.description}</p>
+      </div>
+      <div className="flex flex-col gap-1.5">
+        {TEST_QUERIES.groups.map((group, i) => (
+          <details key={group.title} open={i === 0} className="group/q rounded-xl border bg-card/60">
+            <summary className="flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+              <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-open/q:rotate-90" />
+              <span className="text-[13px] font-medium">{group.title}</span>
+              <span className="text-[11px] text-muted-foreground">{group.queries.length}</span>
+            </summary>
+            <div className="flex flex-col gap-1 px-2 pb-2">
+              {group.hint && <p className="px-2 text-[11px] text-muted-foreground">{group.hint}</p>}
+              <ul className="flex flex-col">
+                {group.queries.map((q) => <QueryButton key={q} query={q} />)}
+              </ul>
+            </div>
+          </details>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** GitHub-releases style dialog. All copy comes from releases/currentRelease.js. */
 export default function ReleaseNotesDialog({ open, onOpenChange }) {
   return (
@@ -86,6 +144,8 @@ export default function ReleaseNotesDialog({ open, onOpenChange }) {
             {RELEASE.sections.map((section) => (
               <ReleaseSection key={section.type} {...section} />
             ))}
+
+            <TestQueries />
 
             <section className="flex flex-col gap-3 border-t pt-5">
               <div className="flex flex-col gap-1">

@@ -17,7 +17,11 @@ import yfinance as yf
 from ..services.yfinance_service import to_yf_symbol
 from .p1 import run_p1
 from .p2 import run_p2
-from .registry import STRATEGIES, SUPPORTED, UNSUPPORTED_REASON, build_params
+from .p4 import run_p4
+from .p5 import run_p5
+from .p6 import run_p6
+from .p7 import run_p7
+from .registry import STRATEGIES, build_params, supported_intervals, unsupported_reason
 from .stats import win_ratio_report
 
 logger = logging.getLogger(__name__)
@@ -114,7 +118,12 @@ def _run(strategy: str, df: pd.DataFrame, interval: str, params, *, coverage_sta
         return run_p1(df, interval, params)
     if strategy == "p2":
         return run_p2(df, interval, params, coverage_start=coverage_start)
+    if strategy in RULE_ENGINES:
+        return RULE_ENGINES[strategy](df, interval, params)
     raise ValueError(f"Unknown strategy '{strategy}'.")
+
+
+RULE_ENGINES = {"p4": run_p4, "p5": run_p5, "p6": run_p6, "p7": run_p7}
 
 
 def _validate(strategy: str, symbol: str, interval: str) -> None:
@@ -122,8 +131,8 @@ def _validate(strategy: str, symbol: str, interval: str) -> None:
         raise ValueError(f"Unknown strategy '{strategy}'.")
     if not symbol or len(symbol) > 15 or not all(ch.isalnum() or ch in "^.-=" for ch in symbol):
         raise ValueError("Invalid symbol.")
-    if interval not in SUPPORTED:
-        raise ValueError(UNSUPPORTED_REASON.get(interval, f"Interval '{interval}' is not supported by premium strategies."))
+    if interval not in supported_intervals(strategy):
+        raise ValueError(unsupported_reason(strategy, interval))
 
 
 def _key(strategy, symbol, interval, params, df) -> str:
@@ -172,6 +181,9 @@ def compare(symbol: str, interval: str, strategies: Optional[List[str]] = None) 
     """Headline numbers for each strategy at its default settings, so a user can pick the better fit for this symbol."""
     rows = []
     for sid in strategies or list(STRATEGIES):
+        if sid in STRATEGIES and interval not in supported_intervals(sid):
+            rows.append({"strategy": sid, "name": STRATEGIES[sid]["name"], "available": False, "reason": unsupported_reason(sid, interval)})
+            continue
         _validate(sid, symbol, interval)
         try:
             w = win_ratio(sid, symbol, interval, None)
@@ -244,6 +256,19 @@ def analyze(strategy: str, symbol: str, interval: str, period: str = "1y", setti
         bx = res["bx"]
         out["bx"] = {"times": [int(x) for x in epoch[first:]], "short": bx["short"][first:], "long": bx["long"][first:], "signal": bx["signal"][first:],
                      "turn_up": [int(i) for i in np.flatnonzero(bx["turn_up"][first:])], "turn_down": [int(i) for i in np.flatnonzero(bx["turn_down"][first:])]}
-    else:
+    elif strategy == "p2":
         out["profile"] = res.get("latest")
+    else:
+        times = [int(x) for x in epoch[first:]]
+        out["status"] = res.get("status")
+        trend = res.get("line_trend") or {}
+        out["lines"] = [{"name": name, "values": [None if not np.isfinite(v) else float(v) for v in vals[first:]],
+                         **({"up": [bool(x) for x in trend[name][first:]]} if name in trend else {})}
+                        for name, vals in (res.get("lines") or {}).items()]
+        pane = res.get("pane")
+        if pane:
+            out["pane"] = {**{k: v for k, v in pane.items() if k != "series"},
+                           "series": [{"name": name, "values": [None if not np.isfinite(v) else float(v) for v in vals[first:]]}
+                                      for name, vals in pane["series"].items()]}
+        out["times"] = times
     return _clean(out)
