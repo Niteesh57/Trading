@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Hint } from '@/components/shared';
 import { cn } from '@/lib/utils';
 import { defaultParams, describeIndicator } from '@/lib/indicators';
-import { formatIndicatorValue, lastValue } from '@/lib/chartData';
+import { drawnOutputs, formatIndicatorValue, lastValue } from '@/lib/chartData';
 import { SERIES_DOT_CLASSES, SERIES_TEXT_CLASSES, slotFor } from './chartSeries';
 
 /** Text shown for an instance: the exact mapping, e.g. "EMA(9) of close". */
@@ -26,9 +26,7 @@ export function instanceLabel(item) {
 export function legendValues(item, hover) {
   const out = [];
   if (item.def && item.outputs) {
-    const hasDirection = item.def.outputs.some((o) => o.key === 'direction') && item.def.outputs.some((o) => o.key === 'line');
-    for (const o of item.def.outputs) {
-      if (hasDirection && o.key === 'direction') continue;
+    for (const { output: o } of drawnOutputs(item.def)) {
       const value = hover ? (hover[o.key] ?? null) : lastValue(item.outputs[o.key]);
       out.push({ key: o.key, label: o.label, slot: slotFor(o.colorSlot, item.variant), value });
     }

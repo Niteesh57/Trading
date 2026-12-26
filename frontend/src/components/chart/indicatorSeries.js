@@ -5,7 +5,7 @@
  * whenever results, theme or the chart instance change.
  */
 import { HistogramSeries, LineSeries, LineStyle } from 'lightweight-charts';
-import { buildPlotPoints } from '@/lib/chartData';
+import { buildPlotPoints, drawnOutputs } from '@/lib/chartData';
 import { seriesColor, slotFor } from './chartSeries';
 
 /** New pane height relative to the main pane (stretch factor ratio). */
@@ -35,10 +35,8 @@ export function planFor(r) {
     };
   }
   const { def, outputs } = r;
-  const hasDirection = def.outputs.some((o) => o.key === 'direction') && def.outputs.some((o) => o.key === 'line');
   const plots = [];
-  for (const o of def.outputs) {
-    if (hasDirection && o.key === 'direction') continue;
+  for (const { output: o, directional } of drawnOutputs(def)) {
     plots.push({
       key: o.key,
       label: o.label,
@@ -47,7 +45,7 @@ export function planFor(r) {
       lineStyle: o.lineStyle,
       displacement: o.displacement || 0,
       values: outputs[o.key],
-      direction: hasDirection && o.key === 'line' ? outputs.direction : null,
+      direction: directional ? outputs.direction : null,
     });
   }
   return { kind: def.kind, plots };

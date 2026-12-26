@@ -29,6 +29,10 @@ export function useLwChart(containerRef, { height, ...options }) {
       // A vertical swipe over a chart should still scroll the page on touch devices.
       handleScroll: { vertTouchDrag: false },
     });
+    // The price series is removed and re-added on every history or chart-type change. Without this, the library deletes
+    // the momentarily empty price pane when only lower-pane indicators remain, the new price series lands in the first
+    // indicator's pane, and that indicator's scale (RSI 0-100, CMF around 0) squashes the price into a flat line.
+    instance.panes()[0].setPreserveEmptyPane(true);
     setChart(instance);
 
     let observer = null;
