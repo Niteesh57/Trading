@@ -121,6 +121,17 @@ export function buildPlotPoints(candles, values, { displacement = 0, pointColor 
   return out;
 }
 
+/**
+ * Outputs of an indicator definition that are drawn and listed in the legend.
+ * A trend overlay's `direction` output is a +1 / -1 flag, not a price: on the price scale it would stretch the axis
+ * down to -1 and flatten the candles. It is dropped here and colours the overlay's first output instead (`directional`).
+ */
+export function drawnOutputs(def) {
+  const hasFlag = def.kind === 'overlay' && def.outputs.some((o) => o.key === 'direction');
+  if (!hasFlag) return def.outputs.map((output) => ({ output, directional: false }));
+  return def.outputs.filter((o) => o.key !== 'direction').map((output, i) => ({ output, directional: i === 0 }));
+}
+
 /** Last finite value of an output array (not displaced), or null. */
 export function lastValue(values) {
   if (!Array.isArray(values)) return null;
